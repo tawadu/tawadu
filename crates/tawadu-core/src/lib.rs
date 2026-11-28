@@ -20,5 +20,7 @@ pub mod scheduler;
 pub mod settings;
 pub mod storage;
 
+pub mod fluent;
+
 /// Crate version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -1,0 +1,46 @@
+# Arabic — Athkar Fluent catalog
+# Source of record: docs/athkar-ui-strings.md §4 (contract).
+# Values are final Arabic copy with CLDR plural categories.
+athkar-context-morning = أذكار الصباح
+athkar-context-evening = أذكار المساء
+athkar-context-after-prayer = أذكار عقب الصلاة
+athkar-context-sleep = أذكار النوم
+athkar-context-waking = أذكار الاستيقاظ
+athkar-context-random = أذكار عشوائية
+athkar-context-manual = اختيار يدوي
+athkar-time-morning = بعد الفجر
+athkar-time-evening = بعد العصر
+athkar-time-after-prayer = عقب كل صلاة
+athkar-time-sleep = بعد العشاء
+athkar-time-waking = عند الاستيقاظ
+athkar-time-random = في أي وقت
+athkar-time-manual = في أي وقت
+athkar-context-heading = السياق
+athkar-progress-items = { $done } من { $total }
+athkar-progress-reps = { $done } من { $total }
+athkar-progress-zero = لم يُعدَّ شيء بعد
+athkar-complete-title = اكتملت الأذكار
+athkar-complete-body = لقد أكملت هذه المجموعة.
+athkar-tap-to-count = انقر للعدّ
+athkar-count = العدد
+athkar-target = الهدف
+athkar-reset = إعادة الضبط
+athkar-reset-title = إعادة ضبط العدّاد؟
+athkar-reset-body = سيُعاد العدّ إلى الصفر.
+athkar-repeat-count = see plural below
+athkar-item-reference = المرجع
+athkar-item-translation = الترجمة
+athkar-item-transliteration = التهجئة
+athkar-show-translation = إظهار الترجمة
+athkar-hide-translation = إخفاء الترجمة
+athkar-corpus-title = حصن المسلم
+athkar-corpus-credit = { $credit }
+athkar-corpus-licence = الترخيص
+athkar-corpus-version = الإصدار المثبّت
+athkar-error-corpus-missing-title = مجموعة الأذكار غير موجودة
+athkar-error-corpus-missing-body = تعذّرت قراءة مجموعة الأذكار. أعد تثبيت التطبيق أو استعد ملف المجموعة ثم أعد المحاولة.
+athkar-empty-title = لا توجد أذكار في هذا السياق
+athkar-empty-body = لا توجد مدخلات في هذا السياق بعد. اختر سياقاً آخر.
+athkar-error-generic-title = تعذّر تحميل الأذكار
+athkar-error-generic-body = حدث خطأ غير متوقع. أعد المحاولة، وإن تكرر الخطأ فتحقّق من ملف المجموعة.
+athkar-heading = الأذكار

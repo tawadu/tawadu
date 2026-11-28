@@ -19,6 +19,9 @@ clap.workspace = true
 notify-rust.workspace = true
 single-instance.workspace = true
 rfd.workspace = true
+fluent = "0.17"
+unic-langid = "0.9"
+
 tray-icon.workspace = true
 muda.workspace = true
 auto-launch = "0.6.0"

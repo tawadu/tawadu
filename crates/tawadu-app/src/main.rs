@@ -174,6 +174,9 @@ struct AppState {
     /// The mode is applied only after the user confirms (Prism §6.2).
     ramadan_confirm: std::cell::RefCell<u8>,
     /// Calendar view state (Phase 5): the viewed month + selected day.
+    /// Fluent i18n service (both locales cached); switch active locale on
+    /// the language setting change.
+    i18n: crate::i18n::I18n,
     calendar: std::cell::RefCell<CalendarUi>,
 }
 
@@ -2279,6 +2282,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let storage = Storage::open_default();
     let mut settings = Settings::default();
+    // ---- i18n: fluent catalogs (Phase 6 slice 1) ----
+    use crate::i18n::I18n;
+    use tawdu_core::fluent::Locale;
+    let exe_dir = std::env::current_exe()
+        .map_err(|e| log::error!("i18n load failed (running on English): {e}"))?;
+    let mut i18n = match I18n::load(exe_dir) {
+        Ok(i) => i,
+        Err(e) => {
+            log::error!("i18n load failed (running on English): {e}");
+            I18n {
+                catalogs: std::collections::HashMap::new(),
+                current: Locale::English,
+            }
+        }
+    };
+    i18n.set_locale(Locale::from_settings(&settings.language));
+
     let mut warning: Option<String> = None;
     if let Some(store) = storage.as_ref() {
         match store.load_settings() {
@@ -2380,6 +2400,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             anchor: Utc::now().date_naive(),
             selected: None,
         }),
+        i18n: i18n,
     }));
 
     let (wake_tx, wake_rx) = mpsc::channel::<()>();

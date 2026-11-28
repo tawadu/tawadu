@@ -1,0 +1,564 @@
+{
+ "audio": [
+  [
+   "audio-title",
+   "Audio",
+   "الصوت",
+   "card title"
+  ],
+  [
+   "audio-packs-heading",
+   "Voice packs",
+   "حزم الأصوات",
+   "subsection"
+  ],
+  [
+   "audio-events-heading",
+   "Voice per event",
+   "الصوت لكل حدث",
+   "subsection"
+  ],
+  [
+   "audio-playback-heading",
+   "Playback",
+   "التشغيل",
+   "subsection"
+  ],
+  [
+   "audio-add-pack",
+   "Add pack",
+   "إضافة حزمة",
+   "primary action"
+  ],
+  [
+   "audio-import-pack",
+   "Import from file…",
+   "استيراد من ملف…",
+   "file picker (folder or `.tawadupack`)"
+  ],
+  [
+   "audio-remove-pack",
+   "Remove",
+   "إزالة",
+   "row action"
+  ],
+  [
+   "audio-remove-pack-title",
+   "Remove this pack?",
+   "إزالة الحزمة؟",
+   "confirm dialog title"
+  ],
+  [
+   "audio-remove-pack-body",
+   "“{ $name }” will be removed from this device. The original pack source is not affected.",
+   "سيُزال «{ $name }» من هذا الجهاز، ولن يتأثر المصدر الأصلي للحزمة.",
+   "{ $name }` is the pack name"
+  ],
+  [
+   "audio-remove-confirm",
+   "Remove",
+   "إزالة",
+   "confirm dialog action"
+  ],
+  [
+   "audio-cancel",
+   "Cancel",
+   "إلغاء",
+   "confirm dialog action"
+  ],
+  [
+   "audio-pack-reciter",
+   "Reciter",
+   "القارئ",
+   "card label"
+  ],
+  [
+   "audio-pack-license",
+   "Licence",
+   "الترخيص",
+   "card label"
+  ],
+  [
+   "audio-pack-license-badge",
+   "{ $spdx }",
+   "{ $spdx }",
+   "pass-through: the SPDX id, **Latin-only run**, no translation"
+  ],
+  [
+   "audio-pack-duration",
+   "Duration",
+   "المدة",
+   "card label; `mm:ss"
+  ],
+  [
+   "audio-pack-version",
+   "Version",
+   "الإصدار",
+   "card label (optional)"
+  ],
+  [
+   "audio-pack-files",
+   "Files",
+   "الملفات",
+   "card label (optional)"
+  ],
+  [
+   "audio-value-unavailable",
+   "Not available",
+   "غير متاح",
+   "shown for any unknown value"
+  ],
+  [
+   "audio-voice-default",
+   "Default",
+   "الافتراضي",
+   "first option in every selector"
+  ],
+  [
+   "audio-voice-unset",
+   "Not set",
+   "غير محدد",
+   "shown when no choice has been made — never a guessed pack"
+  ],
+  [
+   "audio-event-athan",
+   "Adhan",
+   "الأذان",
+   "selector row"
+  ],
+  [
+   "audio-event-iqamah",
+   "Iqamah",
+   "الإقامة",
+   "selector row"
+  ],
+  [
+   "audio-event-athkar",
+   "Athkar",
+   "الأذكار",
+   "selector row"
+  ],
+  [
+   "audio-event-chime",
+   "Alert chime",
+   "نغمة التنبيه",
+   "selector row"
+  ],
+  [
+   "audio-voice-empty-title",
+   "No voice selected",
+   "لم يُحدد صوت",
+   "empty state, per-event"
+  ],
+  [
+   "audio-voice-empty-body",
+   "Choose a pack for this event, or leave it on Default.",
+   "اختر حزمة لهذا الحدث، أو اتركها على الافتراضي.",
+   "when no packs exist, point here at the packs empty state"
+  ],
+  [
+   "audio-volume",
+   "Volume",
+   "مستوى الصوت",
+   "slider label"
+  ],
+  [
+   "audio-mode",
+   "Playback mode",
+   "أسلوب التشغيل",
+   "segmented control"
+  ],
+  [
+   "audio-mode-sequential",
+   "Sequential",
+   "متسلسل",
+   ""
+  ],
+  [
+   "audio-mode-shuffle",
+   "Shuffle",
+   "عشوائي",
+   ""
+  ],
+  [
+   "audio-trim",
+   "Stop after",
+   "إيقاف بعد",
+   "the user's original ask: cut the athan at a chosen length"
+  ],
+  [
+   "audio-trim-none",
+   "No trim",
+   "بلا قص",
+   "stop_after_ms = 0"
+  ],
+  [
+   "audio-trim-seconds",
+   "see plural below",
+   "see plural below",
+   "unit for the trim value"
+  ],
+  [
+   "audio-preview",
+   "Preview",
+   "معاينة",
+   "plays the selection with the current settings"
+  ],
+  [
+   "audio-play",
+   "Play",
+   "تشغيل",
+   ""
+  ],
+  [
+   "audio-stop",
+   "Stop",
+   "إيقاف",
+   "hard stop"
+  ],
+  [
+   "audio-playing",
+   "Playing",
+   "جارٍ التشغيل",
+   "live state"
+  ],
+  [
+   "audio-preview-hint",
+   "Plays the selected clip with the current settings.",
+   "يشغّل المقطع المحدد بالإعدادات الحالية.",
+   "caption under Preview"
+  ],
+  [
+   "audio-import-success",
+   "“{ $name }” was added.",
+   "أُضيفت «{ $name }».",
+   "toast"
+  ],
+  [
+   "audio-import-cancelled",
+   "Import cancelled.",
+   "أُلغي الاستيراد.",
+   "toast; the picker was dismissed"
+  ],
+  [
+   "audio-empty-title",
+   "No voice packs yet",
+   "لا توجد حزم صوتية بعد",
+   "packs list"
+  ],
+  [
+   "audio-empty-body",
+   "Add a voice pack to play the adhan and athkar.",
+   "أضف حزمة صوتية لتشغيل الأذان والأذكار.",
+   "honest: no sample pack is invented"
+  ],
+  [
+   "audio-empty-action",
+   "Add pack",
+   "إضافة حزمة",
+   "button in the empty state"
+  ],
+  [
+   "credits-title",
+   "Credits and licences",
+   "التقديرات والتراخيص",
+   "page title"
+  ],
+  [
+   "credits-intro",
+   "Every bundled recording and file keeps its own licence, shown here as provided.",
+   "كل تسجيل أو ملف مرفق يحتفظ بترخيصه الخاص، ويظهر هنا كما ورد.",
+   "no licence is invented or paraphrased"
+  ],
+  [
+   "credits-packs-heading",
+   "Voice packs",
+   "حزم الأصوات",
+   ""
+  ],
+  [
+   "credits-fonts-heading",
+   "Fonts",
+   "الخطوط",
+   ""
+  ],
+  [
+   "credits-libraries-heading",
+   "Software libraries",
+   "مكتبات البرمجيات",
+   ""
+  ],
+  [
+   "credits-reciter-label",
+   "Reciter",
+   "القارئ",
+   ""
+  ],
+  [
+   "credits-source-label",
+   "Source",
+   "المصدر",
+   ""
+  ],
+  [
+   "credits-license-label",
+   "Licence",
+   "الترخيص",
+   ""
+  ],
+  [
+   "credits-attribution-label",
+   "Attribution",
+   "نص الإسناد",
+   "the exact credit text from the licence file"
+  ],
+  [
+   "credits-line",
+   "Reciter: { $reciter } · Source: { $source } · Licence: { $license }",
+   "القارئ: { $reciter } · المصدر: { $source } · الترخيص: { $license }",
+   "one line per pack; the three values are Latin/neutral and render in their own runs"
+  ],
+  [
+   "credits-view-license",
+   "View licence",
+   "عرض الترخيص",
+   "opens the pack's `licenses/<file>.txt"
+  ],
+  [
+   "credits-empty",
+   "No licences to show yet.",
+   "لا توجد تراخيص لعرضها بعد.",
+   ""
+  ],
+  [
+   "credits-code-license",
+   "Tawadu is released under the { $license } licence.",
+   "يُصدر تطبيق تواضع وفق ترخيص { $license }.",
+   "code licence (MIT)"
+  ]
+ ],
+ "athkar": [
+  [
+   "athkar-context-morning",
+   "Morning athkar",
+   "أذكار الصباح",
+   "corpus category"
+  ],
+  [
+   "athkar-context-evening",
+   "Evening athkar",
+   "أذكار المساء",
+   "corpus category"
+  ],
+  [
+   "athkar-context-after-prayer",
+   "After-prayer athkar",
+   "أذكار عقب الصلاة",
+   "corpus category"
+  ],
+  [
+   "athkar-context-sleep",
+   "Sleep athkar",
+   "أذكار النوم",
+   "corpus category"
+  ],
+  [
+   "athkar-context-waking",
+   "Waking athkar",
+   "أذكار الاستيقاظ",
+   "corpus category"
+  ],
+  [
+   "athkar-context-random",
+   "Random athkar",
+   "أذكار عشوائية",
+   "app mode — see §10 flag"
+  ],
+  [
+   "athkar-context-manual",
+   "Manual pick",
+   "اختيار يدوي",
+   "app mode"
+  ],
+  [
+   "athkar-time-morning",
+   "After Fajr",
+   "بعد الفجر",
+   "scheduled window = Fajr + 30 min"
+  ],
+  [
+   "athkar-time-evening",
+   "After Asr",
+   "بعد العصر",
+   "scheduled window = Asr + 30 min"
+  ],
+  [
+   "athkar-time-after-prayer",
+   "After each prayer",
+   "عقب كل صلاة",
+   "user-driven; no scheduled window"
+  ],
+  [
+   "athkar-time-sleep",
+   "After Isha",
+   "بعد العشاء",
+   "scheduled window = Isha + 30 min"
+  ],
+  [
+   "athkar-time-waking",
+   "When you wake",
+   "عند الاستيقاظ",
+   "user-driven; no scheduled window"
+  ],
+  [
+   "athkar-time-random",
+   "Any time",
+   "في أي وقت",
+   ""
+  ],
+  [
+   "athkar-time-manual",
+   "Any time",
+   "في أي وقت",
+   ""
+  ],
+  [
+   "athkar-context-heading",
+   "Context",
+   "السياق",
+   "label above the switcher"
+  ],
+  [
+   "athkar-progress-items",
+   "{ $done } of { $total }",
+   "{ $done } من { $total }",
+   "items read in the context"
+  ],
+  [
+   "athkar-progress-reps",
+   "{ $done } of { $total }",
+   "{ $done } من { $total }",
+   "repetitions counted on one item"
+  ],
+  [
+   "athkar-progress-zero",
+   "Nothing counted yet",
+   "لم يُعدَّ شيء بعد",
+   "done = 0, total > 0"
+  ],
+  [
+   "athkar-complete-title",
+   "Athkar complete",
+   "اكتملت الأذكار",
+   "completion state"
+  ],
+  [
+   "athkar-complete-body",
+   "You have completed this set.",
+   "لقد أكملت هذه المجموعة.",
+   "neutral — no promised reward"
+  ],
+  [
+   "athkar-tap-to-count",
+   "Tap to count",
+   "انقر للعدّ",
+   "affordance hint"
+  ],
+  [
+   "athkar-count",
+   "Count",
+   "العدد",
+   "the counter's own value"
+  ],
+  [
+   "athkar-target",
+   "Target",
+   "الهدف",
+   "the item's repetition goal"
+  ],
+  [
+   "athkar-reset",
+   "Reset",
+   "إعادة الضبط",
+   "action"
+  ],
+  [
+   "athkar-reset-title",
+   "Reset the counter?",
+   "إعادة ضبط العدّاد؟",
+   "confirmation title"
+  ],
+  [
+   "athkar-reset-body",
+   "The count will return to zero.",
+   "سيُعاد العدّ إلى الصفر.",
+   "confirmation body"
+  ],
+  [
+   "athkar-repeat-count",
+   "see plural below",
+   "see plural below",
+   "the per-item repeat instruction"
+  ],
+  [
+   "athkar-item-reference",
+   "Reference",
+   "المرجع",
+   "value from the corpus source field; hide if absent"
+  ],
+  [
+   "athkar-item-translation",
+   "Translation",
+   "الترجمة",
+   "English text"
+  ],
+  [
+   "athkar-item-transliteration",
+   "Transliteration",
+   "التهجئة",
+   "see §10 flag"
+  ],
+  [
+   "athkar-show-translation",
+   "Show translation",
+   "إظهار الترجمة",
+   "toggle"
+  ],
+  [
+   "athkar-hide-translation",
+   "Hide translation",
+   "إخفاء الترجمة",
+   "toggle"
+  ],
+  [
+   "athkar-corpus-title",
+   "Hisn al-Muslim",
+   "حصن المسلم",
+   "the corpus name"
+  ],
+  [
+   "athkar-corpus-credit",
+   "{ $credit }",
+   "{ $credit }",
+   "pass-through: the exact credit text from the licence entry, **Latin-only run**"
+  ],
+  [
+   "athkar-corpus-licence",
+   "Licence",
+   "الترخيص",
+   "label"
+  ],
+  [
+   "athkar-corpus-version",
+   "Pinned version",
+   "الإصدار المثبّت",
+   "value = the corpus commit pin"
+  ],
+  [
+   "athkar-heading",
+   "Athkar",
+   "الأذكار",
+   "replaces the static “MORNING ATHKAR” card label"
+  ]
+ ]
+}

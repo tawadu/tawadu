@@ -1,0 +1,1693 @@
+{
+ "audio": [
+  [
+   "audio-packs-heading",
+   "Voice packs",
+   "حزم الأصوات",
+   "subsection"
+  ],
+  [
+   "audio-events-heading",
+   "Voice per event",
+   "الصوت لكل حدث",
+   "subsection"
+  ],
+  [
+   "audio-playback-heading",
+   "Playback",
+   "التشغيل",
+   "subsection"
+  ],
+  [
+   "audio-add-pack",
+   "Add pack",
+   "إضافة حزمة",
+   "primary action"
+  ],
+  [
+   "audio-import-pack",
+   "Import from file…",
+   "استيراد من ملف…",
+   "file picker (folder or `.tawadupack`)"
+  ],
+  [
+   "audio-remove-pack",
+   "Remove",
+   "إزالة",
+   "row action"
+  ],
+  [
+   "audio-remove-pack-title",
+   "Remove this pack?",
+   "إزالة الحزمة؟",
+   "confirm dialog title"
+  ],
+  [
+   "audio-remove-pack-body",
+   "“{ $name }” will be removed from this device. The original pack source is not affected.",
+   "سيُزال «{ $name }» من هذا الجهاز، ولن يتأثر المصدر الأصلي للحزمة.",
+   "{ $name }` is the pack name"
+  ],
+  [
+   "audio-remove-confirm",
+   "Remove",
+   "إزالة",
+   "confirm dialog action"
+  ],
+  [
+   "audio-cancel",
+   "Cancel",
+   "إلغاء",
+   "confirm dialog action"
+  ],
+  [
+   "audio-pack-reciter",
+   "Reciter",
+   "القارئ",
+   "card label"
+  ],
+  [
+   "audio-pack-license",
+   "Licence",
+   "الترخيص",
+   "card label"
+  ],
+  [
+   "audio-pack-license-badge",
+   "{ $spdx }",
+   "{ $spdx }",
+   "pass-through: the SPDX id, **Latin-only run**, no translation"
+  ],
+  [
+   "audio-pack-duration",
+   "Duration",
+   "المدة",
+   "card label; `mm:ss"
+  ],
+  [
+   "audio-pack-version",
+   "Version",
+   "الإصدار",
+   "card label (optional)"
+  ],
+  [
+   "audio-pack-files",
+   "Files",
+   "الملفات",
+   "card label (optional)"
+  ],
+  [
+   "audio-value-unavailable",
+   "Not available",
+   "غير متاح",
+   "shown for any unknown value"
+  ],
+  [
+   "audio-voice-default",
+   "Default",
+   "الافتراضي",
+   "first option in every selector"
+  ],
+  [
+   "audio-voice-unset",
+   "Not set",
+   "غير محدد",
+   "shown when no choice has been made — never a guessed pack"
+  ],
+  [
+   "audio-event-athan",
+   "Adhan",
+   "الأذان",
+   "selector row"
+  ],
+  [
+   "audio-event-iqamah",
+   "Iqamah",
+   "الإقامة",
+   "selector row"
+  ],
+  [
+   "audio-event-athkar",
+   "Athkar",
+   "الأذكار",
+   "selector row"
+  ],
+  [
+   "audio-event-chime",
+   "Alert chime",
+   "نغمة التنبيه",
+   "selector row"
+  ],
+  [
+   "audio-voice-empty-title",
+   "No voice selected",
+   "لم يُحدد صوت",
+   "empty state, per-event"
+  ],
+  [
+   "audio-voice-empty-body",
+   "Choose a pack for this event, or leave it on Default.",
+   "اختر حزمة لهذا الحدث، أو اتركها على الافتراضي.",
+   "when no packs exist, point here at the packs empty state"
+  ],
+  [
+   "audio-volume",
+   "Volume",
+   "مستوى الصوت",
+   "slider label"
+  ],
+  [
+   "audio-mode",
+   "Playback mode",
+   "أسلوب التشغيل",
+   "segmented control"
+  ],
+  [
+   "audio-mode-sequential",
+   "Sequential",
+   "متسلسل",
+   ""
+  ],
+  [
+   "audio-mode-shuffle",
+   "Shuffle",
+   "عشوائي",
+   ""
+  ],
+  [
+   "audio-trim",
+   "Stop after",
+   "إيقاف بعد",
+   "the user's original ask: cut the athan at a chosen length"
+  ],
+  [
+   "audio-trim-none",
+   "No trim",
+   "بلا قص",
+   "stop_after_ms = 0"
+  ],
+  [
+   "audio-trim-seconds",
+   "see plural below",
+   "see plural below",
+   "unit for the trim value"
+  ],
+  [
+   "audio-preview",
+   "Preview",
+   "معاينة",
+   "plays the selection with the current settings"
+  ],
+  [
+   "audio-play",
+   "Play",
+   "تشغيل",
+   ""
+  ],
+  [
+   "audio-stop",
+   "Stop",
+   "إيقاف",
+   "hard stop"
+  ],
+  [
+   "audio-playing",
+   "Playing",
+   "جارٍ التشغيل",
+   "live state"
+  ],
+  [
+   "audio-preview-hint",
+   "Plays the selected clip with the current settings.",
+   "يشغّل المقطع المحدد بالإعدادات الحالية.",
+   "caption under Preview"
+  ],
+  [
+   "audio-import-success",
+   "“{ $name }” was added.",
+   "أُضيفت «{ $name }».",
+   "toast"
+  ],
+  [
+   "audio-import-cancelled",
+   "Import cancelled.",
+   "أُلغي الاستيراد.",
+   "toast; the picker was dismissed"
+  ],
+  [
+   "audio-error-manifest-missing-title",
+   "Manifest not found",
+   "ملف التعريف غير موجود"
+  ],
+  [
+   "audio-error-manifest-missing-body",
+   "{ $file } was not found in the pack. Choose the whole pack folder and try again.",
+   "لم يُعثر على { $file } داخل الحزمة. اختر مجلد الحزمة كاملاً ثم أعد المحاولة."
+  ],
+  [
+   "audio-error-manifest-invalid-title",
+   "Manifest is not valid",
+   "ملف التعريف غير صالح"
+  ],
+  [
+   "audio-error-manifest-invalid-body",
+   "The manifest could not be read. The file may be damaged, or the pack format is unsupported. Check the file and try again.",
+   "تعذّرت قراءة { $file }. تأكّد من سلامة الملف ومن أن صيغة الحزمة مدعومة، ثم أعد المحاولة."
+  ],
+  [
+   "audio-error-license-missing-title",
+   "Licence entry missing",
+   "الترخيص مفقود"
+  ],
+  [
+   "audio-error-license-missing-body",
+   "The pack was rejected: { $file } has no licence entry. Add the licence to the pack and import again.",
+   "رُفضت الحزمة: لا يوجد ترخيص للملف { $file }. أضف الترخيص إلى الحزمة ثم أعد الاستيراد."
+  ],
+  [
+   "audio-error-checksum-title",
+   "Checksum mismatch",
+   "عدم تطابق بصمة التحقق"
+  ],
+  [
+   "audio-error-checksum-body",
+   "{ $file } does not match its recorded checksum; it may be corrupt or changed. Re-download the pack or replace the file and import again.",
+   "لا يطابق الملف { $file } بصمة التحقق المسجّلة؛ قد يكون تالفاً أو معدّلاً. أعد تنزيل الحزمة أو استبدل الملف ثم أعد الاستيراد."
+  ],
+  [
+   "audio-error-unsupported-audio-title",
+   "Unsupported audio format",
+   "صيغة الصوت غير مدعومة"
+  ],
+  [
+   "audio-error-unsupported-audio-body",
+   "{ $file } is in a format the app cannot play. Convert it to a supported format and import again.",
+   "الملف { $file } بصيغة لا يستطيع التطبيق تشغيلها. حوّله إلى صيغة مدعومة ثم أعد الاستيراد."
+  ],
+  [
+   "audio-error-generic-title",
+   "Could not import the pack",
+   "تعذّر استيراد الحزمة"
+  ],
+  [
+   "audio-error-generic-body",
+   "Something went wrong. Try again; if it keeps happening, check the pack files.",
+   "حدث خطأ غير متوقع. أعد المحاولة، وإن تكرر الخطأ فتحقّق من ملفات الحزمة."
+  ],
+  [
+   "audio-empty-title",
+   "No voice packs yet",
+   "لا توجد حزم صوتية بعد",
+   "packs list"
+  ],
+  [
+   "audio-empty-body",
+   "Add a voice pack to play the adhan and athkar.",
+   "أضف حزمة صوتية لتشغيل الأذان والأذكار.",
+   "honest: no sample pack is invented"
+  ],
+  [
+   "audio-empty-action",
+   "Add pack",
+   "إضافة حزمة",
+   "button in the empty state"
+  ],
+  [
+   "credits-title",
+   "Credits and licences",
+   "التقديرات والتراخيص",
+   "page title"
+  ],
+  [
+   "credits-intro",
+   "Every bundled recording and file keeps its own licence, shown here as provided.",
+   "كل تسجيل أو ملف مرفق يحتفظ بترخيصه الخاص، ويظهر هنا كما ورد.",
+   "no licence is invented or paraphrased"
+  ],
+  [
+   "credits-packs-heading",
+   "Voice packs",
+   "حزم الأصوات",
+   ""
+  ],
+  [
+   "credits-fonts-heading",
+   "Fonts",
+   "الخطوط",
+   ""
+  ],
+  [
+   "credits-libraries-heading",
+   "Software libraries",
+   "مكتبات البرمجيات",
+   ""
+  ],
+  [
+   "credits-reciter-label",
+   "Reciter",
+   "القارئ",
+   ""
+  ],
+  [
+   "credits-source-label",
+   "Source",
+   "المصدر",
+   ""
+  ],
+  [
+   "credits-license-label",
+   "Licence",
+   "الترخيص",
+   ""
+  ],
+  [
+   "credits-attribution-label",
+   "Attribution",
+   "نص الإسناد",
+   "the exact credit text from the licence file"
+  ],
+  [
+   "credits-line",
+   "Reciter: { $reciter } · Source: { $source } · Licence: { $license }",
+   "القارئ: { $reciter } · المصدر: { $source } · الترخيص: { $license }",
+   "one line per pack; the three values are Latin/neutral and render in their own runs"
+  ],
+  [
+   "credits-view-license",
+   "View licence",
+   "عرض الترخيص",
+   "opens the pack's `licenses/<file>.txt"
+  ],
+  [
+   "credits-empty",
+   "No licences to show yet.",
+   "لا توجد تراخيص لعرضها بعد.",
+   ""
+  ],
+  [
+   "credits-code-license",
+   "Tawadu is released under the { $license } licence.",
+   "يُصدر تطبيق تواضع وفق ترخيص { $license }.",
+   "code licence (MIT)"
+  ],
+  [
+   "{ $name }",
+   "string",
+   "manifest.name",
+   "its own run"
+  ],
+  [
+   "{ $file }",
+   "string",
+   "the offending path inside the pack",
+   "its own Latin run"
+  ],
+  [
+   "{ $spdx }",
+   "string",
+   "manifest.license` / the file's licence entry",
+   "its own Latin run"
+  ],
+  [
+   "{ $n }",
+   "number",
+   "the trim length",
+   "its own run, Western digits"
+  ],
+  [
+   "{ $reciter }",
+   "string",
+   "the pack's reciter",
+   "its own run"
+  ],
+  [
+   "{ $source }",
+   "string",
+   "manifest.source_url` or the licence file",
+   "its own run"
+  ],
+  [
+   "{ $license }",
+   "string",
+   "SPDX id",
+   "its own Latin run"
+  ],
+  [
+   "{ $formats }",
+   "string",
+   "the decoder's supported formats",
+   "its own Latin run (optional)"
+  ]
+ ],
+ "athkar": [
+  [
+   "athkar-context-evening",
+   "Evening athkar",
+   "أذكار المساء",
+   "corpus category"
+  ],
+  [
+   "athkar-context-after-prayer",
+   "After-prayer athkar",
+   "أذكار عقب الصلاة",
+   "corpus category"
+  ],
+  [
+   "athkar-context-sleep",
+   "Sleep athkar",
+   "أذكار النوم",
+   "corpus category"
+  ],
+  [
+   "athkar-context-waking",
+   "Waking athkar",
+   "أذكار الاستيقاظ",
+   "corpus category"
+  ],
+  [
+   "athkar-context-random",
+   "Random athkar",
+   "أذكار عشوائية",
+   "app mode — see §10 flag"
+  ],
+  [
+   "athkar-context-manual",
+   "Manual pick",
+   "اختيار يدوي",
+   "app mode"
+  ],
+  [
+   "athkar-time-morning",
+   "After Fajr",
+   "بعد الفجر",
+   "scheduled window = Fajr + 30 min"
+  ],
+  [
+   "athkar-time-evening",
+   "After Asr",
+   "بعد العصر",
+   "scheduled window = Asr + 30 min"
+  ],
+  [
+   "athkar-time-after-prayer",
+   "After each prayer",
+   "عقب كل صلاة",
+   "user-driven; no scheduled window"
+  ],
+  [
+   "athkar-time-sleep",
+   "After Isha",
+   "بعد العشاء",
+   "scheduled window = Isha + 30 min"
+  ],
+  [
+   "athkar-time-waking",
+   "When you wake",
+   "عند الاستيقاظ",
+   "user-driven; no scheduled window"
+  ],
+  [
+   "athkar-time-random",
+   "Any time",
+   "في أي وقت",
+   ""
+  ],
+  [
+   "athkar-time-manual",
+   "Any time",
+   "في أي وقت",
+   ""
+  ],
+  [
+   "athkar-context-heading",
+   "Context",
+   "السياق",
+   "label above the switcher"
+  ],
+  [
+   "athkar-progress-items",
+   "{ $done } of { $total }",
+   "{ $done } من { $total }",
+   "items read in the context"
+  ],
+  [
+   "athkar-progress-reps",
+   "{ $done } of { $total }",
+   "{ $done } من { $total }",
+   "repetitions counted on one item"
+  ],
+  [
+   "athkar-progress-zero",
+   "Nothing counted yet",
+   "لم يُعدَّ شيء بعد",
+   "done = 0, total > 0"
+  ],
+  [
+   "athkar-complete-title",
+   "Athkar complete",
+   "اكتملت الأذكار",
+   "completion state"
+  ],
+  [
+   "athkar-complete-body",
+   "You have completed this set.",
+   "لقد أكملت هذه المجموعة.",
+   "neutral — no promised reward"
+  ],
+  [
+   "athkar-tap-to-count",
+   "Tap to count",
+   "انقر للعدّ",
+   "affordance hint"
+  ],
+  [
+   "athkar-count",
+   "Count",
+   "العدد",
+   "the counter's own value"
+  ],
+  [
+   "athkar-target",
+   "Target",
+   "الهدف",
+   "the item's repetition goal"
+  ],
+  [
+   "athkar-reset",
+   "Reset",
+   "إعادة الضبط",
+   "action"
+  ],
+  [
+   "athkar-reset-title",
+   "Reset the counter?",
+   "إعادة ضبط العدّاد؟",
+   "confirmation title"
+  ],
+  [
+   "athkar-reset-body",
+   "The count will return to zero.",
+   "سيُعاد العدّ إلى الصفر.",
+   "confirmation body"
+  ],
+  [
+   "athkar-repeat-count",
+   "see plural below",
+   "see plural below",
+   "the per-item repeat instruction"
+  ],
+  [
+   "athkar-item-reference",
+   "Reference",
+   "المرجع",
+   "value from the corpus source field; hide if absent"
+  ],
+  [
+   "athkar-item-translation",
+   "Translation",
+   "الترجمة",
+   "English text"
+  ],
+  [
+   "athkar-item-transliteration",
+   "Transliteration",
+   "التهجئة",
+   "see §10 flag"
+  ],
+  [
+   "athkar-show-translation",
+   "Show translation",
+   "إظهار الترجمة",
+   "toggle"
+  ],
+  [
+   "athkar-hide-translation",
+   "Hide translation",
+   "إخفاء الترجمة",
+   "toggle"
+  ],
+  [
+   "athkar-corpus-title",
+   "Hisn al-Muslim",
+   "حصن المسلم",
+   "the corpus name"
+  ],
+  [
+   "athkar-corpus-credit",
+   "{ $credit }",
+   "{ $credit }",
+   "pass-through: the exact credit text from the licence entry, **Latin-only run**"
+  ],
+  [
+   "athkar-corpus-licence",
+   "Licence",
+   "الترخيص",
+   "label"
+  ],
+  [
+   "athkar-corpus-version",
+   "Pinned version",
+   "الإصدار المثبّت",
+   "value = the corpus commit pin"
+  ],
+  [
+   "athkar-error-corpus-missing-title",
+   "Athkar corpus not found",
+   "مجموعة الأذكار غير موجودة"
+  ],
+  [
+   "athkar-error-corpus-missing-body",
+   "The app could not read the athkar corpus. Reinstall the app or restore the corpus file, then try again.",
+   "تعذّرت قراءة مجموعة الأذكار. أعد تثبيت التطبيق أو استعد ملف المجموعة ثم أعد المحاولة."
+  ],
+  [
+   "athkar-empty-title",
+   "No athkar in this context",
+   "لا توجد أذكار في هذا السياق"
+  ],
+  [
+   "athkar-empty-body",
+   "This context has no entries yet. Choose another context.",
+   "لا توجد مدخلات في هذا السياق بعد. اختر سياقاً آخر."
+  ],
+  [
+   "athkar-error-generic-title",
+   "Could not load the athkar",
+   "تعذّر تحميل الأذكار"
+  ],
+  [
+   "athkar-error-generic-body",
+   "Something went wrong. Try again; if it keeps happening, check the corpus file.",
+   "حدث خطأ غير متوقع. أعد المحاولة، وإن تكرر الخطأ فتحقّق من ملف المجموعة."
+  ],
+  [
+   "athkar-heading",
+   "Athkar",
+   "الأذكار",
+   "replaces the static “MORNING ATHKAR” card label"
+  ],
+  [
+   "{ $done }",
+   "number",
+   "the app's progress state",
+   "its own run, Western digits"
+  ],
+  [
+   "{ $total }",
+   "number",
+   "the context's item/repetition count",
+   "its own run, Western digits"
+  ],
+  [
+   "{ $n }",
+   "number",
+   "the corpus `repeat` field",
+   "its own run; dropped for 1 and 2 in Arabic"
+  ],
+  [
+   "{ $credit }",
+   "string",
+   "assets/licenses/azkar-api-mit.txt",
+   "its own Latin run"
+  ],
+  [
+   "{ $version }",
+   "string",
+   "the corpus commit pin",
+   "its own Latin run"
+  ],
+  [
+   "athkar-context-random",
+   "\"أذكار عشوائية\" is a literal rendering of \"random athkar\"; a native may prefer \"من كل الأذكار\" or \"اختيار عشوائي\"."
+  ],
+  [
+   "athkar-item-transliteration",
+   "\"التهجئة\" for transliteration; a native may prefer \"النطق\" or \"النسخ اللاتيني\"."
+  ],
+  [
+   "athkar-repeat-count",
+   "The dual/plural table in §6 follows CLDR; confirm the dropped numeral for 1 and 2 reads naturally in the card."
+  ],
+  [
+   "athkar-time-*",
+   "The window descriptions (\"بعد الفجر\" etc.) are deliberately loose; confirm they match how a reader expects the practice described."
+  ]
+ ],
+ "phase5": [
+  [
+   "phase5-city-picker-back",
+   "Back to settings",
+   "العودة إلى الإعدادات",
+   ""
+  ],
+  [
+   "phase5-city-search-placeholder",
+   "Search cities — English or Arabic",
+   "ابحث عن مدينة — بالإنجليزية أو العربية",
+   ""
+  ],
+  [
+   "phase5-city-results-count",
+   "see plural below",
+   "see plural below",
+   "\"{ $n } cities\""
+  ],
+  [
+   "phase5-city-results-cap",
+   "Showing the first { $n } — keep typing to narrow the search.",
+   "تُعرض أول { $n } نتيجة — تابع الكتابة لتضييق البحث.",
+   "results cap"
+  ],
+  [
+   "phase5-city-no-results-title",
+   "No matches for “{ $query }”",
+   "لا توجد نتائج مطابقة لـ«{ $query }»",
+   "{ $query }` is the user's text, own run"
+  ],
+  [
+   "phase5-city-no-results-body",
+   "Try the Arabic name, enter coordinates manually, or use your location.",
+   "جرّب الاسم بالعربية، أو أدخل الإحداثيات يدوياً، أو استخدم موقعك.",
+   "three calm offers"
+  ],
+  [
+   "phase5-city-disambiguation",
+   "{ $n } places share this name — choose by region and country.",
+   "أماكن تحمل هذا الاسم: { $n } — اختر حسب المنطقة والدولة.",
+   "8,131 duplicate groups — never silently pick"
+  ],
+  [
+   "phase5-city-region-line",
+   "{ $admin1 } · { $timezone }",
+   "{ $admin1 } · { $timezone }",
+   "Latin-only run (GeoNames values)"
+  ],
+  [
+   "phase5-city-country-line",
+   "{ $country }",
+   "{ $country }",
+   "Latin-only run"
+  ],
+  [
+   "phase5-city-recent-heading",
+   "Recent",
+   "الأخيرة",
+   "empty history renders nothing — no empty box"
+  ],
+  [
+   "phase5-city-search-offline",
+   "Search runs offline over the bundled city list.",
+   "يعمل البحث دون اتصال عبر قائمة المدن المدمجة.",
+   "§11"
+  ],
+  [
+   "phase5-city-use-location",
+   "Use my location",
+   "استخدم موقعي",
+   "opt-in, off by default"
+  ],
+  [
+   "phase5-city-use-location-privacy",
+   "Read once, stays on this device. Nothing leaves this device.",
+   "تُقرأ مرة واحدة وتبقى على هذا الجهاز. لا يُرسَل شيء إلى أي مكان.",
+   "always visible"
+  ],
+  [
+   "phase5-city-use-location-denied",
+   "Location permission denied — enter coordinates manually.",
+   "تم رفض إذن الموقع — أدخل الإحداثيات يدوياً.",
+   "honest outcome 1"
+  ],
+  [
+   "phase5-city-use-location-unavailable",
+   "Location is unavailable on this device — enter coordinates manually.",
+   "الموقع غير متاح على هذا الجهاز — أدخل الإحداثيات يدوياً.",
+   "honest outcome 2"
+  ],
+  [
+   "phase5-city-use-location-timeout",
+   "Taking too long — enter coordinates manually.",
+   "يستغرق الأمر وقتاً أطول من المعتاد — أدخل الإحداثيات يدوياً.",
+   "> 5 s, no endless spinner"
+  ],
+  [
+   "phase5-city-use-location-confirm-title",
+   "Use these coordinates?",
+   "أستخدم هذه الإحداثيات؟",
+   "confirm before applying"
+  ],
+  [
+   "phase5-city-use-location-confirm-body",
+   "Latitude { $lat }, longitude { $lon }. This becomes your location.",
+   "خط العرض { $lat } وخط الطول { $lon }. سيصبح هذا موقعك.",
+   ""
+  ],
+  [
+   "phase5-city-use-location-confirm-action",
+   "Use",
+   "استخدام",
+   ""
+  ],
+  [
+   "phase5-city-manual-title",
+   "Enter coordinates manually",
+   "أدخل الإحداثيات يدوياً",
+   ""
+  ],
+  [
+   "phase5-city-manual-lat",
+   "Latitude",
+   "خط العرض",
+   ""
+  ],
+  [
+   "phase5-city-manual-lon",
+   "Longitude",
+   "خط الطول",
+   ""
+  ],
+  [
+   "phase5-city-manual-timezone",
+   "Timezone",
+   "المنطقة الزمنية",
+   "explicit picker — never guessed from longitude"
+  ],
+  [
+   "phase5-city-manual-name",
+   "Name this place (optional)",
+   "سمِّ هذا المكان (اختياري)",
+   "empty → header shows coordinates"
+  ],
+  [
+   "phase5-city-manual-apply",
+   "Use these coordinates",
+   "استخدم هذه الإحداثيات",
+   ""
+  ],
+  [
+   "phase5-city-manual-error-lat",
+   "Latitude must be between { $min } and { $max }.",
+   "يجب أن يكون خط العرض بين { $min } و { $max }.",
+   ""
+  ],
+  [
+   "phase5-city-manual-error-lon",
+   "Longitude must be between { $min } and { $max }.",
+   "يجب أن يكون خط الطول بين { $min } و { $max }.",
+   ""
+  ],
+  [
+   "phase5-city-manual-error-timezone",
+   "Choose a timezone.",
+   "اختر المنطقة الزمنية.",
+   ""
+  ],
+  [
+   "phase5-city-selected-message",
+   "Location set to { $name }.",
+   "تم تعيين الموقع: { $name }.",
+   "current-location confirmation"
+  ],
+  [
+   "phase5-city-attribution-label",
+   "City data:",
+   "بيانات المدن:",
+   "label only"
+  ],
+  [
+   "phase5-city-attribution-credit",
+   "{ $credit }",
+   "{ $credit }",
+   "pass-through from `assets/licenses/geonames-cities1000-cc-by-4.0.txt"
+  ],
+  [
+   "phase5-city-tz-search-placeholder",
+   "Search IANA timezones",
+   "ابحث عن منطقة زمنية",
+   "timezone-picker search box; the AR cell avoids the Latin acronym (rule 1)"
+  ],
+  [
+   "phase5-mosque-heading",
+   "Mosques",
+   "المساجد",
+   "band title"
+  ],
+  [
+   "phase5-mosque-add",
+   "Add mosque",
+   "إضافة مسجد",
+   "ghost row"
+  ],
+  [
+   "phase5-mosque-name",
+   "Mosque name",
+   "اسم المسجد",
+   "required"
+  ],
+  [
+   "phase5-mosque-name-ar",
+   "Arabic name (optional)",
+   "الاسم بالعربية (اختياري)",
+   "separate field, separate run"
+  ],
+  [
+   "phase5-mosque-name-required",
+   "Enter a name to save.",
+   "أدخل اسماً للحفظ.",
+   "inline hint, never \"Mosque 2\""
+  ],
+  [
+   "phase5-mosque-offsets-heading",
+   "Iqamah offsets (minutes after the athan)",
+   "فروق الإقامة (بالدقائق بعد الأذان)",
+   ""
+  ],
+  [
+   "phase5-mosque-offset-fajr",
+   "Fajr",
+   "الفجر",
+   ""
+  ],
+  [
+   "phase5-mosque-offset-dhuhr",
+   "Dhuhr",
+   "الظهر",
+   ""
+  ],
+  [
+   "phase5-mosque-offset-asr",
+   "Asr",
+   "العصر",
+   ""
+  ],
+  [
+   "phase5-mosque-offset-maghrib",
+   "Maghrib",
+   "المغرب",
+   ""
+  ],
+  [
+   "phase5-mosque-offset-isha",
+   "Isha",
+   "العشاء",
+   ""
+  ],
+  [
+   "phase5-mosque-minutes-unit",
+   "see plural below",
+   "see plural below",
+   "\"{ $n } min\""
+  ],
+  [
+   "phase5-mosque-no-offsets",
+   "No offsets set",
+   "لم تُضبط فروق الإقامة",
+   "all-zero summary"
+  ],
+  [
+   "phase5-mosque-active-badge",
+   "Active",
+   "مُفعّل",
+   "badge on the active row"
+  ],
+  [
+   "phase5-mosque-empty-title",
+   "No mosque profiles yet",
+   "لا توجد ملفات مساجد بعد",
+   ""
+  ],
+  [
+   "phase5-mosque-empty-body",
+   "Add your mosque to get iqamah times.",
+   "أضف مسجدك للحصول على أوقات الإقامة.",
+   ""
+  ],
+  [
+   "phase5-mosque-remove",
+   "Remove",
+   "إزالة",
+   "two-step confirm"
+  ],
+  [
+   "phase5-mosque-remove-title",
+   "Remove this mosque?",
+   "إزالة هذا المسجد؟",
+   ""
+  ],
+  [
+   "phase5-mosque-remove-body",
+   "“{ $name }” will be removed. The app will use no active mosque.",
+   "سيُزال «{ $name }». لن يستخدم التطبيق مسجداً مفعّلاً.",
+   "never a silent reassignment"
+  ],
+  [
+   "phase5-mosque-remove-active-note",
+   "This is the active mosque.",
+   "هذا هو المسجد المفعّل.",
+   ""
+  ],
+  [
+   "phase5-mosque-done",
+   "Done",
+   "إتمام",
+   "collapses the editor"
+  ],
+  [
+   "phase5-mosque-home-caption",
+   "{ $name } · { $offsets }",
+   "{ $name } · { $offsets }",
+   "home NEXT IQAMAH caption; both values are precomposed runs"
+  ],
+  [
+   "phase5-mosque-home-empty",
+   "Set your mosque's iqamah offsets",
+   "اضبط فروق إقامة مسجدك",
+   "evolves the current honest empty state"
+  ],
+  [
+   "phase5-mosque-removed-status",
+   "Mosque removed — no active mosque.",
+   "أُزيل المسجد — لا يوجد مسجد مفعّل.",
+   "status line after removing the active profile; never a silent reassignment"
+  ],
+  [
+   "phase5-highlat-heading",
+   "High-latitude rule",
+   "قاعدة خطوط العرض العليا",
+   "always visible, not hidden"
+  ],
+  [
+   "phase5-highlat-rule-middle",
+   "Middle of the night",
+   "منتصف الليل",
+   "MiddleOfTheNight"
+  ],
+  [
+   "phase5-highlat-rule-seventh",
+   "Seventh of the night",
+   "سُبع الليل",
+   "SeventhOfTheNight"
+  ],
+  [
+   "phase5-highlat-rule-angle",
+   "Twilight angle",
+   "زاوية الشفق",
+   "TwilightAngle"
+  ],
+  [
+   "phase5-highlat-rule-middle-desc",
+   "Sets Fajr half the night before sunrise and Isha half the night after sunset, when the sun never reaches the twilight angle.",
+   "يقدّر الفجر قبل الشروق بنصف الليل، والعشاء بعد الغروب بنصف الليل، عندما لا تصل الشمس إلى زاوية الشفق.",
+   "portion = 1/2"
+  ],
+  [
+   "phase5-highlat-rule-seventh-desc",
+   "Sets Fajr one seventh of the night before sunrise and Isha one seventh of the night after sunset, when the sun never reaches the twilight angle.",
+   "يقدّر الفجر قبل الشروق بسُبع الليل، والعشاء بعد الغروب بسُبع الليل، عندما لا تصل الشمس إلى زاوية الشفق.",
+   "portion = 1/7"
+  ],
+  [
+   "phase5-highlat-rule-angle-desc",
+   "Places Fajr and Isha at a fraction of the night set by the method's twilight angles, when the sun never reaches those angles.",
+   "يضع الفجر والعشاء عند جزء من الليل تحدده زوايا الشفق للطريقة المختارة، عندما لا تصل الشمس إلى تلك الزوايا.",
+   "portion = angle ÷ 60"
+  ],
+  [
+   "phase5-highlat-selector-caption",
+   "These rules change Fajr and Isha only, and only near the polar circles. They never create a sunrise or sunset.",
+   "تغيّر هذه القواعد الفجر والعشاء فقط، وقرب الدوائر القطبية فقط. وهي لا تخلق شروقاً ولا غروباً.",
+   "the honesty line"
+  ],
+  [
+   "phase5-highlat-none",
+   "—",
+   "—",
+   "one em dash, never `00:00"
+  ],
+  [
+   "phase5-highlat-none-caption",
+   "No defined time",
+   "لا وقت محدد",
+   ""
+  ],
+  [
+   "phase5-highlat-estimated",
+   "Estimated",
+   "مُقدَّر",
+   "muted caption on a rule-produced time"
+  ],
+  [
+   "phase5-highlat-explain-title-day",
+   "Midnight sun in { $city }",
+   "شمس منتصف الليل في { $city }",
+   "polar day"
+  ],
+  [
+   "phase5-highlat-explain-title-night",
+   "Polar night in { $city }",
+   "الليل القطبي في { $city }",
+   "polar night"
+  ],
+  [
+   "phase5-highlat-explain-body-day",
+   "{ $city } is inside the polar circle. At this time of year the sun never sets, so there is no sunrise or sunset to compute. { $details }",
+   "يقع { $city } داخل الدائرة القطبية. في هذا الوقت من العام لا تغيب الشمس أبداً، فلا يوجد شروق أو غروب يُحسب. { $details }",
+   "{ $details }` = composed per-event sentences (§8); omit any fact the engine cannot supply"
+  ],
+  [
+   "phase5-highlat-explain-body-night",
+   "{ $city } is inside the polar circle. At this time of year the sun never rises, so there is no sunrise or sunset to compute. { $details }",
+   "يقع { $city } داخل الدائرة القطبية. في هذا الوقت من العام لا تشرق الشمس أبداً، فلا يوجد شروق أو غروب يُحسب. { $details }",
+   ""
+  ],
+  [
+   "phase5-highlat-explain-window",
+   "Midnight sun from { $from } to { $to }.",
+   "شمس منتصف الليل من { $from } إلى { $to }.",
+   "omit if the engine supplies no dates"
+  ],
+  [
+   "phase5-highlat-explain-window-night",
+   "Polar night from { $from } to { $to }.",
+   "الليل القطبي من { $from } إلى { $to }.",
+   ""
+  ],
+  [
+   "phase5-highlat-change-rule",
+   "Change rule",
+   "تغيير القاعدة",
+   "deep-links to CALCULATION"
+  ],
+  [
+   "phase5-highlat-why-rules",
+   "Why these rules?",
+   "لماذا هذه القواعد؟",
+   "expands §5.1 inline"
+  ],
+  [
+   "phase5-highlat-next-none",
+   "No defined time today — see why",
+   "لا وقت محدد اليوم — اعرف لماذا",
+   "countdown area when the next prayer is `None"
+  ],
+  [
+   "phase5-highlat-how-computed",
+   "How these times are computed",
+   "كيف تُحساب هذه الأوقات",
+   "expandable, collapsed by default"
+  ],
+  [
+   "phase5-highlat-variance",
+   "see plural below",
+   "see plural below",
+   "\"{ $minutes } minutes\""
+  ],
+  [
+   "phase5-highlat-finetune",
+   "Fine-tune times",
+   "ضبط دقيق للأوقات",
+   "per-prayer ± steppers"
+  ],
+  [
+   "phase5-highlat-strip-title-estimated",
+   "Some times are estimated",
+   "بعض الأوقات مُقدَّرة",
+   "non-polar strip title"
+  ],
+  [
+   "phase5-highlat-strip-rule-estimated",
+   "{ $events } {is\\",
+   "are} estimated using { $rule }.",
+   "يُقدَّر { $events } باستخدام { $rule }."
+  ],
+  [
+   "phase5-highlat-strip-plain-estimated",
+   "{ $events } {is\\",
+   "are} estimated.",
+   "يُقدَّر { $events }."
+  ],
+  [
+   "phase5-highlat-strip-undefined",
+   "{ $events } {has\\",
+   "have} no defined time.",
+   "{ $events }: لا وقت محدد."
+  ],
+  [
+   "phase5-highlat-moonsighting-substitution",
+   "At this latitude the Moonsighting Committee method substitutes seasonal estimates for { $events }.",
+   "عند هذا خط العرض، تُقدَّر { $events } تقديراً موسمياً بطريقة لجنة رؤية الهلال.",
+   "never claims angle-failure"
+  ],
+  [
+   "phase5-highlat-sun-never-reaches",
+   "The sun never reaches the twilight angle here today, so { $estimated }",
+   "الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا { $estimated }",
+   "{ $estimated }` = composed event sentences"
+  ],
+  [
+   "phase5-highlat-sun-computed",
+   "Sunrise and sunset are sun-computed.",
+   "الشروق والغروب محسوبان من الشمس.",
+   "appended only when both are Sun"
+  ],
+  [
+   "phase5-highlat-variance-unknown",
+   "Different sources can give different times. Fine-tune any prayer below.",
+   "قد تختلف المصادر في الأوقات. يمكنك ضبط أي صلاة أدناه.",
+   "F2/n-a None fallback (no numeric spread)"
+  ],
+  [
+   "phase5-cal-title",
+   "Calendar",
+   "التقويم",
+   ""
+  ],
+  [
+   "phase5-cal-primary-hijri",
+   "Hijri",
+   "الهجري",
+   "toggle: which calendar is primary"
+  ],
+  [
+   "phase5-cal-primary-gregorian",
+   "Gregorian",
+   "الميلادي",
+   ""
+  ],
+  [
+   "phase5-cal-today",
+   "Today",
+   "اليوم",
+   "re-anchors after navigation"
+  ],
+  [
+   "phase5-cal-nav-prev",
+   "Previous month",
+   "الشهر السابق",
+   ""
+  ],
+  [
+   "phase5-cal-nav-next",
+   "Next month",
+   "الشهر التالي",
+   ""
+  ],
+  [
+   "phase5-cal-nav-disabled",
+   "Dates unavailable beyond { $bound }",
+   "التواريخ غير متاحة بعد { $bound }",
+   "engine bound, never extrapolated"
+  ],
+  [
+   "phase5-cal-nav-disabled-before",
+   "Dates unavailable before { $bound }",
+   "التواريخ غير متاحة قبل { $bound }",
+   "prev-side bound; the key above stays the \"beyond\" side"
+  ],
+  [
+   "phase5-cal-hijri-month-01",
+   "Muharram",
+   "محرم",
+   "fixed terms"
+  ],
+  [
+   "phase5-cal-hijri-month-02",
+   "Safar",
+   "صفر",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-03",
+   "Rabi' al-Awwal",
+   "ربيع الأول",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-04",
+   "Rabi' al-Thani",
+   "ربيع الآخر",
+   "app form; crate says ربيع الثاني — see §10"
+  ],
+  [
+   "phase5-cal-hijri-month-05",
+   "Jumada al-Ula",
+   "جمادى الأولى",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-06",
+   "Jumada al-Akhirah",
+   "جمادى الآخرة",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-07",
+   "Rajab",
+   "رجب",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-08",
+   "Sha'ban",
+   "شعبان",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-09",
+   "Ramadan",
+   "رمضان",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-10",
+   "Shawwal",
+   "شوال",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-11",
+   "Dhu al-Qa'dah",
+   "ذو القعدة",
+   ""
+  ],
+  [
+   "phase5-cal-hijri-month-12",
+   "Dhu al-Hijjah",
+   "ذو الحجة",
+   ""
+  ],
+  [
+   "phase5-cal-day-strip",
+   "Times for this day",
+   "أوقات هذا اليوم",
+   "selected day's five times, same `—` rule"
+  ],
+  [
+   "phase5-cal-error-title",
+   "Dates unavailable",
+   "التواريخ غير متاحة",
+   "fail-soft: Gregorian grid still works"
+  ],
+  [
+   "phase5-cal-error-body",
+   "The Hijri table does not cover this range. The Gregorian calendar still works.",
+   "جدول التاريخ الهجري لا يغطي هذا النطاق. التقويم الميلادي ما زال يعمل.",
+   ""
+  ],
+  [
+   "phase5-ramadan-banner-title",
+   "Ramadan",
+   "رمضان",
+   "shown only in the Hijri month of Ramadan"
+  ],
+  [
+   "phase5-ramadan-mode",
+   "Ramadan mode",
+   "وضع رمضان",
+   ""
+  ],
+  [
+   "phase5-ramadan-mode-desc",
+   "Suggests the Ramadan theme, turns the Fajr pre-alert into a suhur reminder and the Maghrib pre-alert into an iftar reminder, and marks Ramadan days in the calendar. Nothing else changes.",
+   "يقترح سمة رمضان، ويحوّل تنبيه الفجر إلى تذكير بالسحور وتنبيه المغرب إلى تذكير بالإفطار، ويميّز أيام رمضان في التقويم. لا يتغيّر شيء آخر.",
+   "scope = theme + cadence + markers only. **N7: now rendered** — turn-on confirm card + APPEARANCE row while active (was dead copy)"
+  ],
+  [
+   "phase5-ramadan-turn-on",
+   "Turn on Ramadan mode",
+   "تفعيل وضع رمضان",
+   "**N7:** the confirm card's action (request → confirm → apply); opt-in, never auto-applied"
+  ],
+  [
+   "phase5-ramadan-turn-off",
+   "Turn off Ramadan mode",
+   "إيقاف وضع رمضان",
+   "**N7:** the turn-off confirm card's action"
+  ],
+  [
+   "phase5-ramadan-ended",
+   "Ramadan has ended — turn off mode?",
+   "انتهى شهر رمضان — أتريد إيقاف الوضع؟",
+   "a question, never a silent switch"
+  ],
+  [
+   "phase5-ramadan-restore-theme",
+   "Restore the previous theme?",
+   "أأستعيد السمة السابقة؟",
+   "**superseded by `phase5-ramadan-confirm-off-body` (N7)**"
+  ],
+  [
+   "phase5-ramadan-confirm-on-title",
+   "Turn on Ramadan mode?",
+   "أتريد تفعيل وضع رمضان؟",
+   "**N7 new:** confirm-card title; the change is suggested here and applied only on confirm (Prism §6.2)"
+  ],
+  [
+   "phase5-ramadan-confirm-off-title",
+   "Turn off Ramadan mode?",
+   "أتريد إيقاف وضع رمضان؟",
+   "**N7 new:** turn-off confirm-card title"
+  ],
+  [
+   "phase5-ramadan-confirm-off-body",
+   "Restore the previous theme? The suhur and iftar reminder names and the calendar marks stop.",
+   "أأستعيد السمة السابقة؟ تتوقف أسماء تنبيهي السحور والإفطار وعلامات التقويم.",
+   "**N7 new:** turn-off confirm body"
+  ],
+  [
+   "phase5-cancel",
+   "Cancel",
+   "إلغاء",
+   "shared confirm action"
+  ],
+  [
+   "phase5-error-db-missing-title",
+   "City database not found",
+   "قاعدة بيانات المدن غير موجودة",
+   ""
+  ],
+  [
+   "phase5-error-db-missing-body",
+   "The app could not read its bundled city database. Reinstall the app to restore it.",
+   "تعذّرت قراءة قاعدة بيانات المدن المدمجة. أعد تثبيت التطبيق لاستعادتها.",
+   "bundled — no network implied"
+  ],
+  [
+   "phase5-error-generic-title",
+   "Something went wrong",
+   "حدث خطأ غير متوقع",
+   ""
+  ],
+  [
+   "phase5-error-generic-body",
+   "Try again; if it keeps happening, reinstall the app.",
+   "أعد المحاولة؛ فإن تكرر الخطأ فأعد تثبيت التطبيق.",
+   ""
+  ],
+  [
+   "phase5-city-manual-error-both",
+   "Latitude must be between { $min } and { $max }. Longitude must be between { $min } and { $max }.",
+   "يجب أن يكون خط العرض بين { $min } و { $max }. ويجب أن يكون خط الطول بين { $min } و { $max }.",
+   "combined parse error (both fields invalid)"
+  ],
+  [
+   "phase5-notify-suhur",
+   "Suhur reminder · { $title }",
+   "تذكير بالسحور · { $title }",
+   "Ramadan-mode Fajr pre-alert prefix"
+  ],
+  [
+   "phase5-notify-iftar",
+   "Iftar reminder · { $title }",
+   "تذكير بالإفطار · { $title }",
+   "Ramadan-mode Maghrib pre-alert prefix"
+  ],
+  [
+   "{ $n }",
+   "number",
+   "result count",
+   "own run, Western digits"
+  ],
+  [
+   "{ $query }",
+   "string",
+   "the user's search text",
+   "own run (either script)"
+  ],
+  [
+   "{ $admin1 }",
+   "string",
+   "GeoNames `admin1",
+   "own Latin run"
+  ],
+  [
+   "{ $timezone }",
+   "string",
+   "GeoNames IANA id",
+   "own Latin run"
+  ],
+  [
+   "{ $country }",
+   "string",
+   "country name",
+   "own Latin run"
+  ],
+  [
+   "{ $lat }`, `{ $lon }",
+   "string",
+   "the resolved coordinates",
+   "own Latin run"
+  ],
+  [
+   "{ $min }`, `{ $max }",
+   "number",
+   "coordinate bounds",
+   "own Latin run"
+  ],
+  [
+   "{ $name }",
+   "string",
+   "city or mosque name",
+   "own run"
+  ],
+  [
+   "{ $offsets }",
+   "string",
+   "precomposed offsets summary",
+   "own run"
+  ],
+  [
+   "{ $credit }",
+   "string",
+   "the licence entry",
+   "own Latin run"
+  ],
+  [
+   "{ $city }",
+   "string",
+   "location name",
+   "own run"
+  ],
+  [
+   "{ $rule }",
+   "string",
+   "the active rule's name",
+   "own run"
+  ],
+  [
+   "{ $from }`, `{ $to }",
+   "string",
+   "polar window dates",
+   "own Latin run"
+  ],
+  [
+   "{ $bound }",
+   "string",
+   "the engine's Hijri range bound",
+   "own Latin run"
+  ],
+  [
+   "{ $minutes }",
+   "number",
+   "the variance figure",
+   "own Latin run"
+  ],
+  [
+   "{ $events }",
+   "string",
+   "precomposed event names for the strip",
+   "own run (per §8)"
+  ],
+  [
+   "{ $details }",
+   "string",
+   "composed per-event strip sentences",
+   "own run"
+  ],
+  [
+   "{ $estimated }",
+   "string",
+   "composed \"estimated\" sentences",
+   "own run"
+  ],
+  [
+   "{ $title }",
+   "string",
+   "the notification's base title",
+   "own run"
+  ],
+  [
+   "phase5-city-results-count",
+   "{ $n } city` / `{ $n } cities",
+   "مدينة / مدينتان / `{ $n }` مدن / `{ $n }` مدينةً / `{ $n }` مدينة"
+  ],
+  [
+   "phase5-mosque-minutes-unit",
+   "{ $n } min",
+   "دقيقة / دقيقتان / `{ $n }` دقائق / `{ $n }` دقيقةً / `{ $n }` دقيقة"
+  ],
+  [
+   "phase5-highlat-variance",
+   "Different sources can differ by about { $minutes } minutes. Fine-tune any prayer below.",
+   "قد تختلف المصادر بنحو { $minutes } دقائق. يمكنك ضبط أي صلاة أدناه."
+  ],
+  [
+   "phase5-city-results-cap",
+   "\"نتيجة\" as the counted noun; a native may prefer \"مدخل\" or a noun-free phrasing."
+  ],
+  [
+   "phase5-highlat-variance",
+   "The \"about N minutes\" phrasing and the plural table; confirm it reads naturally."
+  ],
+  [
+   "phase5-highlat-rule-*-desc",
+   "Verified against `adhan`'s code, but the plain-language wording should be read aloud by a native."
+  ],
+  [
+   "phase5-highlat-explain-body-*",
+   "The polar sentences omit facts the engine cannot supply; confirm the remaining wording still reads as a complete sentence."
+  ],
+  [
+   "phase5-ramadan-banner-title",
+   "\"رمضان\" alone is deliberately neutral (the proposal suggested \"Ramadan Mubarak\"); confirm a bare label is acceptable for the banner."
+  ],
+  [
+   "phase5-mosque-done",
+   "\"إتمام\" for the editor's Done action; confirm it does not read as \"completion of worship\"."
+  ],
+  [
+   "phase5-city-use-location-privacy",
+   "Proposal said \"No network\"; this says \"nothing leaves this device\", which is true even if assisted GPS is used. Confirm the wording."
+  ],
+  [
+   "phase5-highlat-strip-rule-estimated` / `-plain-estimated",
+   "New N6 keys. The `{is\\",
+   "are}` / `{has\\",
+   "have}` copula is composed in Rust; confirm the Arabic verbal forms (يُقدَّر …) read naturally for one and for two events."
+  ],
+  [
+   "phase5-highlat-strip-undefined",
+   "{ $events }: لا وقت محدد.` — a colon construction, chosen to avoid dual/plural copula agreement; confirm it reads as a complete sentence."
+  ],
+  [
+   "phase5-highlat-moonsighting-substitution",
+   "New N6 key; the Arabic re-orders the sentence (تقدير موسمي بطريقة لجنة رؤية الهلال). Confirm the meaning survives."
+  ],
+  [
+   "phase5-highlat-sun-never-reaches` / `-sun-computed",
+   "New N6 keys; the trailing `{ $estimated }` is a composed run, so the Arabic connector \"لذا\" must agree with whatever follows. Confirm."
+  ],
+  [
+   "phase5-notify-suhur` / `-iftar",
+   "New N6 keys; \"تذكير بالسحور · …\" / \"تذكير بالإفطار · …\" — confirm the · separator and the base-title hand-off."
+  ],
+  [
+   "phase5-city-tz-search-placeholder",
+   "AR deliberately drops the \"IANA\" acronym (rule 1); confirm \"ابحث عن منطقة زمنية\" is clear without it."
+  ],
+  [
+   "phase5-city-manual-error-both",
+   "Two sentences in one string; confirm the repeated `{ $min }`/`{ $max }` values read cleanly in Arabic."
+  ]
+ ]
+}
