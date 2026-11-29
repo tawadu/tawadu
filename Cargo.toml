@@ -39,7 +39,7 @@ unic-langid = "0.9"
 # --- ui ---
 # Pinned per ADR 0002: the KeepAlive adapter uses slint::private_unstable_api,
 # which is public but marked unstable — a minor bump could move it.
-slint = "=1.19.0"
+slint = { version = "=1.19.0", features = ["unstable-fontique-012"] }
 # --- desktop integration ---
 notify-rust = "4"
 # tray-icon + own muda dep (ADR 0002). tray-icon 0.26 uses muda ^0.21, so both
