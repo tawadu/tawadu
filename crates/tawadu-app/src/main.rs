@@ -9,6 +9,7 @@
 mod autostart;
 mod cli;
 mod gps;
+mod i18n;
 mod restore;
 mod tray;
 
@@ -175,6 +176,11 @@ struct AppState {
     ramadan_confirm: std::cell::RefCell<u8>,
     /// Calendar view state (Phase 5): the viewed month + selected day.
     calendar: std::cell::RefCell<CalendarUi>,
+    /// Phase 6A: the i18n service (real `fluent` crate). Follows
+    /// `settings.language`; `tr` returns None on any failure so the UI can
+    /// show an honest fallback. Replacing the hardcoded `main.slint` strings
+    /// is Phase 6B.
+    i18n: i18n::I18n,
 }
 
 struct CalendarUi {
@@ -2380,10 +2386,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             anchor: Utc::now().date_naive(),
             selected: None,
         }),
+        i18n: i18n::I18n::load_or_empty(),
     }));
 
     let (wake_tx, wake_rx) = mpsc::channel::<()>();
     state.lock().unwrap().wake = Some(Arc::new(wake_tx));
+
+    // Phase 6A: the i18n service answers from the persisted language; a
+    // smoke translation proves the catalogs loaded (UI binding is 6B).
+    {
+        let mut state = state.lock().unwrap();
+        let locale = i18n::Locale::from(state.settings.language);
+        state.i18n.set_locale(locale);
+        log::info!(
+            "i18n ready: {locale:?}, audio-title = {:?}",
+            state.i18n.tr("audio-title", None)
+        );
+    }
 
     // Opt-in autostart: reconcile the registration against the setting on
     // every launch (on-but-missing → register; off-but-stale → unregister).
@@ -3432,6 +3451,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut state = state.lock().unwrap();
             if let Some(language) = decode::<Language>(&key) {
                 state.settings.language = language;
+                state.i18n.set_locale(language.into());
             }
             if let Some(ui) = weak.upgrade() {
                 apply_settings(&ui, &state);
@@ -4755,6 +4775,7 @@ mod tests {
                 anchor: Utc::now().date_naive(),
                 selected: None,
             }),
+            i18n: i18n::I18n::load_or_empty(),
             athkar: std::cell::RefCell::new(AthkarUi {
                 ctx,
                 loaded_ctx: Some(ctx),

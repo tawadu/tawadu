@@ -29,6 +29,13 @@ sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # --- async ---
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "fs"] }
+# --- i18n (Phase 6A) ---
+# Real Fluent pipeline: fluent-bundle 0.16 / fluent-syntax 0.12 /
+# fluent-langneg 0.13.1 (per the archived step23 WIP's Cargo.lock — the
+# versions it had already resolved; see tag archive/phase6-wip-broken).
+fluent = "0.17"
+fluent-syntax = "0.12"
+unic-langid = "0.9"
 # --- ui ---
 # Pinned per ADR 0002: the KeepAlive adapter uses slint::private_unstable_api,
 # which is public but marked unstable — a minor bump could move it.
