@@ -169,7 +169,7 @@ tokens arrive as `{ $… }` placeholders.
 | `phase5-mosque-remove-title` | Remove this mosque? | إزالة هذا المسجد؟ | |
 | `phase5-mosque-remove-body` | “{ $name }” will be removed. The app will use no active mosque. | سيُزال «{ $name }». لن يستخدم التطبيق مسجداً مفعّلاً. | never a silent reassignment |
 | `phase5-mosque-remove-active-note` | This is the active mosque. | هذا هو المسجد المفعّل. | |
-| `phase5-mosque-done` | Done | إتمام | collapses the editor |
+| `phase5-mosque-done` | Done | تم | collapses the editor; native review 2026-11-29: "إتمام" risked reading as completion of worship in this religious context — "تم" is the standard UI Done |
 | `phase5-mosque-home-caption` | { $name } · { $offsets } | { $name } · { $offsets } | home NEXT IQAMAH caption; both values are precomposed runs |
 | `phase5-mosque-home-empty` | Set your mosque's iqamah offsets | اضبط فروق إقامة مسجدك | evolves the current honest empty state |
 | `phase5-mosque-removed-status` | Mosque removed — no active mosque. | أُزيل المسجد — لا يوجد مسجد مفعّل. | status line after removing the active profile; never a silent reassignment |
@@ -186,9 +186,9 @@ only when the sun never reaches the twilight angle.
 | `phase5-highlat-rule-middle` | Middle of the night | منتصف الليل | `MiddleOfTheNight` |
 | `phase5-highlat-rule-seventh` | Seventh of the night | سُبع الليل | `SeventhOfTheNight` |
 | `phase5-highlat-rule-angle` | Twilight angle | زاوية الشفق | `TwilightAngle` |
-| `phase5-highlat-rule-middle-desc` | Sets Fajr half the night before sunrise and Isha half the night after sunset, when the sun never reaches the twilight angle. | يقدّر الفجر قبل الشروق بنصف الليل، والعشاء بعد الغروب بنصف الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/2 |
-| `phase5-highlat-rule-seventh-desc` | Sets Fajr one seventh of the night before sunrise and Isha one seventh of the night after sunset, when the sun never reaches the twilight angle. | يقدّر الفجر قبل الشروق بسُبع الليل، والعشاء بعد الغروب بسُبع الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/7 |
-| `phase5-highlat-rule-angle-desc` | Places Fajr and Isha at a fraction of the night set by the method's twilight angles, when the sun never reaches those angles. | يضع الفجر والعشاء عند جزء من الليل تحدده زوايا الشفق للطريقة المختارة، عندما لا تصل الشمس إلى تلك الزوايا. | portion = angle ÷ 60 |
+| `phase5-highlat-rule-middle-desc` | Sets Fajr half the night before sunrise and Isha half the night after sunset, when the sun never reaches the twilight angle. | تقدّر الفجر قبل الشروق بنصف الليل، والعشاء بعد الغروب بنصف الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/2 |
+| `phase5-highlat-rule-seventh-desc` | Sets Fajr one seventh of the night before sunrise and Isha one seventh of the night after sunset, when the sun never reaches the twilight angle. | تقدّر الفجر قبل الشروق بسُبع الليل، والعشاء بعد الغروب بسُبع الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/7 |
+| `phase5-highlat-rule-angle-desc` | Places Fajr and Isha at a fraction of the night set by the method's twilight angles, when the sun never reaches those angles. | تضع الفجر والعشاء عند جزء من الليل تحدده زوايا الشفق للطريقة المختارة، عندما لا تصل الشمس إلى تلك الزوايا. | portion = angle ÷ 60 |
 | `phase5-highlat-selector-caption` | These rules change Fajr and Isha only, and only near the polar circles. They never create a sunrise or sunset. | تغيّر هذه القواعد الفجر والعشاء فقط، وقرب الدوائر القطبية فقط. وهي لا تخلق شروقاً ولا غروباً. | the honesty line |
 | `phase5-highlat-none` | — | — | one em dash, never `00:00` |
 | `phase5-highlat-none-caption` | No defined time | لا وقت محدد | |
@@ -209,7 +209,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-highlat-strip-rule-estimated` | { $events } {is\|are} estimated using { $rule }. | يُقدَّر { $events } باستخدام { $rule }. | `{ $events }` precomposed run (§8); `{is\|are}` resolved in Rust |
 | `phase5-highlat-strip-plain-estimated` | { $events } {is\|are} estimated. | يُقدَّر { $events }. | rule-INDEPENDENT estimated — never names a rule |
 | `phase5-highlat-strip-undefined` | { $events } {has\|have} no defined time. | { $events }: لا وقت محدد. | per-event honest Undefined |
-| `phase5-highlat-moonsighting-substitution` | At this latitude the Moonsighting Committee method substitutes seasonal estimates for { $events }. | عند هذا خط العرض، تُقدَّر { $events } تقديراً موسمياً بطريقة لجنة رؤية الهلال. | never claims angle-failure |
+| `phase5-highlat-moonsighting-substitution` | At this latitude the Moonsighting Committee method substitutes seasonal estimates for { $events }. | عند خط العرض هذا، تُقدَّر { $events } تقديراً موسمياً بطريقة لجنة رؤية الهلال. | never claims angle-failure |
 | `phase5-highlat-sun-never-reaches` | The sun never reaches the twilight angle here today, so { $estimated } | الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا { $estimated } | `{ $estimated }` = composed event sentences |
 | `phase5-highlat-sun-computed` | Sunrise and sunset are sun-computed. | الشروق والغروب محسوبان من الشمس. | appended only when both are Sun |
 | `phase5-highlat-variance-unknown` | Different sources can give different times. Fine-tune any prayer below. | قد تختلف المصادر في الأوقات. يمكنك ضبط أي صلاة أدناه. | F2/n-a None fallback (no numeric spread) |
