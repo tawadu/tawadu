@@ -2256,6 +2256,75 @@ fn claim_single_instance() -> bool {
     }
 }
 
+/// Registers the bundled OFL fonts (assets/fonts/) into Slint's shared
+/// fontique collection: IBM Plex Sans (Latin UI), IBM Plex Sans Arabic
+/// (UI Arabic), Amiri (scripture/athar display). Call before the first
+/// Slint component is created.
+///
+/// The generic sans-serif chain is [Plex Sans, Plex Sans Arabic, Amiri]:
+/// fontique walks the family list in order per script run, so Latin runs
+/// land on Plex Sans and Arabic runs fall through to Plex Sans Arabic
+/// (Plex Sans has no Arabic glyphs). The explicit per-script fallback
+/// additionally guarantees Plex Sans Arabic for any element that names a
+/// different family.
+fn register_bundled_fonts() {
+    use slint::fontique_012::fontique;
+
+    const PLEX_SANS: [&[u8]; 5] = [
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans/IBMPlexSans-Light.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans/IBMPlexSans-Regular.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans/IBMPlexSans-Medium.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans/IBMPlexSans-SemiBold.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans/IBMPlexSans-Bold.ttf"),
+    ];
+    const PLEX_SANS_ARABIC: [&[u8]; 5] = [
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans-Arabic/IBMPlexSansArabic-Light.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans-Arabic/IBMPlexSansArabic-Regular.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans-Arabic/IBMPlexSansArabic-Medium.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans-Arabic/IBMPlexSansArabic-SemiBold.ttf"),
+        include_bytes!("../../../assets/fonts/IBM-Plex-Sans-Arabic/IBMPlexSansArabic-Bold.ttf"),
+    ];
+    const AMIRI: [&[u8]; 2] = [
+        include_bytes!("../../../assets/fonts/Amiri/Amiri-Regular.ttf"),
+        include_bytes!("../../../assets/fonts/Amiri/Amiri-Bold.ttf"),
+    ];
+
+    let mut collection = slint::fontique_012::shared_collection();
+    let mut family_ids = |bytes: &'static [u8]| {
+        let fonts = collection.register_fonts(
+            fontique::Blob::new(std::sync::Arc::new(bytes.to_vec())),
+            None,
+        );
+        fonts.iter().map(|(id, _)| *id).collect::<Vec<_>>()
+    };
+    let sans = PLEX_SANS
+        .iter()
+        .flat_map(|b| family_ids(b))
+        .collect::<Vec<_>>();
+    let arabic = PLEX_SANS_ARABIC
+        .iter()
+        .flat_map(|b| family_ids(b))
+        .collect::<Vec<_>>();
+    let amiri = AMIRI.iter().flat_map(|b| family_ids(b)).collect::<Vec<_>>();
+    // A zero here means one of the bundled TTFs failed to parse and the
+    // app would silently render with system fonts — fail loudly in logs.
+    log::info!(
+        "bundled fonts registered: plex-sans={} plex-sans-arabic={} amiri={}",
+        sans.len(),
+        arabic.len(),
+        amiri.len()
+    );
+
+    let mut chain = sans;
+    chain.extend(arabic.iter().copied());
+    chain.extend(amiri.iter().copied());
+    collection.set_generic_families(fontique::GenericFamily::SansSerif, chain.into_iter());
+    collection.append_fallbacks(
+        fontique::FallbackKey::new(fontique::Script::from_bytes(*b"Arab"), None),
+        arabic.into_iter(),
+    );
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = <cli::Cli as clap::Parser>::parse();
 
@@ -2279,6 +2348,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     env_logger::init();
+    // Bundled fonts must reach Slint's font collection before the first
+    // component is created; the AUMID step below already touches desktop
+    // state, so register here at the earliest safe point.
+    register_bundled_fonts();
     // Before any toast: attribute notifications to Tawadu, not PowerShell.
     tray::register_aumid();
     log::info!("Tawadu starting (core v{})", tawadu_core::VERSION);
