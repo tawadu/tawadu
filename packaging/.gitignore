@@ -1,0 +1,7 @@
+# Build-time staging — regenerated from the repo's assets/ by the build
+# scripts. Never commit: it holds large binaries (db/ttf/ogg) and a built
+# exe. Scripts, .nsi and .xml in this directory ARE meant to be committed.
+assets/
+staging/
+*.exe
+*.7z
