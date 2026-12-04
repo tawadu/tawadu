@@ -79,9 +79,9 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| C1 | Plaster/Ink/Ramadan × AR/EN over all S1–S8: body ≥ 7:1, muted ≥ 4.5:1 against **rendered** tokens (reference table above). | UNVERIFIED — Ink/Ramadan themes not captured (Plaster only) |
+| C1 | Plaster/Ink/Ramadan × AR/EN over all S1–S8: body ≥ 7:1, muted ≥ 4.5:1 against **rendered** tokens (reference table above). | PARTIAL — Ink AR captured: home (S1), settings (S2), athkar (S4) — body/muted contrast legible, no tofu, no clipping; plaster remains PASS. UNVERIFIED: Ramadan theme, Ink EN, Ink S3–S8 |
 | C2 | Gold remains non-text in Plaster; Ramadan gold-as-accent doesn't degrade muted text. | UNVERIFIED — Ramadan gold-as-accent not captured |
-| C3 | Every card/column keeps natural height in both directions; no stretching, clipped shadow or lost borders in dark themes. | PARTIAL — Plaster both directions, natural card heights (verified); dark themes not captured |
+| C3 | Every card/column keeps natural height in both directions; no stretching, clipped shadow or lost borders in dark themes. | PARTIAL — Ink AR captured: home/settings/athkar keep natural heights, no clipping or lost borders (screenshot refs S1/S2/S4 in `screenshots/phase6/rtl/`); Ink EN + Ramadan still UNVERIFIED; Plaster both directions PASS |
 | C4 | Theme switching while in AR keeps mirroring and fonts (no EN-only theme state). | UNVERIFIED — theme switch not exercised |
 
 ## 6. Honesty survives i18n (exit criterion)
