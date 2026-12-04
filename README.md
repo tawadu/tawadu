@@ -32,7 +32,7 @@ The design identity lives in [`design/`](design/) — see [`design/brand.md`](de
 | Phase 5 — coverage | **mostly built** — GeoNames city picker, high-latitude honesty, Ramadan mode, calendar; visual verification pending (see `docs/phase6-rtl-gate.md`) |
 | Phase 6 — i18n + RTL | **in flight** — Fluent catalogs (en/ar, 608 keys) + RTL layout applied and tested; visual gate pass in progress (see `docs/phase6-rtl-gate.md`) |
 | Phase 6 — packaging | **in progress** — Windows NSIS installer built (`artifacts/tawadu-installer.exe`, 37 MB); macOS `.app` + Linux AppImage scripts included but unverified |
-| Tests | 311 on branch `feat/phase6b-i18n-rtl` (fmt + clippy + tests green); CI ×3 on main |
+| Tests | 310 on branch `feat/phase6b-i18n-rtl` (fmt + clippy + tests green); CI ×3 on main |
 | CI | build + test on Linux, Windows, macOS |
 | Licence | MIT (code) · assets under their own licences |
 
