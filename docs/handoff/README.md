@@ -69,7 +69,13 @@ after the merge.
   `TAWADU_DEBUG_TOUCH_SETTING_MS`, `TAWADU_DEBUG_VIEW` (open a page at startup:
   home/settings/calendar/athkar/city-picker/credits — mirrors the on_open_*
   handlers; dev knob for reliable screenshots, same pattern as
-  TAWADU_DEBUG_LANG). Use `TAWADU_DEBUG_NOW` for the Tromsø (S7) and
+  TAWADU_DEBUG_LANG), `TAWADU_DEBUG_SEARCH_QUERY` (city-picker: submits a
+  query through the real debounce → worker path — pair with
+  TAWADU_DEBUG_VIEW=city-picker), `TAWADU_DEBUG_HOW_COMPUTED_MS` (single-shot
+  timer: opens the "How these times are computed" expander at N ms),
+  `TAWADU_DEBUG_RAMADAN_REQUEST_MS` / `TAWADU_DEBUG_RAMADAN_ON_MS` (open the
+  Ramadan confirm card / simulate the confirm — pair with
+  TAWADU_DEBUG_VIEW=calendar). Use `TAWADU_DEBUG_NOW` for the Tromsø (S7) and
   empty-state (S8) screenshots.
 - **Screenshots**: name them `screenshots/phase6/rtl/S{n}-{lang}-{platform}.png`
   (e.g. `S7-ar-plaster-win.png`). Plaster = placeholder strings; plaster shots
