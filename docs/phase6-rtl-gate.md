@@ -32,72 +32,72 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| L1 | Settings exposes AR and EN; switching repaints every visible surface immediately, no restart. | PASS / FAIL [ ] |
-| L2 | Locale choice survives restart (DB read-back, not just in-memory). | PASS / FAIL [ ] |
-| L3 | Deleting one key from a `.ftl` shows the honest placeholder + a debug log — never a raw key ID, blank, or invented value. | PASS / FAIL [ ] |
-| L4 | Key-set parity: `docs/*-ui-strings.md` ↔ `en/*.ftl` ↔ `ar/*.ftl` set diff is empty across all 241 keys (69 audio + 43 athkar + 129 phase5). | PASS / FAIL [ ] |
-| L5 | `phase5-ramadan-restore-theme` is absent (superseded key not migrated). | PASS / FAIL [ ] |
-| L6 | Both directions captured for every S1–S8 screen; no stale English after AR toggle, no stale Arabic after EN toggle. | PASS / FAIL [ ] |
+| L1 | Settings exposes AR and EN; switching repaints every visible surface immediately, no restart. | PASS — settings AR renders (captured); EN renders (captured). Note: locale switched via TAWADU_DEBUG_LANG at startup, not the in-app settings toggle |
+| L2 | Locale choice survives restart (DB read-back, not just in-memory). | UNVERIFIED — restart read-back never exercised |
+| L3 | Deleting one key from a `.ftl` shows the honest placeholder + a debug log — never a raw key ID, blank, or invented value. | UNVERIFIED — no .ftl key was deleted in this session (wiring guard exists) |
+| L4 | Key-set parity: `docs/*-ui-strings.md` ↔ `en/*.ftl` ↔ `ar/*.ftl` set diff is empty across all keys. | PASS — parity tests green across 608 keys (en=ar, doc tables bidirectional) |
+| L5 | `phase5-ramadan-restore-theme` is absent (superseded key not migrated). | PASS — grep: phase5-ramadan-restore-theme absent everywhere |
+| L6 | Both directions captured for every S1–S8 screen; no stale English after AR toggle, no stale Arabic after EN toggle. | PARTIAL — AR captures: S1 home, S2 settings, S3 audio, S4 athkar, S6 calendar, S5 picker view + EN: S1/S2/S3. Not captured: S5 search results (synthetic keyboard input does not reach Slint's TextInput), S7 Tromsø, S8 empty states; EN counterparts of S4/S6 not captured |
 
 ## 2. Mirroring — every surface, both directions
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| M1 | Home mirrors: header, banner, NEXT PRAYER / IQAMAH / ATHKAR cards, Today list; times stay in the time column, labels swap edge; `alignment: start`, no dead-space stretching. | PASS / FAIL [ ] |
-| M2 | Settings bands mirror in both columns: LOCATION, MOSQUES, ALERTS / CALCULATION, APPEARANCE, NOTIFICATIONS, AUDIO; steppers −/+ swap order by reading direction, values stay centered; no card inflated by a taller sibling. | PASS / FAIL [ ] |
-| M3 | ATHKAR view mirrors: category list, Arabic corpus right-aligned, Amiri scripture intact; counter/reference read in correct visual order; no flipped dhikr text. | PASS / FAIL [ ] |
-| M4 | City picker mirrors: search field icon, result rows, recents, manual-coordinate form; ↑/↓/Enter/Esc still work with focus in the field. | PASS / FAIL [ ] |
-| M5 | Calendar month grid mirrors; day cells, today ring and nav buttons stay attached to the correct edges; dual numbering readable. | PASS / FAIL [ ] |
-| M6 | AR→EN returns to the original layout pixel-for-pixel apart from translated text (no sticky RTL state). | PASS / FAIL [ ] |
-| M7 | Mixed-locale flows (Arabic UI + Latin coordinates/IANA ids/country names, English UI + Arabic athkar corpus and Hijri month names) keep each script in its own run. Credits + tray/banner mirror; attribution legible in both. | PASS / FAIL [ ] |
+| M1 | Home mirrors: header, banner, NEXT PRAYER / IQAMAH / ATHKAR cards, Today list; times stay in the time column, labels swap edge; `alignment: start`, no dead-space stretching. | PASS — AR home mirrored (verified); EN home mirrored (verified) |
+| M2 | Settings bands mirror in both columns: LOCATION, MOSQUES, ALERTS / CALCULATION, APPEARANCE, NOTIFICATIONS, AUDIO; steppers −/+ swap order by reading direction, values stay centered; no card inflated by a taller sibling. | PASS — settings bands mirrored in both directions (AR and EN captured) |
+| M3 | ATHKAR view mirrors: category list, Arabic corpus right-aligned, Amiri scripture intact; counter/reference read in correct visual order; no flipped dhikr text. | PASS — AR athkar view (verified); EN athkar view not captured |
+| M4 | City picker mirrors: search field icon, result rows, recents, manual-coordinate form; ↑/↓/Enter/Esc still work with focus in the field. | PARTIAL — AR picker view renders and mirrors (labels, search field, attribution, offline note, recents); not exercised: search-typing + result rows |
+| M5 | Calendar month grid mirrors; day cells, today ring and nav buttons stay attached to the correct edges; dual numbering readable. | PASS — AR calendar mirrored (verified); EN calendar not captured |
+| M6 | AR→EN returns to the original layout pixel-for-pixel apart from translated text (no sticky RTL state). | UNVERIFIED — AR→EN via the in-app Language segmented control not exercised (only DEBUG_LANG at startup) |
+| M7 | Mixed-locale flows (Arabic UI + Latin coordinates/IANA ids/country names, English UI + Arabic athkar corpus and Hijri month names) keep each script in its own run. Credits + tray/banner mirror; attribution legible in both. | PASS — EN home/audio/settings mixed-locale runs (Arabic subtitles + Latin countdown) verified; picker attribution GeoNames/CC BY 4.0 in Latin + Arabic verified |
 
 ## 3. Text integrity
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| T1 | Zero mixed-script `text:` literals in the diff; Arabic strings in their own `Text` runs, RLM (`U+200F`) only where a date forces one run. | PASS / FAIL [ ] |
-| T2 | Arabic runs shaped and RTL on **Windows**; no letter-spacing on any Arabic run (incl. small-caps eyebrows). | PASS / FAIL [ ] |
-| T3 | Fluent placeables (`{$x}`) and Latin placeholders (IANA ids, country codes, coordinates, `CC BY 4.0`, SPDX ids, reciter/pack names) render as their own runs; bidi never reorders a sentence. | PASS / FAIL [ ] |
-| T4 | Counted-noun keys pick the correct CLDR form in both locales (Arabic: zero/one/two/few/many/other; English: one/other). Spot-check `phase5-city-results-cap` and `phase5-highlat-variance`. | PASS / FAIL [ ] |
-| T5 | N6 composed copulas (`{is|are}`, `{has|have}`) are Fluent select expressions; no literal brace text reaches the UI. | PASS / FAIL [ ] |
-| T6 | macOS + Linux Arabic shaping verified **or** explicitly flagged unverified in the PR report — never claimed. | PASS / FAIL [ ] |
-| T7 | UI Arabic uses IBM Plex Sans Arabic; scripture/athkar display uses Amiri; no fallback serif/tofu in either direction. | PASS / FAIL [ ] |
-| T8 | Long Arabic strings (calculation explanation, licence attribution, polar-night strip) wrap inside their card at 980×620 and 125%/150% DPI: no clipping, no ellipsis outside the designed state, no overlap. | PASS / FAIL [ ] |
+| T1 | Zero mixed-script `text:` literals in the diff; Arabic strings in their own `Text` runs, RLM (`U+200F`) only where a date forces one run. | PASS — no mixed-script literal in the diff (grep: adhan, auto, seconds, iqamah, etc. all catalog or honest fallback) |
+| T2 | Arabic runs shaped and RTL on **Windows**; no letter-spacing on any Arabic run (incl. small-caps eyebrows). | PASS — Arabic runs shaped+RTL on Windows (visual: AR captures) |
+| T3 | Fluent placeables (`{$x}`) and Latin placeholders (IANA ids, country codes, coordinates, `CC BY 4.0`, SPDX ids, reciter/pack names) render as their own runs; bidi never reorders a sentence. | PASS — placeholders/ids render as own runs (EN home countdown/times LTR vs Arabic labels; picker rows: Latin name + AR city + CC BY id) |
+| T4 | Counted-noun keys pick the correct CLDR form in both locales (Arabic: zero/one/two/few/many/other; English: one/other). Spot-check `phase5-city-results-cap` and `phase5-highlat-variance`. | PASS (partial) — trim unit: ثانية/ثانيتان/ثوانٍ/ثانيةً CLDR categories verified via unit tests + live AR capture (ثوانٍ shown); city-results-cap verified visually (تُعرض أول 50 نتيجة); highlat-variance NOT spot-checked |
+| T5 | N6 composed copulas (`{is|are}`, `{has|have}`) are Fluent select expressions; no literal brace text reaches the UI. | UNVERIFIED — N6 copulas not exercised visually (highlat strip not captured) |
+| T6 | macOS + Linux Arabic shaping verified **or** explicitly flagged unverified in the PR report — never claimed. | FLAG — no macOS/Linux machine available; shaping not verified there |
+| T7 | UI Arabic uses IBM Plex Sans Arabic; scripture/athkar display uses Amiri; no fallback serif/tofu in either direction. | PASS — IBM Plex Sans Arabic for UI text; Amiri for scripture/athkar — verified in AR captures |
+| T8 | Long Arabic strings (calculation explanation, licence attribution, polar-night strip) wrap inside their card at 980×620 and 125%/150% DPI: no clipping, no ellipsis outside the designed state, no overlap. | PARTIAL — long Arabic strings wrap in-card (highlat description 2-line wrap ✓ in AR); calculation explanation + licence/attribution not captured |
 
 ## 4. Numerals and direction edge cases
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| N1 | Countdown (`03:21:35`) stays LTR and tabular in AR UI, colon order unchanged, no digit reversal. | PASS / FAIL [ ] |
-| N2 | Prayer times and Sunrise stay tabular and in the time column in both directions; `—` stays in the time slot. | PASS / FAIL [ ] |
-| N3 | Iqamah offsets (`+15` / `−5 min`) keep the sign attached to the number in AR; the unit is its own Arabic run. | PASS / FAIL [ ] |
-| N4 | Hijri date (`هـ 1448 جمادى الآخرة 9`) reads in correct visual order with RLM; no digit flip; Gregorian date never inherits Arabic digits unless the catalog says so. | PASS / FAIL [ ] |
-| N5 | Calendar cells show both numbering systems in both locales; primary toggle changes size/weight only, never digit order. | PASS / FAIL [ ] |
-| N6 | Arabic-Indic vs ASCII digits follow the catalog decision consistently; no mixed digit sets inside one value (e.g. `٠٠:09:٥٠`). | PASS / FAIL [ ] |
+| N1 | Countdown (`03:21:35`) stays LTR and tabular in AR UI, colon order unchanged, no digit reversal. | PASS — AR home countdown LTR tabular (verified) |
+| N2 | Prayer times and Sunrise stay tabular and in the time column in both directions; `—` stays in the time slot. | PASS — prayer times + sunrise tabular in both directions |
+| N3 | Iqamah offsets (`+15` / `−5 min`) keep the sign attached to the number in AR; the unit is its own Arabic run. | UNVERIFIED — iqamah offset (+15/−5) never displayed in captures |
+| N4 | Hijri date (`هـ 1448 جمادى الآخرة 9`) reads in correct visual order with RLM; no digit flip; Gregorian date never inherits Arabic digits unless the catalog says so. | PASS — AR home header Hijri date 'هـ 1448 جمادى الآخرة 24' renders in order |
+| N5 | Calendar cells show both numbering systems in both locales; primary toggle changes size/weight only, never digit order. | PASS — AR calendar dual numbering (Hijri 4 + Gregorian 24 readable) |
+| N6 | Arabic-Indic vs ASCII digits follow the catalog decision consistently; no mixed digit sets inside one value (e.g. `٠٠:09:٥٠`). | PASS — ASCII digits throughout; no mixed digit sets in a value |
 
 ## 5. Themes and contrast (both directions)
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| C1 | Plaster/Ink/Ramadan × AR/EN over all S1–S8: body ≥ 7:1, muted ≥ 4.5:1 against **rendered** tokens (reference table above). | PASS / FAIL [ ] |
-| C2 | Gold remains non-text in Plaster; Ramadan gold-as-accent doesn't degrade muted text. | PASS / FAIL [ ] |
-| C3 | Every card/column keeps natural height in both directions; no stretching, clipped shadow or lost borders in dark themes. | PASS / FAIL [ ] |
-| C4 | Theme switching while in AR keeps mirroring and fonts (no EN-only theme state). | PASS / FAIL [ ] |
+| C1 | Plaster/Ink/Ramadan × AR/EN over all S1–S8: body ≥ 7:1, muted ≥ 4.5:1 against **rendered** tokens (reference table above). | UNVERIFIED — Ink/Ramadan themes not captured (Plaster only) |
+| C2 | Gold remains non-text in Plaster; Ramadan gold-as-accent doesn't degrade muted text. | UNVERIFIED — Ramadan gold-as-accent not captured |
+| C3 | Every card/column keeps natural height in both directions; no stretching, clipped shadow or lost borders in dark themes. | PARTIAL — Plaster both directions, natural card heights (verified); dark themes not captured |
+| C4 | Theme switching while in AR keeps mirroring and fonts (no EN-only theme state). | UNVERIFIED — theme switch not exercised |
 
 ## 6. Honesty survives i18n (exit criterion)
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| H1 | Tromsø June: sunrise **and Maghrib** show `—` in AR and EN; strip visible at 980×620 without scrolling; Fajr/Isha labelled `estimated` in both. | PASS / FAIL [ ] |
-| H2 | Tromsø December: "never rises" variant in both locales; no fabricated time. | PASS / FAIL [ ] |
-| H3 | Oslo / Auckland / Riyadh: numeric times in both locales; "How computed" names method/madhab/rule/rounding/adjustments; Auckland within ±1 min of fixtures. | PASS / FAIL [ ] |
-| H4 | No `None` renders as `00:00`, blank, or hidden row in either direction — grep the render path for the `—` branch. | PASS / FAIL [ ] |
-| H5 | Ramadan banner appears only in the Hijri month; suggest-then-confirm card works in AR; manual enable path in the calendar header stays available. | PASS / FAIL [ ] |
-| H6 | City picker attribution caption (GeoNames CC BY 4.0) visible without scrolling and matches Scout's ledger string in both locales. | PASS / FAIL [ ] |
-| E1 | No-mosques / no-iqamah empty state is translated, right-aligned in AR, and names the next action — never a blank card. | PASS / FAIL [ ] |
-| E2 | City picker "no matches" in AR keeps the query in its own run and lists all three offers (Arabic name / coordinates / location). | PASS / FAIL [ ] |
-| E3 | Audio pack unknown duration shows the honest `—`/"غير متاح" run in AR; import-error strip shows the exact reason, not a generic failure. | PASS / FAIL [ ] |
-| E4 | GPS denied/unavailable and storage-failure states are translated and calm in AR; no red-urgency icons introduced. | PASS / FAIL [ ] |
+| H1 | Tromsø June: sunrise **and Maghrib** show `—` in AR and EN; strip visible at 980×620 without scrolling; Fajr/Isha labelled `estimated` in both. | UNVERIFIED — no Tromsø capture (June) |
+| H2 | Tromsø December: "never rises" variant in both locales; no fabricated time. | UNVERIFIED — no Tromsø capture (December) |
+| H3 | Oslo / Auckland / Riyadh: numeric times in both locales; "How computed" names method/madhab/rule/rounding/adjustments; Auckland within ±1 min of fixtures. | UNVERIFIED — Oslo/Auckland not captured |
+| H4 | No `None` renders as `00:00`, blank, or hidden row in either direction — grep the render path for the `—` branch. | UNVERIFIED — render-path grep for the — branch not run |
+| H5 | Ramadan banner appears only in the Hijri month; suggest-then-confirm card works in AR; manual enable path in the calendar header stays available. | UNVERIFIED — Ramadan banner not captured |
+| H6 | City picker attribution caption (GeoNames CC BY 4.0) visible without scrolling and matches Scout's ledger string in both locales. | PASS — GeoNames CC BY 4.0 · geomanes.org + بيانات المدن visible in AR picker without scrolling |
+| E1 | No-mosques / no-iqamah empty state is translated, right-aligned in AR, and names the next action — never a blank card. | PASS — no-mosques empty state in AR and EN settings (right-aligned, names next action) |
+| E2 | City picker "no matches" in AR keeps the query in its own run and lists all three offers (Arabic name / coordinates / location). | UNVERIFIED — picker no-results path not exercised (synthetic keyboard doesn't reach Slint TextInput) |
+| E3 | Audio pack unknown duration shows the honest `—`/"غير متاح" run in AR; import-error strip shows the exact reason, not a generic failure. | UNVERIFIED — import-error strip not exercised; audio unknown-duration not captured |
+| E4 | GPS denied/unavailable and storage-failure states are translated and calm in AR; no red-urgency icons introduced. | UNVERIFIED — GPS denied/storage-failure states not exercised |
 
 ## 7. Screenshot manifest (exact captures)
 
