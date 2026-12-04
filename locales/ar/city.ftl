@@ -38,6 +38,7 @@ phase5-city-manual-error-lat = يجب أن يكون خط العرض بين {$min
 phase5-city-manual-error-lon = يجب أن يكون خط الطول بين {$min} و {$max}.
 phase5-city-manual-error-timezone = اختر المنطقة الزمنية.
 phase5-city-selected-message = تم تعيين الموقع: {$name}.
+phase5-city-coords-filled = تم إدخال الإحداثيات — اختر المنطقة الزمنية ثم طبّق.
 phase5-city-attribution-label = بيانات المدن:
 phase5-city-attribution-credit = {$credit}
 phase5-city-tz-search-placeholder = ابحث عن منطقة زمنية

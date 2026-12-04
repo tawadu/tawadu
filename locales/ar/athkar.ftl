@@ -16,6 +16,7 @@ athkar-time-waking = عند الاستيقاظ
 athkar-time-random = في أي وقت
 athkar-time-manual = في أي وقت
 athkar-context-heading = السياق
+athkar-auto-label = تلقائي
 athkar-progress-items = {$done} من {$total}
 athkar-progress-reps = {$done} من {$total}
 athkar-progress-zero = لم يُعدَّ شيء بعد

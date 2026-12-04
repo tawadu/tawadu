@@ -15,6 +15,8 @@
 //! UI wiring (replacing the hardcoded `main.slint` strings) is Phase 6B;
 //! this slice ships the service + catalogs + tests.
 
+use std::sync::Arc;
+
 use fluent::types::{FluentNumber, FluentNumberOptions};
 use fluent::{FluentArgs, FluentError, FluentResource, FluentValue};
 use unic_langid::LanguageIdentifier;
@@ -58,7 +60,7 @@ type Bundle = fluent::concurrent::FluentBundle<FluentResource>;
 #[allow(dead_code)]
 #[derive(Debug)]
 pub enum LoadError {
-    /// One of the 16 catalogs is not valid Fluent syntax — a build
+    /// One of the 18 catalogs is not valid Fluent syntax — a build
     /// invariant, since the catalogs are generated and parse-checked by
     /// the parity tests.
     Parse(String),
@@ -66,8 +68,8 @@ pub enum LoadError {
     Bundle(Vec<FluentError>),
 }
 
-/// The 16 embedded catalogs (plan §2 layout). Embedded at compile time so
-/// the app needs no filesystem access for its strings.
+/// The 18 embedded catalogs (plan §2 layout; 6B adds a home module). Embedded
+/// at compile time so the app needs no filesystem access for its strings.
 static CATALOGS: &[(Locale, &str)] = &[
     (
         Locale::English,
@@ -102,6 +104,10 @@ static CATALOGS: &[(Locale, &str)] = &[
         include_str!("../../../locales/en/credits.ftl"),
     ),
     (
+        Locale::English,
+        include_str!("../../../locales/en/home.ftl"),
+    ),
+    (
         Locale::Arabic,
         include_str!("../../../locales/ar/common.ftl"),
     ),
@@ -130,12 +136,14 @@ static CATALOGS: &[(Locale, &str)] = &[
         Locale::Arabic,
         include_str!("../../../locales/ar/credits.ftl"),
     ),
+    (Locale::Arabic, include_str!("../../../locales/ar/home.ftl")),
 ];
 
 /// Both loaded catalogs plus the active locale.
+#[derive(Clone)]
 pub struct I18n {
-    en: Bundle,
-    ar: Bundle,
+    en: Arc<Bundle>,
+    ar: Arc<Bundle>,
     locale: Locale,
 }
 
@@ -166,8 +174,8 @@ impl I18n {
             }
         }
         Ok(Self {
-            en,
-            ar,
+            en: Arc::new(en),
+            ar: Arc::new(ar),
             locale: Locale::English,
         })
     }
@@ -179,8 +187,8 @@ impl I18n {
         Self::load().unwrap_or_else(|error| {
             log::error!("i18n: catalogs failed to load: {error:?}; running with empty bundles");
             Self {
-                en: Bundle::new_concurrent(vec![Locale::English.langid()]),
-                ar: Bundle::new_concurrent(vec![Locale::Arabic.langid()]),
+                en: Arc::new(Bundle::new_concurrent(vec![Locale::English.langid()])),
+                ar: Arc::new(Bundle::new_concurrent(vec![Locale::Arabic.langid()])),
                 locale: Locale::English,
             }
         })
@@ -199,8 +207,8 @@ impl I18n {
 
     fn bundle(&self) -> &Bundle {
         match self.locale {
-            Locale::English => &self.en,
-            Locale::Arabic => &self.ar,
+            Locale::English => self.en.as_ref(),
+            Locale::Arabic => self.ar.as_ref(),
         }
     }
 
@@ -222,6 +230,19 @@ impl I18n {
         } else {
             None
         }
+    }
+
+    /// Translates `key` in BOTH locales: (English, Arabic). For model rows,
+    /// which carry one label per script so the UI can pick by direction.
+    /// Arms on the same `tr` failure semantics as `tr`.
+    pub fn tr_both(&self, key: &str, args: Option<&FluentArgs>) -> Option<(String, String)> {
+        let mut en_view = self.clone();
+        en_view.set_locale(Locale::English);
+        let mut ar_view = self.clone();
+        ar_view.set_locale(Locale::Arabic);
+        let en = en_view.tr(key, args)?;
+        let ar = ar_view.tr(key, args)?;
+        Some((en, ar))
     }
 }
 
@@ -510,8 +531,8 @@ mod parity {
 
     const MANIFEST: &str = include_str!("../../../locales/manifest.json");
 
-    /// Total active keys (240 doc keys − 1 retired).
-    const ACTIVE_KEY_COUNT: usize = 239;
+    /// Total active keys (305 doc keys − 1 retired).
+    const ACTIVE_KEY_COUNT: usize = 304;
 
     fn parse_all() -> Vec<(Locale, ast::Resource<&'static str>)> {
         CATALOGS
@@ -600,9 +621,9 @@ mod parity {
     }
 
     #[test]
-    fn all_sixteen_catalogs_parse_with_no_junk() {
+    fn all_eighteen_catalogs_parse_with_no_junk() {
         let resources = parse_all();
-        assert_eq!(resources.len(), 16, "plan §2 layout: 8 modules × 2 locales");
+        assert_eq!(resources.len(), 18, "plan §2 layout: 9 modules × 2 locales");
         for (locale, resource) in resources {
             let junk = resource
                 .body

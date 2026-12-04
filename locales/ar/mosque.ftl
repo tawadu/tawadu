@@ -32,3 +32,4 @@ phase5-mosque-done = تم
 phase5-mosque-home-caption = {$name} · {$offsets}
 phase5-mosque-home-empty = اضبط فروق إقامة مسجدك
 phase5-mosque-removed-status = أُزيل المسجد — لا يوجد مسجد مفعّل.
+phase5-mosque-edit = تعديل

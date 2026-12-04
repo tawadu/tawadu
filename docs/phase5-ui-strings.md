@@ -141,6 +141,7 @@ tokens arrive as `{ $… }` placeholders.
 | `phase5-city-manual-error-lon` | Longitude must be between { $min } and { $max }. | يجب أن يكون خط الطول بين { $min } و { $max }. | |
 | `phase5-city-manual-error-timezone` | Choose a timezone. | اختر المنطقة الزمنية. | |
 | `phase5-city-selected-message` | Location set to { $name }. | تم تعيين الموقع: { $name }. | current-location confirmation |
+| `phase5-city-coords-filled` | Coordinates filled in — choose a timezone, then apply. | تم إدخال الإحداثيات — اختر المنطقة الزمنية ثم طبّق. | after GPS confirm, manual-form prefill |
 | `phase5-city-attribution-label` | City data: | بيانات المدن: | label only |
 | `phase5-city-attribution-credit` | { $credit } | { $credit } | pass-through from `assets/licenses/geonames-cities1000-cc-by-4.0.txt` |
 | `phase5-city-tz-search-placeholder` | Search IANA timezones | ابحث عن منطقة زمنية | timezone-picker search box; the AR cell avoids the Latin acronym (rule 1) |
@@ -213,6 +214,8 @@ only when the sun never reaches the twilight angle.
 | `phase5-highlat-sun-never-reaches` | The sun never reaches the twilight angle here today, so { $estimated } | الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا { $estimated } | `{ $estimated }` = composed event sentences |
 | `phase5-highlat-sun-computed` | Sunrise and sunset are sun-computed. | الشروق والغروب محسوبان من الشمس. | appended only when both are Sun |
 | `phase5-highlat-variance-unknown` | Different sources can give different times. Fine-tune any prayer below. | قد تختلف المصادر في الأوقات. يمكنك ضبط أي صلاة أدناه. | F2/n-a None fallback (no numeric spread) |
+| `phase5-highlat-hide-finetune` | Hide fine-tune | إخفاء الضبط الدقيق | collapses per-prayer ± steppers |
+| `phase5-highlat-hide-computed` | Hide computation details | إخفاء تفاصيل الحساب | collapses calculation summary |
 
 ### 4.4 Calendar views & Ramadan mode
 
@@ -221,6 +224,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-cal-title` | Calendar | التقويم | |
 | `phase5-cal-primary-hijri` | Hijri | الهجري | toggle: which calendar is primary |
 | `phase5-cal-primary-gregorian` | Gregorian | الميلادي | |
+| `phase5-cal-primary-label` | Primary | الأساسية | label before the Hijri/Gregorian toggle |
 | `phase5-cal-today` | Today | اليوم | re-anchors after navigation |
 | `phase5-cal-nav-prev` | Previous month | الشهر السابق | |
 | `phase5-cal-nav-next` | Next month | الشهر التالي | |
@@ -269,6 +273,90 @@ only when the sun never reaches the twilight angle.
 |---|---|---|---|
 | `phase5-notify-suhur` | Suhur reminder · { $title } | تذكير بالسحور · { $title } | Ramadan-mode Fajr pre-alert prefix |
 | `phase5-notify-iftar` | Iftar reminder · { $title } | تذكير بالإفطار · { $title } | Ramadan-mode Maghrib pre-alert prefix |
+| `phase5-notify-mosque-started` | The prayer has started at the mosque | بدأت الصلاة في المسجد | Iqamah banner body (a mosque iqamah fired) |
+| `phase5-notify-pre-now` | { $prayer } now | { $prayer } الآن | pre-alert title when under 1 min |
+| `phase5-notify-pre-in` | { $prayer } in { $minutes } min | { $prayer } بعد { $minutes } د | pre-alert title |
+| `phase5-notify-pre-body` | { $prayer } at { $time } · { $city } | { $prayer } عند { $time } · { $city } | pre-alert body |
+| `phase5-notify-athan-title` | Athan · { $prayer } | الأذان · { $prayer } | athan banner title |
+| `phase5-notify-athan-body` | It is time for { $prayer } prayer · { $time } | حان وقت صلاة { $prayer } · { $time } | athan banner body |
+| `phase5-notify-iqamah-title` | Iqamah · { $prayer } | الإقامة · { $prayer } | iqamah banner title |
+| `phase5-notify-athkar-body` | Your athkar window is open | نافذة الأذكار مفتوحة الآن | athkar banner body |
+
+### 4.7 Home screen
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-home-title` | Tawadu | تواضع | window title; the locale picks the script — one script per run |
+| `phase5-home-settings` | Settings | الإعدادات | home header button → settings |
+| `phase5-home-next-prayer` | Next prayer | الصلاة القادمة | home countdown card header |
+| `phase5-home-next-iqamah` | Next iqamah | الإقامة القادمة | home countdown card header |
+| `phase5-home-saved` | Saved | تم الحفظ | save status/toast |
+
+### 4.8 Settings chrome
+
+The settings page band headers, row labels, and shared footer actions. The 6B
+gate sweep found the band titles and row labels still hardcoded in one script
+across both mirror branches (stale after a locale toggle, L6) — now catalogue
+keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
+`title:` and row `label:` binds to these.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-settings-location-heading` | Location | الموقع | settings band header |
+| `phase5-settings-alerts-heading` | Alerts | التنبيهات | settings band header |
+| `phase5-settings-calculation-heading` | Calculation | الحساب | settings band header |
+| `phase5-settings-appearance-heading` | Appearance | المظهر | settings band header |
+| `phase5-settings-notifications-heading` | Notifications | الإشعارات | settings band header |
+| `phase5-settings-audio-heading` | Audio | الصوت | settings band header |
+| `phase5-settings-pre-alert` | Pre-alert | التنبيه المسبق | minutes before the athan |
+| `phase5-settings-madhab` | Madhab | المذهب | madhab selection |
+| `phase5-settings-rounding` | Rounding | التقريب | nearest-5-minutes rounding |
+| `phase5-settings-theme` | Theme | السمة | Light / Dark / System |
+| `phase5-settings-language` | Language | اللغة | AR / EN selection |
+| `phase5-settings-start-at-login` | Start at login | بدء عند تسجيل الدخول | autostart toggle |
+| `phase5-settings-athan` | Athan | الأذان | athan playback toggle |
+| `phase5-settings-system` | System | النظام | system alert toggle |
+| `phase5-settings-quiet-hours` | Quiet hours | الساعات الهادئة | do-not-disturb window |
+| `phase5-settings-save` | Save | حفظ | settings footer save |
+| `phase5-settings-close` | Close | إغلاق | settings / athkar / credits close |
+| `phase5-cal-back` | Back | رجوع | calendar back action |
+| `phase5-mosque-edit` | Edit | تعديل | mosque row edit action |
+| `phase5-settings-sunrise` | Sunrise | الشروق | sunrise row label |
+| `phase5-settings-madhab-shafi` | Shafi | الشافعي | madhab option |
+| `phase5-settings-madhab-hanafi` | Hanafi | الحنفي | madhab option |
+| `phase5-settings-rounding-nearest` | Nearest minute | أقرب دقيقة | rounding option |
+| `phase5-settings-rounding-up` | Up | للأعلى | rounding option |
+| `phase5-settings-rounding-none` | Seconds | بالثواني | rounding option |
+| `phase5-settings-theme-plaster` | Plaster | جص | theme option |
+| `phase5-settings-theme-ink` | Ink | حبر | theme option |
+| `phase5-settings-theme-ramadan` | Ramadan | رمضان | theme option |
+| `phase5-settings-computed-method` | Method | الطريقة | computation summary field |
+| `phase5-settings-computed-madhab` | Madhab | المذهب | computation summary field |
+| `phase5-settings-computed-rule` | High-latitude rule | قاعدة خطوط العرض العليا | computation summary field |
+| `phase5-settings-computed-rounding` | Rounding | التقريب | computation summary field |
+| `phase5-settings-computed-adjustments` | Adjustments | التعديلات | computation summary field |
+| `phase5-settings-computed-isha-interval` | { $minutes } min after Maghrib | { $minutes } د بعد المغرب | Umm al-Qura Isha interval |
+| `phase5-settings-computed-custom` | Custom angles | زوايا مخصصة | custom method label |
+| `phase5-settings-computed-rounding-nearest` | nearest minute | لأقرب دقيقة | summary rounding value |
+| `phase5-settings-computed-rounding-up` | up to the minute | لأقرب دقيقة للأعلى | summary rounding value |
+| `phase5-settings-computed-rounding-exact` | exact | بالضبط | summary rounding value |
+
+---
+
+
+### 4.9 Status messages and startup warnings
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-home-save-failed` | Could not save: { $error } | تعذّر الحفظ: { $error } | save status, on write failure |
+| `phase5-home-save-unavailable` | Saving is unavailable | الحفظ غير متاح | save status, no storage |
+| `phase5-home-removed-status` | Removed { $name }. | أُزيل { $name }. | release-pack status |
+| `phase5-home-removed-status-affected` | Removed { $name }. Assigned events fall back to the default voice. | أُزيل { $name }. تعود الأحداث المُسندة إلى الصوت الافتراضي. | release-pack status, with fallback |
+| `phase5-home-added-pack` | Added pack: { $name } | تمت إضافة الحزمة: { $name } | import success status |
+| `phase5-home-removed-failed` | Could not remove: { $error } | تعذّرت الإزالة: { $error } | import failure status |
+| `phase5-home-location-set` | Location set to { $label }. | تم ضبط الموقع على { $label }. | location-apply status |
+| `phase5-settings-warn-corrupt` | Your saved settings could not be read — using defaults. Press Save to reset. | تعذّرت قراءة إعداداتك المحفوظة — جارٍ استخدام القيم الافتراضية. اضغط حفظ لإعادة الضبط. | startup warning, unreadable blob |
+| `phase5-settings-warn-failed` | Could not read your saved settings ({ $message }). Using defaults — press Save to retry. | تعذّرت قراءة إعداداتك المحفوظة ({ $message }). جارٍ استخدام القيم الافتراضية — اضغط حفظ لإعادة المحاولة. | startup warning, read failure |
 
 ---
 
@@ -420,15 +508,22 @@ changes — the label stays.
 |---|---|
 | 4.1 City search & selection | 33 |
 | 4.2 Mosque profiles | 24 |
-| 4.3 High-latitude honesty | 31 |
-| 4.4 Calendar & Ramadan mode | 32 |
+| 4.3 High-latitude honesty | 33 |
+| 4.4 Calendar & Ramadan mode | 33 |
 | 4.5 Shared actions & errors | 6 |
-| 4.6 Notification titles | 2 |
-| **Total** | **129** |
+| 4.6 Notification titles | 10 |
+| 4.7 Home screen | 5 |
+| 4.8 Settings chrome | 38 |
+| **Total** | **182** |
 
-129 catalogue keys = 129 English strings + 129 Arabic strings (three of which are
-Fluent plural blocks). The N6 pass added 14 keys on 2026-11-20 (112 → 126); the
-N7 adjudication added 3 (126 → 129).
+182 catalogue keys = 182 English strings + 182 Arabic strings (three of which
+are Fluent plural blocks). The N6 pass added 14 keys on 2026-11-20 (112 → 126);
+the N7 adjudication added 3 (126 → 129); the 6B RTL pass (2026-12-03) added 7
+(129 → 136): the primary-numbering label, the mosque-started banner body, and
+the five home-screen strings; the 6B gate sweep (2026-12-03) added 46
+(136 → 182): the settings band headers, row labels, shared footer actions,
+notification bodies, option labels, and computation summary labels that the L6
+no-stale-script check surfaced.
 
 **AR-run coverage (N6).** 18 of the 111 pre-N6 catalog values are rendered in
 Arabic in the shipped app — the EN-primary-until-Phase-6 convention. Prism §5.2
@@ -473,3 +568,4 @@ feature — never a dependency of the bundled path.
 | `phase5-notify-suhur` / `-iftar` | New N6 keys; "تذكير بالسحور · …" / "تذكير بالإفطار · …" — confirm the · separator and the base-title hand-off. |
 | `phase5-city-tz-search-placeholder` | AR deliberately drops the "IANA" acronym (rule 1); confirm "ابحث عن منطقة زمنية" is clear without it. |
 | `phase5-city-manual-error-both` | Two sentences in one string; confirm the repeated `{ $min }`/`{ $max }` values read cleanly in Arabic. |
+

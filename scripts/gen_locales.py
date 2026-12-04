@@ -9,7 +9,7 @@ Sources (the only source of truth for copy):
   docs/phase5-ui-strings.md  (§4 tables + §6 plural fences)
 
 Output:
-  locales/{en,ar}/{common,audio,athkar,city,highlat,mosque,calendar,credits}.ftl
+  locales/{en,ar}/{common,audio,athkar,city,highlat,mosque,calendar,credits,home}.ftl
   locales/manifest.json  (key inventory for the Rust parity tests)
 
 Rules enforced here:
@@ -43,7 +43,7 @@ SOURCE_DOCS = {
     "phase5-ui-strings.md": "phase5",
 }
 
-MODULES = ["common", "audio", "athkar", "city", "highlat", "mosque", "calendar", "credits"]
+MODULES = ["common", "audio", "athkar", "city", "highlat", "mosque", "calendar", "credits", "home"]
 
 RETIRIED_KEYS = {
     "phase5-ramadan-restore-theme": "superseded by phase5-ramadan-confirm-off-body (N7)"
@@ -110,6 +110,10 @@ def module_for(key: str) -> str:
         return "highlat"
     if key.startswith("phase5-mosque-"):
         return "mosque"
+    if key.startswith("phase5-home-"):
+        return "home"
+    if key.startswith("phase5-settings-"):
+        return "common"
     if key.startswith(("phase5-cal-", "phase5-ramadan-", "phase5-notify-")):
         return "calendar"
     if key == "phase5-cancel" or key.startswith("phase5-error-"):

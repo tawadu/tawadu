@@ -16,6 +16,7 @@ athkar-time-waking = When you wake
 athkar-time-random = Any time
 athkar-time-manual = Any time
 athkar-context-heading = Context
+athkar-auto-label = Auto
 athkar-progress-items = {$done} of {$total}
 athkar-progress-reps = {$done} of {$total}
 athkar-progress-zero = Nothing counted yet
