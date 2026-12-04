@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="Tawadu Windows Installer" default="build">
+
+  <!-- Properties -->
+  <property name="src.root" location="../" />
+  <property name="release.bin" location="${src.root}/target/release/tawadu-app.exe" />
+  <property name="output.dir" location="${src.root}/artifacts" />
+  <property name="nsis.script" location="${basedir}/tawadu_installer.nsi" />
+  <property name="nsis.exe" location="C:/Program Files (x86)/NSIS/Bin/makensis.exe" />
+
+  <!-- Default target -->
+  <target name="build" depends="check,installer" description="Build Tawadu Windows installer" />
+
+  <target name="check">
+    <available file="${release.bin}" property="release.present" />
+    <fail message="Release binary missing: ${release.bin}. Run: cargo build --release -p tawadu-app" unless="release.present" />
+    <mkdir dir="${output.dir}" />
+  </target>
+
+  <target name="installer" depends="check">
+    <exec executable="${nsis.exe}" failonerror="true">
+      <arg value="${nsis.script}" />
+    </exec>
+    <echo message="Installer built: ${output.dir}/tawadu-installer.exe" />
+  </target>
+
+</project>
