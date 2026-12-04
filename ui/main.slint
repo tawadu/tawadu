@@ -1964,7 +1964,8 @@ export component MainWindow inherits Window {
                                     Text { text: rule.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
                                     Text { text: rule.label-ar; font-size: 12px; color: Palette.ink-muted; horizontal-alignment: end; }
                                 }
-                                Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
+                                if (AppI18n.rtl) : Text { text: rule.desc-ar; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
+                                if (!AppI18n.rtl) : Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
                             }
                             TouchArea { clicked => { set-high-lat(rule.key); } }
                         }
@@ -2186,7 +2187,8 @@ export component MainWindow inherits Window {
                                     Text { text: rule.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
                                     Text { text: rule.label-ar; font-size: 12px; color: Palette.ink-muted; horizontal-alignment: end; }
                                 }
-                                Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
+                                if (AppI18n.rtl) : Text { text: rule.desc-ar; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
+                                if (!AppI18n.rtl) : Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
                             }
                             TouchArea { clicked => { set-high-lat(rule.key); } }
                         }
