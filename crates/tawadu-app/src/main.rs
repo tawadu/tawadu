@@ -3109,7 +3109,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let mut state = state.lock().unwrap();
         let locale = i18n::Locale::from(state.settings.language);
-        state.i18n.set_locale(locale);
+        // TAWADU_DEBUG_LANG overrides the locale for headless screenshots —
+        // a dev knob, mirroring TAWADU_DEBUG_NOW/SCALE.
+        let debug_locale = std::env::var("TAWADU_DEBUG_LANG")
+            .ok()
+            .and_then(|v| match v.as_str() {
+                "en" => Some(i18n::Locale::English),
+                "ar" => Some(i18n::Locale::Arabic),
+                _ => None,
+            });
+        state.i18n.set_locale(debug_locale.unwrap_or(locale));
         log::info!(
             "i18n ready: {locale:?}, audio-title = {:?}",
             state.i18n.tr("audio-title", None)
