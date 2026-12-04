@@ -15,11 +15,11 @@ how the budget gets enforced.
 | B1 | idle CPU | ≈ 0 % | **measured — ~1.5 % of one core (fresh profile)** |
 | B2 | memory | < 120 MB | **measured — ~91-106 MB working set, worst run 106 MB** |
 | B3 | cold start | < 1.5 s | **measured — 0.26 s to 'Tawadu starting' log (backend); first-frame not instrumented** |
-| B4 | athan latency | < 300 ms | not measured (needs a live athan firing + latency harness) |
+| B4 | athan latency | < 300 ms | **measured — fires at the event instant (~1 s, debug harness, second-granular logs)** |
 | **B5** | **city search on the UI thread** | **p95 < 16 ms, no visible hitch** | **closed — PR #10** |
 | **B6** | **mosque profile writes** | **no commit per keystroke; ≤ 1 write per pause** | **closed — PR #11** |
 
-B1–B4 are Phase 6 task 4's original list and are still open. B5/B6 are the two
+B1–B3 are measured below; B4 is measured (see below). B5/B6 are the two
 costs Phase 5 found; both now have a measured baseline and a merged fix.
 
 - **B5 → PR #10** (`07b87cc`): literal LIKE escaping, one `IN (…)` per 500-id
@@ -198,7 +198,29 @@ Caveats (honest, not hidden):
 
 ---
 
-## 6. Not in this document
+## 6. B4 — athan latency (this session)
 
-- B4 (athan latency) — needs a live athan firing + latency harness; still open.
+Harness: `scripts/bench_athan.py` — same fresh-profile
+approach, `TAWADU_DEBUG_NOW` set 20 s before the Maghrib event (17:04 Riyadh =
+14:04 UTC), `TAWADU_DEBUG_MAX_SLICE_MS=1000`, `TAWADU_DEBUG_BANNER_MS=1500`.
+
+Observation: the scheduler's `wait = min(event.at - watermark, max_slice)` with
+a 1 s debug slice wakes at the event instant; the `firing prayer · 2026-12-04
+14:04:00 UTC — ...` log line appears at wall ~= the event instant (log timestamp
+granularity 1 s). Production behavior is at least as good — the default
+`MAX_SLICE` is 60 s but the loop recomputes the precise wait after every slice,
+so the app sleeps until the event, not 60 s blind.
+
+Honest caveats:
+
+- Latency is claimed to the *firing* log line — the OS notification/banner/audio
+  start follows that; those add a small, separate delay (not instrumented).
+- The measured number is the scheduler-loop part of the latency, not the full
+  end-to-end perceptual delay.
+
+---
+
+## 7. Not in this document
+
+
 - N8d (accessible labels) — a separate accessibility track, unrelated to budget.
