@@ -268,6 +268,9 @@ fn colors(theme: Theme) -> ThemeColors {
 fn apply_i18n(ui: &MainWindow, state: &AppState) {
     let g = ui.global::<AppI18n>();
     g.set_rtl(matches!(state.i18n.locale(), i18n::Locale::Arabic));
+    if let Some(s) = state.i18n.tr("athkar-auto-label", None) {
+        g.set_athkar_auto_label(s.into());
+    }
     if let Some(s) = state.i18n.tr("athkar-corpus-licence", None) {
         g.set_athkar_corpus_licence(s.into());
     }
@@ -367,6 +370,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("credits-title", None) {
         g.set_credits_title(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-cal-back", None) {
+        g.set_phase5_cal_back(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-cal-hijri-month-09", None) {
         g.set_phase5_cal_hijri_month_09(s.into());
     }
@@ -375,6 +381,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     }
     if let Some(s) = state.i18n.tr("phase5-cal-primary-hijri", None) {
         g.set_phase5_cal_primary_hijri(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-cal-primary-label", None) {
+        g.set_phase5_cal_primary_label(s.into());
     }
     if let Some(s) = state.i18n.tr("phase5-cal-title", None) {
         g.set_phase5_cal_title(s.into());
@@ -457,6 +466,12 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-highlat-heading", None) {
         g.set_phase5_highlat_heading(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-highlat-hide-computed", None) {
+        g.set_phase5_highlat_hide_computed(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-highlat-hide-finetune", None) {
+        g.set_phase5_highlat_hide_finetune(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-highlat-how-computed", None) {
         g.set_phase5_highlat_how_computed(s.into());
     }
@@ -471,6 +486,30 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     }
     if let Some(s) = state.i18n.tr("phase5-highlat-why-rules", None) {
         g.set_phase5_highlat_why_rules(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-home-next-iqamah", None) {
+        g.set_phase5_home_next_iqamah(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-home-next-prayer", None) {
+        g.set_phase5_home_next_prayer(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-home-saved", None) {
+        g.set_phase5_home_saved(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-home-settings", None) {
+        g.set_phase5_home_settings(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-home-title", None) {
+        g.set_phase5_home_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-add", None) {
+        g.set_phase5_mosque_add(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-edit", None) {
+        g.set_phase5_mosque_edit(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-heading", None) {
+        g.set_phase5_mosque_heading(s.into());
     }
     if let Some(s) = state.i18n.tr("phase5-mosque-active-badge", None) {
         g.set_phase5_mosque_active_badge(s.into());
@@ -519,6 +558,61 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     }
     if let Some(s) = state.i18n.tr("phase5-mosque-remove-title", None) {
         g.set_phase5_mosque_remove_title(s.into());
+    }
+    // 6B settings chrome — band headers, row labels and shared footer actions.
+    if let Some(s) = state.i18n.tr("phase5-settings-alerts-heading", None) {
+        g.set_phase5_settings_alerts_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-appearance-heading", None) {
+        g.set_phase5_settings_appearance_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-athan", None) {
+        g.set_phase5_settings_athan(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-audio-heading", None) {
+        g.set_phase5_settings_audio_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-calculation-heading", None) {
+        g.set_phase5_settings_calculation_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-close", None) {
+        g.set_phase5_settings_close(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-language", None) {
+        g.set_phase5_settings_language(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-location-heading", None) {
+        g.set_phase5_settings_location_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-madhab", None) {
+        g.set_phase5_settings_madhab(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-notifications-heading", None) {
+        g.set_phase5_settings_notifications_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-pre-alert", None) {
+        g.set_phase5_settings_pre_alert(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-quiet-hours", None) {
+        g.set_phase5_settings_quiet_hours(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-rounding", None) {
+        g.set_phase5_settings_rounding(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-save", None) {
+        g.set_phase5_settings_save(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-start-at-login", None) {
+        g.set_phase5_settings_start_at_login(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-system", None) {
+        g.set_phase5_settings_system(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-theme", None) {
+        g.set_phase5_settings_theme(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-notify-mosque-started", None) {
+        g.set_phase5_notify_mosque_started(s.into());
     }
     if let Some(s) = state.i18n.tr("phase5-ramadan-confirm-off-body", None) {
         g.set_phase5_ramadan_confirm_off_body(s.into());
@@ -727,8 +821,19 @@ fn apply_home(ui: &MainWindow, state: &AppState) {
         .events
         .iter()
         .find(|event| event.kind == EventKind::Iqamah && event.at > now)
-        .map(|event| format!("{} · {}", event.label, hhmm(&location, event.at)))
-        .unwrap_or_else(|| "Set your mosque's iqamah offsets".to_string());
+        .map(|event| {
+            format!(
+                "{} · {}",
+                prayer_name_for_label(&state.i18n, event.label),
+                hhmm(&location, event.at)
+            )
+        })
+        .unwrap_or_else(|| {
+            state
+                .i18n
+                .tr("phase5-mosque-home-empty", None)
+                .unwrap_or_else(|| "Set your mosque's iqamah offsets".to_string())
+        });
     ui.set_next_iqamah(iqamah_text.into());
     // Phase 5: active-mosque caption (Quill home-caption, Rust-composed).
     let active = state
@@ -916,6 +1021,44 @@ fn athkar_tick(state: &AppState, location: &Location, times: &PrayerTimes, now: 
     }
 }
 
+/// The core is UI-free: its `Context::label()` and `Prayer::name_en()` carry
+/// English (and AR) literals only. The app asks the active catalog for the
+/// localized label instead of showing an English literal in an Arabic UI.
+fn context_from_label(label: &str) -> Option<athkar::Context> {
+    athkar::Context::ALL
+        .into_iter()
+        .find(|c| c.label() == label)
+}
+
+/// Localized athkar context label (e.g. "أذكار عقب الصلاة" in AR). Falls back
+/// to the core's own label rather than a blank or raw key.
+fn localized_context_label(catalog: &i18n::I18n, ctx: athkar::Context) -> String {
+    let key = format!("athkar-context-{}", ctx.key().replace('_', "-"));
+    catalog
+        .tr(&key, None)
+        .unwrap_or_else(|| ctx.label().to_string())
+}
+
+/// Localized prayer name for an English core event label ("Fajr" → الفجر/Fajr).
+fn prayer_name_for_label(catalog: &i18n::I18n, label: &str) -> String {
+    let prayer = match label {
+        "Fajr" => Some(Prayer::Fajr),
+        "Sunrise" => Some(Prayer::Sunrise),
+        "Dhuhr" => Some(Prayer::Dhuhr),
+        "Asr" => Some(Prayer::Asr),
+        "Maghrib" => Some(Prayer::Maghrib),
+        "Isha" => Some(Prayer::Isha),
+        _ => None,
+    };
+    match prayer {
+        Some(prayer) => match catalog.locale() {
+            i18n::Locale::Arabic => prayer.name_ar().to_owned(),
+            i18n::Locale::English => prayer.name_en().to_owned(),
+        },
+        None => label.to_string(),
+    }
+}
+
 /// Context-aware athkar card + view refresh. Driven by the 1 s home tick
 /// (Sentinel F1) AND every user callback: Auto re-follows window boundaries
 /// while idle, the day rollover reloads honest counts, and a tray-restored
@@ -946,7 +1089,7 @@ fn apply_athkar(ui: &MainWindow, state: &AppState, location: &Location, times: &
     }
     let (items_total, _) = athkar::context_totals(corpus, a.ctx);
     let (items_done, _) = athkar::context_done(corpus, a.ctx, &a.done);
-    ui.set_athkar_label(a.ctx.label().into());
+    ui.set_athkar_label(localized_context_label(&state.i18n, a.ctx).into());
     ui.set_athkar_progress(format!("{items_done}/{items_total}").into());
     ui.set_athkar_auto(!a.manual);
     ui.set_athkar_text(
@@ -957,13 +1100,13 @@ fn apply_athkar(ui: &MainWindow, state: &AppState, location: &Location, times: &
             .into(),
     );
     if ui.get_page() == "athkar" && a.dirty {
-        build_athkar_view(ui, corpus, &a);
+        build_athkar_view(ui, state, corpus, &a);
         a.dirty = false;
     }
 }
 
 /// Rebuild the athkar view model from the corpus + persisted progress.
-fn build_athkar_view(ui: &MainWindow, corpus: &Corpus, a: &AthkarUi) {
+fn build_athkar_view(ui: &MainWindow, state: &AppState, corpus: &Corpus, a: &AthkarUi) {
     let mut items = Vec::new();
     for id in a.ctx.category_ids() {
         if let Some(cat) = corpus.category(*id) {
@@ -989,7 +1132,7 @@ fn build_athkar_view(ui: &MainWindow, corpus: &Corpus, a: &AthkarUi) {
         .iter()
         .map(|c| ContextChip {
             key: c.key().into(),
-            label: c.label().into(),
+            label: localized_context_label(&state.i18n, *c).into(),
             active: *c == a.ctx,
         })
         .collect();
@@ -1126,20 +1269,31 @@ fn apply_picker_results(ui: &MainWindow, state: &AppState, query: &str, outcome:
         PickerSearch::DbMissing => {
             ui.set_picker_db_available(false);
             // N2: Quill phase5-error-db-missing-title/body verbatim.
-            ui.set_picker_message("City database not found".into());
-            ui.set_picker_message_body(
-                "The app could not read its bundled city database. Reinstall the app to restore it."
-                    .into(),
-            );
+            let title = state
+                .i18n
+                .tr("phase5-error-db-missing-title", None)
+                .unwrap_or_else(|| "City database not found".to_string());
+            let body = state
+                .i18n
+                .tr("phase5-error-db-missing-body", None)
+                .unwrap_or_else(|| "The app could not read its bundled city database. Reinstall the app to restore it.".to_string());
+            ui.set_picker_message(title.into());
+            ui.set_picker_message_body(body.into());
             return;
         }
         // N2: a DB ERROR is not "no results" — honest generic error copy.
         PickerSearch::Failed => {
             ui.set_picker_db_available(true);
-            ui.set_picker_message("Something went wrong".into());
-            ui.set_picker_message_body(
-                "Try again; if it keeps happening, reinstall the app.".into(),
-            );
+            let title = state
+                .i18n
+                .tr("phase5-error-generic-title", None)
+                .unwrap_or_else(|| "Something went wrong".to_string());
+            let body = state
+                .i18n
+                .tr("phase5-error-generic-body", None)
+                .unwrap_or_else(|| "Try again; if it keeps happening, reinstall the app.".to_string());
+            ui.set_picker_message(title.into());
+            ui.set_picker_message_body(body.into());
             return;
         }
         PickerSearch::Hits(hits) => hits,
@@ -1152,7 +1306,12 @@ fn apply_picker_results(ui: &MainWindow, state: &AppState, query: &str, outcome:
             .filter(|h| h.name.to_lowercase() == name)
             .count();
         if n > 1 {
-            format!("{n} places share this name — choose by region and country.")
+            let mut args = fluent::FluentArgs::new();
+            args.set("n", i18n::number_value(n as i64));
+            state
+                .i18n
+                .tr("phase5-city-disambiguation", Some(&args))
+                .unwrap_or_else(|| format!("{n} places share this name — choose by region and country."))
         } else {
             String::new()
         }
@@ -1181,10 +1340,18 @@ fn apply_picker_results(ui: &MainWindow, state: &AppState, query: &str, outcome:
     ui.set_city_cap_visible(capped);
     ui.set_city_disambiguation(disamb.into());
     if empty && !query.trim().is_empty() {
-        ui.set_picker_message(format!("No matches for “{}”.", query.trim()).into());
-        ui.set_picker_message_body(
-            "Try the Arabic name, enter coordinates manually, or use your location.".into(),
-        );
+        let mut args = fluent::FluentArgs::new();
+        args.set("query", query.trim());
+        let title = state
+            .i18n
+            .tr("phase5-city-no-results-title", Some(&args))
+            .unwrap_or_else(|| format!("No matches for “{}”.", query.trim()));
+        let body = state
+            .i18n
+            .tr("phase5-city-no-results-body", None)
+            .unwrap_or_else(|| "Try the Arabic name, enter coordinates manually, or use your location.".to_string());
+        ui.set_picker_message(title.into());
+        ui.set_picker_message_body(body.into());
     } else {
         ui.set_picker_message("".into());
         ui.set_picker_message_body("".into());
@@ -1205,7 +1372,14 @@ fn apply_location(ui: &MainWindow, state: &mut AppState, loc: tawadu_core::locat
     };
     state.settings.location = stored.clone();
     push_recent(&mut state.settings.recent_cities, stored);
-    state.status = format!("Location set to {label}.");
+    {
+        let mut args = fluent::FluentArgs::new();
+        args.set("label", label.as_str());
+        state.status = state
+            .i18n
+            .tr("phase5-home-location-set", Some(&args))
+            .unwrap_or_else(|| format!("Location set to {label}."));
+    }
     state.changed();
     if let Some(wake) = &state.wake {
         let _ = wake.send(());
@@ -1757,14 +1931,17 @@ fn apply_audio(ui: &MainWindow, state: &AppState) {
         audio.default_pack.as_deref(),
     ))));
     ui.set_audio_voices(ModelRc::new(VecModel::from(voice_options(
+        &state.i18n,
         lib.packs(),
         false,
     ))));
     ui.set_chime_voices(ModelRc::new(VecModel::from(voice_options(
+        &state.i18n,
         lib.packs(),
         true,
     ))));
     ui.set_event_voices(ModelRc::new(VecModel::from(event_voice_rows(
+        &state.i18n,
         lib.packs(),
         audio,
     ))));
@@ -1925,6 +2102,33 @@ fn apply_credits(ui: &MainWindow, state: &AppState) {
     ui.set_code_license("MIT".into());
 }
 
+/// Splits the ftl value around its `{$name}` placeholder by rendering it with a
+/// sentinel name, then stripping the sentinel back out. Produces the (prefix,
+/// suffix) pair the Slint audio-message runs need so each script gets its own
+/// run — one script per run (no mixed Latin/Arabic in a single run).
+fn split_arg_around_name(
+    catalog: &i18n::I18n,
+    key: &str,
+    name: &str,
+) -> (String, String) {
+    // Unprintable sentinels: cannot collide with real pack names.
+    const SENTINEL: &str = "\u{E000}__NAME__\u{E001}";
+    let mut args = fluent::FluentArgs::new();
+    args.set("name", SENTINEL);
+    let rendered = catalog
+        .tr(key, Some(&args))
+        .unwrap_or_else(|| format!("\u{201C}{name}\u{201D} was added."));
+    match rendered.find(SENTINEL) {
+        Some(start) => {
+            let end = start + SENTINEL.len();
+            let prefix = rendered[..start].trim().to_string();
+            let suffix = rendered[end..].trim().to_string();
+            (prefix, suffix)
+        }
+        None => (rendered, String::new()),
+    }
+}
+
 /// Import on a background thread: the picker AND the validation/probe/copy
 /// never block the UI. Results return through the event loop.
 fn spawn_import(state: Arc<Mutex<AppState>>, weak: slint::Weak<MainWindow>, folder: bool) {
@@ -1937,11 +2141,15 @@ fn spawn_import(state: Arc<Mutex<AppState>>, weak: slint::Weak<MainWindow>, fold
                 .pick_file()
         };
         let Some(path) = picked else {
-            // Quill audio-import-cancelled.
+            // Quill audio-import-cancelled — catalog in both locales.
+            let i18n = state.lock().unwrap().i18n.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
-                    ui.set_audio_message("Import cancelled.".into());
-                    ui.set_audio_message_ar("أُلغي الاستيراد.".into());
+                    let msg = i18n
+                        .tr("audio-import-cancelled", None)
+                        .unwrap_or_else(|| "Import cancelled.".to_string());
+                    ui.set_audio_message(msg.clone().into());
+                    ui.set_audio_message_ar(msg.into());
                     ui.set_audio_message_arg(SharedString::new());
                     ui.set_audio_message_ar_after(SharedString::new());
                 }
@@ -1959,17 +2167,36 @@ fn spawn_import(state: Arc<Mutex<AppState>>, weak: slint::Weak<MainWindow>, fold
             let mut state = state.lock().unwrap();
             match result {
                 Some(Ok(pack)) => {
-                    state.status = format!("Added pack: {}", pack.manifest.name);
+                    {
+                        let mut args = fluent::FluentArgs::new();
+                        args.set("name", pack.manifest.name.as_str());
+                        state.status = state
+                            .i18n
+                            .tr("phase5-home-added-pack", Some(&args))
+                            .unwrap_or_else(|| format!("Added pack: {}", pack.manifest.name));
+                    }
                     state.changed();
                     apply_audio(&ui, &state);
                     ui.set_status_message(state.status.clone().into());
-                    // Quill audio-import-success, split around the name.
-                    ui.set_audio_message(
-                        format!("\u{201C}{}\u{201D} was added.", pack.manifest.name).into(),
+                    // Quill audio-import-success: EN in one run; AR split
+                    // around the name so Arabic and Latin each get their own
+                    // run (one script per run). The sentinel name renders
+                    // inside the ftl value, then is stripped back out.
+                    let mut args = fluent::FluentArgs::new();
+                    args.set("name", pack.manifest.name.as_str());
+                    let en = state
+                        .i18n
+                        .tr("audio-import-success", Some(&args))
+                        .unwrap_or_else(|| format!("\u{201C}{}\u{201D} was added.", pack.manifest.name));
+                    let (ar_prefix, ar_suffix) = split_arg_around_name(
+                        &state.i18n,
+                        "audio-import-success",
+                        pack.manifest.name.as_str(),
                     );
-                    ui.set_audio_message_ar("أُضيفت «".into());
+                    ui.set_audio_message(en.into());
+                    ui.set_audio_message_ar(ar_prefix.into());
                     ui.set_audio_message_arg(pack.manifest.name.clone().into());
-                    ui.set_audio_message_ar_after("».".into());
+                    ui.set_audio_message_ar_after(ar_suffix.into());
                 }
                 Some(Err(error)) => {
                     // The validator's exact reason, Arabic pre-split so the
@@ -2044,18 +2271,28 @@ fn pack_rows(packs: &[InstalledPack], default_pack: Option<&str>) -> Vec<PackRow
 /// The voice picker options: Default first, then every installed pack.
 /// The built-in chime appears only in the chime picker. An Arabic label
 /// never carries Latin text — absent name_ar means an empty Arabic run.
-fn voice_options(packs: &[InstalledPack], include_builtin_chime: bool) -> Vec<VoiceOption> {
+fn voice_options(
+    catalog: &i18n::I18n,
+    packs: &[InstalledPack],
+    include_builtin_chime: bool,
+) -> Vec<VoiceOption> {
+    let (default_en, default_ar) = catalog
+        .tr_both("audio-voice-default", None)
+        .unwrap_or_else(|| ("Default".to_string(), "الافتراضي".to_string()));
     let mut options = vec![VoiceOption {
         id: SharedString::new(),
-        label: "Default".into(),
-        label_ar: "الافتراضي".into(),
+        label: default_en.into(),
+        label_ar: default_ar.into(),
         pack_name: SharedString::new(),
     }];
     if include_builtin_chime {
+        let (chime_en, chime_ar) = catalog
+            .tr_both("audio-event-chime", None)
+            .unwrap_or_else(|| ("Alert chime".to_string(), "نغمة التنبيه".to_string()));
         options.push(VoiceOption {
             id: routing::BUILTIN_CHIME_ID.into(),
-            label: "Alert chime".into(),
-            label_ar: "نغمة التنبيه".into(),
+            label: chime_en.into(),
+            label_ar: chime_ar.into(),
             pack_name: SharedString::new(),
         });
     }
@@ -2073,16 +2310,29 @@ fn voice_options(packs: &[InstalledPack], include_builtin_chime: bool) -> Vec<Vo
 /// One row per voiced event: the explicit choice (or Default), the
 /// effective mode, whether an override exists, and whether any voice can
 /// actually sound (the honest empty state).
-fn event_voice_rows(packs: &[InstalledPack], audio: &AudioSettings) -> Vec<EventVoiceRow> {
-    const EVENTS: [(&str, &str, &str); 4] = [
-        (routing::EVENT_ATHAN, "Adhan", "الأذان"),
-        (routing::EVENT_IQAMAH, "Iqamah", "الإقامة"),
-        (routing::EVENT_ATHKAR, "Athkar", "الأذكار"),
-        (routing::EVENT_CHIME, "Alert chime", "نغمة التنبيه"),
+fn event_voice_rows(
+    catalog: &i18n::I18n,
+    packs: &[InstalledPack],
+    audio: &AudioSettings,
+) -> Vec<EventVoiceRow> {
+    const EVENTS: [(&str, &str); 4] = [
+        (routing::EVENT_ATHAN, "audio-event-athan"),
+        (routing::EVENT_IQAMAH, "audio-event-iqamah"),
+        (routing::EVENT_ATHKAR, "audio-event-athkar"),
+        (routing::EVENT_CHIME, "audio-event-chime"),
     ];
+    let (default_en, default_ar) = catalog
+        .tr_both("audio-voice-default", None)
+        .unwrap_or_else(|| ("Default".to_string(), "الافتراضي".to_string()));
+    let (chime_en, chime_ar) = catalog
+        .tr_both("audio-event-chime", None)
+        .unwrap_or_else(|| ("Alert chime".to_string(), "نغمة التنبيه".to_string()));
     EVENTS
         .iter()
-        .map(|(kind, label, label_ar)| {
+        .map(|(kind, key)| {
+            let (label, label_ar) = catalog
+                .tr_both(key, None)
+                .unwrap_or_else(|| (kind.to_string(), kind.to_string()));
             let choice = audio
                 .event_voices
                 .get(*kind)
@@ -2092,9 +2342,7 @@ fn event_voice_rows(packs: &[InstalledPack], audio: &AudioSettings) -> Vec<Event
             // removed reports the fallback honestly (Default), never silent.
             let mut voice_id = choice.clone().unwrap_or_default();
             let (voice_label, voice_label_ar) = match choice.as_deref() {
-                Some(routing::BUILTIN_CHIME_ID) => {
-                    ("Alert chime".to_string(), "نغمة التنبيه".to_string())
-                }
+                Some(routing::BUILTIN_CHIME_ID) => (chime_en.clone(), chime_ar.clone()),
                 Some(id) => match packs.iter().find(|pack| pack.id == id) {
                     Some(pack) => (
                         pack.manifest.name.clone(),
@@ -2102,10 +2350,10 @@ fn event_voice_rows(packs: &[InstalledPack], audio: &AudioSettings) -> Vec<Event
                     ),
                     None => {
                         voice_id = String::new();
-                        ("Default".to_string(), "الافتراضي".to_string())
+                        (default_en.clone(), default_ar.clone())
                     }
                 },
-                None => ("Default".to_string(), "الافتراضي".to_string()),
+                None => (default_en.clone(), default_ar.clone()),
             };
             let mode = match &resolved {
                 Some(ResolvedVoice::Pack { mode, .. }) => *mode,
@@ -2113,8 +2361,8 @@ fn event_voice_rows(packs: &[InstalledPack], audio: &AudioSettings) -> Vec<Event
             };
             EventVoiceRow {
                 kind: (*kind).into(),
-                label: (*label).into(),
-                label_ar: (*label_ar).into(),
+                label: label.into(),
+                label_ar: label_ar.into(),
                 voice_id: voice_id.into(),
                 voice_label: voice_label.into(),
                 voice_label_ar: voice_label_ar.into(),
@@ -2165,12 +2413,21 @@ fn forget_removed_pack(audio: &mut AudioSettings, id: &str) -> bool {
 }
 
 /// The remove handler's status line (Prism §3: never silent).
-fn remove_status(name: &str, affected: bool) -> String {
-    if affected {
-        format!("Removed {name}. Assigned events fall back to the default voice.")
+fn remove_status(catalog: &i18n::I18n, name: &str, affected: bool) -> String {
+    let key = if affected {
+        "phase5-home-removed-status-affected"
     } else {
-        format!("Removed {name}.")
-    }
+        "phase5-home-removed-status"
+    };
+    let mut args = fluent::FluentArgs::new();
+    args.set("name", name);
+    catalog.tr(key, Some(&args)).unwrap_or_else(|| {
+        if affected {
+            format!("Removed {name}. Assigned events fall back to the default voice.")
+        } else {
+            format!("Removed {name}.")
+        }
+    })
 }
 
 impl AppState {
@@ -2180,12 +2437,26 @@ impl AppState {
 
     /// Persist the settings; records whether it worked.
     fn save(&mut self) {
+        let mut args = fluent::FluentArgs::new();
         self.status = match &self.storage {
             Some(storage) => match storage.save_settings(&self.settings) {
-                Ok(()) => "Saved ✓".to_string(),
-                Err(error) => format!("Could not save: {error}"),
+                Ok(()) => {
+                    let mut s = self.i18n.tr("phase5-home-saved", None).unwrap_or_else(|| "Saved".to_string());
+                    s.push(' ');
+                    s.push('✓');
+                    s
+                }
+                Err(error) => {
+                    args.set("error", error.to_string());
+                    self.i18n
+                        .tr("phase5-home-save-failed", Some(&args))
+                        .unwrap_or_else(|| format!("Could not save: {error}"))
+                }
             },
-            None => "Saving is unavailable".to_string(),
+            None => self
+                .i18n
+                .tr("phase5-home-save-unavailable", None)
+                .unwrap_or_else(|| "Saving is unavailable".to_string()),
         };
     }
 
@@ -2317,6 +2588,7 @@ fn voice_event(kind: EventKind) -> &'static str {
 /// Decide whether to announce an event, and with what words. `None` means the
 /// user's switches say stay quiet.
 fn announce(
+    catalog: &i18n::I18n,
     event: &scheduler::Event,
     location: &Location,
     settings: &Settings,
@@ -2338,6 +2610,22 @@ fn announce(
         return None;
     }
     let at = event_local.format("%H:%M").to_string();
+    let prayer = match event.label {
+        "Fajr" => Some(Prayer::Fajr),
+        "Sunrise" => Some(Prayer::Sunrise),
+        "Dhuhr" => Some(Prayer::Dhuhr),
+        "Asr" => Some(Prayer::Asr),
+        "Maghrib" => Some(Prayer::Maghrib),
+        "Isha" => Some(Prayer::Isha),
+        _ => None,
+    };
+    let prayer_name = match prayer {
+        Some(prayer) => match catalog.locale() {
+            i18n::Locale::Arabic => prayer.name_ar().to_owned(),
+            i18n::Locale::English => prayer.name_en().to_owned(),
+        },
+        None => event.label.to_string(),
+    };
     let (title, body) = match kind {
         NotificationKind::PreAlert => {
             // The alert fires pre_alert_minutes BEFORE the prayer; show the
@@ -2348,37 +2636,75 @@ fn announce(
             let prayer_at =
                 event.at + chrono::Duration::minutes(i64::from(settings.pre_alert_minutes));
             let minutes = (prayer_at - now).num_minutes().max(0);
-            let title = if minutes == 0 {
-                format!("{} now", event.label)
+            let mut args = fluent::FluentArgs::new();
+            args.set("prayer", prayer_name.as_str());
+            let mut title = if minutes == 0 {
+                catalog
+                    .tr("phase5-notify-pre-now", Some(&args))
+                    .unwrap_or_else(|| format!("{prayer_name} now"))
             } else {
-                format!("{} in {} min", event.label, minutes)
+                args.set("minutes", i18n::number_value(minutes));
+                catalog
+                    .tr("phase5-notify-pre-in", Some(&args))
+                    .unwrap_or_else(|| format!("{prayer_name} in {minutes} min"))
             };
             // Ramadan mode (Phase 5 §6.2): renamed copy ONLY — same
             // pre-alert machinery, same event kinds, no new notifications.
-            let title = if settings.ramadan_mode && event.label == "Fajr" {
-                format!("Suhur reminder · {title}")
-            } else if settings.ramadan_mode && event.label == "Maghrib" {
-                format!("Iftar reminder · {title}")
-            } else {
-                title
-            };
-            let prayer_time = location.local(prayer_at).format("%H:%M");
-            (
-                title,
-                format!("{} at {} · {}", event.label, prayer_time, location.name),
-            )
+            if settings.ramadan_mode && prayer == Some(Prayer::Fajr) {
+                let mut args = fluent::FluentArgs::new();
+                args.set("title", title.as_str());
+                title = catalog
+                    .tr("phase5-notify-suhur", Some(&args))
+                    .unwrap_or_else(|| format!("Suhur reminder · {title}"));
+            } else if settings.ramadan_mode && prayer == Some(Prayer::Maghrib) {
+                let mut args = fluent::FluentArgs::new();
+                args.set("title", title.as_str());
+                title = catalog
+                    .tr("phase5-notify-iftar", Some(&args))
+                    .unwrap_or_else(|| format!("Iftar reminder · {title}"));
+            }
+            let prayer_time = location.local(prayer_at).format("%H:%M").to_string();
+            let mut args = fluent::FluentArgs::new();
+            args.set("prayer", prayer_name.as_str());
+            args.set("time", prayer_time.as_str());
+            args.set("city", location.name.as_str());
+            let body = catalog
+                .tr("phase5-notify-pre-body", Some(&args))
+                .unwrap_or_else(|| format!("{prayer_name} at {prayer_time} · {}", location.name));
+            (title, body)
         }
-        NotificationKind::Athan => (
-            format!("Athan · {}", event.label),
-            format!("It is time for {} prayer · {}", event.label, at),
-        ),
-        NotificationKind::Iqamah => (
-            format!("Iqamah · {}", event.label),
-            "The prayer has started at the mosque".to_string(),
-        ),
+        NotificationKind::Athan => {
+            let mut args = fluent::FluentArgs::new();
+            args.set("prayer", prayer_name.as_str());
+            let title = catalog
+                .tr("phase5-notify-athan-title", Some(&args))
+                .unwrap_or_else(|| format!("Athan · {prayer_name}"));
+            let mut args = fluent::FluentArgs::new();
+            args.set("prayer", prayer_name.as_str());
+            args.set("time", at.as_str());
+            let body = catalog
+                .tr("phase5-notify-athan-body", Some(&args))
+                .unwrap_or_else(|| format!("It is time for {prayer_name} prayer · {at}"));
+            (title, body)
+        }
+        NotificationKind::Iqamah => {
+            let mut args = fluent::FluentArgs::new();
+            args.set("prayer", prayer_name.as_str());
+            let title = catalog
+                .tr("phase5-notify-iqamah-title", Some(&args))
+                .unwrap_or_else(|| format!("Iqamah · {prayer_name}"));
+            let body = catalog
+                .tr("phase5-notify-mosque-started", None)
+                .unwrap_or_else(|| "The prayer has started at the mosque".to_string());
+            (title, body)
+        }
         NotificationKind::Athkar => (
-            event.label.to_string(),
-            "Your athkar window is open".to_string(),
+            context_from_label(event.label)
+                .map(|ctx| localized_context_label(catalog, ctx))
+                .unwrap_or_else(|| event.label.to_string()),
+            catalog
+                .tr("phase5-notify-athkar-body", None)
+                .unwrap_or_else(|| "Your athkar window is open".to_string()),
         ),
         NotificationKind::System => return None,
     };
@@ -2425,12 +2751,13 @@ fn spawn_scheduler(
             // several events from hiding all but the one it was waiting on.
             let mut watermark = now();
             loop {
-                let (location, settings, mosques) = {
+                let (location, settings, mosques, catalog) = {
                     let guard = state.lock().unwrap();
                     (
                         guard.location(),
                         guard.settings.clone(),
                         guard.mosques.clone(),
+                        guard.i18n.clone(),
                     )
                 };
                 let (_, timeline) = day(&location, &settings, &mosques);
@@ -2474,7 +2801,9 @@ fn spawn_scheduler(
                     fired
                 });
                 for event in fireable {
-                    if let Some((title, body)) = announce(&event, &location, &settings, now()) {
+                    if let Some((title, body)) =
+                        announce(&catalog, &event, &location, &settings, now())
+                    {
                         // Transactional order: persist the fire BEFORE the
                         // announcement, so a crash after announcing can never
                         // re-announce on restart. Record event.at — the
@@ -2659,6 +2988,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let storage = Storage::open_default();
     let mut settings = Settings::default();
+    // The corrupt/failed paths cannot read the user's language: the blob is
+    // unreadable by definition, so the warning is rendered in the default
+    // (English) catalog — honest, never a raw key.
+    let warning_i18n = i18n::I18n::load_or_empty();
     let mut warning: Option<String> = None;
     if let Some(store) = storage.as_ref() {
         match store.load_settings() {
@@ -2670,15 +3003,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             LoadOutcome::Corrupt(raw) => {
                 log::error!("settings blob unreadable, using defaults: {raw}");
                 warning = Some(
-                    "Your saved settings could not be read — using defaults. Press حفظ to reset."
-                        .to_string(),
+                    warning_i18n
+                        .tr("phase5-settings-warn-corrupt", None)
+                        .unwrap_or_else(|| "Your saved settings could not be read — using defaults. Press Save to reset.".to_string()),
                 );
             }
             LoadOutcome::Failed(message) => {
                 log::error!("could not read settings: {message}");
-                warning = Some(format!(
-                    "Could not read your saved settings ({message}). Using defaults — press حفظ to retry."
-                ));
+                let mut args = fluent::FluentArgs::new();
+                args.set("message", message.as_str());
+                warning = Some(
+                    warning_i18n
+                        .tr("phase5-settings-warn-failed", Some(&args))
+                        .unwrap_or_else(|| format!("Could not read your saved settings ({message}). Using defaults — press Save to retry.")),
+                );
             }
         }
     }
@@ -3308,6 +3646,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = ui.as_weak();
+        let state_clone = Arc::clone(&state);
         ui.on_use_gps(move || {
             let Some(ui) = weak.upgrade() else {
                 return;
@@ -3317,11 +3656,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             ui.set_gps_busy(true);
             ui.set_gps_confirm_visible(false);
+            let state = state_clone.lock().unwrap();
             // Privacy caption doubles as the busy line (existing Quill key).
-            ui.set_picker_message(
-                "Read once, stays on this device. Nothing leaves this device.".into(),
-            );
+            if let Some(s) = state.i18n.tr("phase5-city-use-location-privacy", None) {
+                ui.set_picker_message(s.into());
+            }
             ui.set_picker_message_body("".into());
+            let i18n = state.i18n.clone();
+            drop(state);
             let weak2 = ui.as_weak();
             std::thread::spawn(move || {
                 let fix = gps::read_fix();
@@ -3335,31 +3677,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             // N9: the factual sentence is composed in Rust
                             // (Prism §8 — never compose factual strings in
                             // Slint); the UI places it verbatim.
-                            ui.set_gps_confirm_body(
-                                format!(
-                                    "Latitude {lat:.4}, longitude {lon:.4}. This becomes your location."
-                                )
-                                .into(),
-                            );
+                            let mut args = fluent::FluentArgs::new();
+                            args.set("lat", format!("{lat:.4}"));
+                            args.set("lon", format!("{lon:.4}"));
+                            let body = i18n
+                                .tr("phase5-city-use-location-confirm-body", Some(&args))
+                                .unwrap_or_else(|| {
+                                    format!("Latitude {lat:.4}, longitude {lon:.4}. This becomes your location.")
+                                });
+                            ui.set_gps_confirm_body(body.into());
                             ui.set_gps_lat(format!("{lat:.4}").into());
                             ui.set_gps_lon(format!("{lon:.4}").into());
                             ui.set_gps_confirm_visible(true);
                             ui.set_picker_message("".into());
                         }
                         gps::GpsFix::Denied => {
-                            ui.set_picker_message(
-                                "Location permission denied — enter coordinates manually.".into(),
-                            );
+                            if let Some(s) = i18n.tr("phase5-city-use-location-denied", None) {
+                                ui.set_picker_message(s.into());
+                            }
                         }
                         gps::GpsFix::Unavailable => {
-                            ui.set_picker_message(
-                                "Location is unavailable on this device — enter coordinates manually.".into(),
-                            );
+                            if let Some(s) = i18n.tr("phase5-city-use-location-unavailable", None) {
+                                ui.set_picker_message(s.into());
+                            }
                         }
                         gps::GpsFix::Timeout => {
-                            ui.set_picker_message(
-                                "Taking too long — enter coordinates manually.".into(),
-                            );
+                            if let Some(s) = i18n.tr("phase5-city-use-location-timeout", None) {
+                                ui.set_picker_message(s.into());
+                            }
                         }
                     }
                 });
@@ -3368,6 +3713,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     {
         let weak = ui.as_weak();
+        let state_clone = Arc::clone(&state);
         ui.on_gps_confirm(move || {
             if let Some(ui) = weak.upgrade() {
                 // CONFIRMED fix prefills the manual form; the timezone is
@@ -3376,9 +3722,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_manual_lon(ui.get_gps_lon());
                 ui.set_coords_open(true);
                 ui.set_gps_confirm_visible(false);
-                ui.set_picker_message(
-                    "Coordinates filled in — choose a timezone, then apply.".into(),
-                );
+                let state = state_clone.lock().unwrap();
+                if let Some(s) = state.i18n.tr("phase5-city-coords-filled", None) {
+                    ui.set_picker_message(s.into());
+                }
                 ui.set_picker_message_body("".into());
             }
         });
@@ -3645,7 +3992,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 s.mosques.retain(|m| m.id != id.as_str());
                 if s.settings.active_mosque.as_deref() == Some(id.as_str()) {
                     s.settings.active_mosque = None;
-                    s.status = "Mosque removed — no active mosque.".into();
+                    s.status = s
+                        .i18n
+                        .tr("phase5-mosque-removed-status", None)
+                        .unwrap_or_else(|| "Mosque removed — no active mosque.".to_string());
                 }
                 *s.mosque_confirm.borrow_mut() = String::new();
                 if ui.get_editing_mosque().as_str() == id.as_str() {
@@ -4171,7 +4521,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // same slug id cannot resurrect them (Sentinel N3);
                     // `changed()` below persists the cleanup.
                     let affected = forget_removed_pack(&mut state.settings.audio, id.as_str());
-                    state.status = remove_status(&name, affected);
+                    state.status = remove_status(&state.i18n, &name, affected);
                     if ui.get_previewing_pack_id() == id {
                         if let Some(engine) = &state.engine {
                             engine.stop();
@@ -4184,7 +4534,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Ok(false) => {}
                 Err(error) => {
-                    state.status = format!("Could not remove: {error}");
+                    {
+                        let mut args = fluent::FluentArgs::new();
+                        args.set("error", error.to_string());
+                        state.status = state
+                            .i18n
+                            .tr("phase5-home-removed-failed", Some(&args))
+                            .unwrap_or_else(|| format!("Could not remove: {error}"));
+                    }
                     ui.set_status_message(state.status.clone().into());
                 }
             }
@@ -4478,11 +4835,25 @@ mod tests {
         }
     }
 
+    fn en() -> &'static i18n::I18n {
+        static EN: OnceLock<i18n::I18n> = OnceLock::new();
+        EN.get_or_init(|| i18n::I18n::load().expect("catalogs"))
+    }
+
+    fn ar() -> &'static i18n::I18n {
+        static AR: OnceLock<i18n::I18n> = OnceLock::new();
+        AR.get_or_init(|| {
+            let mut catalog = i18n::I18n::load().expect("catalogs");
+            catalog.set_locale(i18n::Locale::Arabic);
+            catalog
+        })
+    }
+
     #[test]
     fn pre_alert_body_shows_the_prayer_time_not_the_alert_time() {
         let settings = Settings::default(); // pre_alert_minutes = 10
         let event = pre_alert("2026-11-19T01:41:00Z".parse().unwrap());
-        let (_, body) = announce(&event, &riyadh(), &settings, event.at).expect("announced");
+        let (_, body) = announce(en(), &event, &riyadh(), &settings, event.at).expect("announced");
         // The prayer is 01:51Z = 04:51 Riyadh; the alert itself is 04:41.
         assert_eq!(body, "Fajr at 04:51 · Riyadh");
     }
@@ -4493,7 +4864,7 @@ mod tests {
         let event = pre_alert("2026-11-19T01:41:00Z".parse().unwrap());
         // Fired 90 s late: 8 min 30 s remain, not the static "10 min".
         let now = event.at + chrono::Duration::seconds(90);
-        let (title, _) = announce(&event, &riyadh(), &settings, now).expect("announced");
+        let (title, _) = announce(en(), &event, &riyadh(), &settings, now).expect("announced");
         assert_eq!(title, "Fajr in 8 min");
     }
 
@@ -4502,7 +4873,7 @@ mod tests {
         let settings = Settings::default();
         let event = pre_alert("2026-11-19T01:41:00Z".parse().unwrap());
         let now = event.at + chrono::Duration::seconds(9 * 60 + 30);
-        let (title, _) = announce(&event, &riyadh(), &settings, now).expect("announced");
+        let (title, _) = announce(en(), &event, &riyadh(), &settings, now).expect("announced");
         assert_eq!(title, "Fajr now");
     }
 
@@ -4514,9 +4885,50 @@ mod tests {
             label: "Fajr",
             at: "2026-11-19T01:51:00Z".parse().unwrap(),
         };
-        let (title, body) = announce(&event, &riyadh(), &settings, event.at).expect("announced");
+        let (title, body) =
+            announce(en(), &event, &riyadh(), &settings, event.at).expect("announced");
         assert_eq!(title, "Athan · Fajr");
         assert_eq!(body, "It is time for Fajr prayer · 04:51");
+    }
+
+    #[test]
+    fn arabic_notifications_use_arabic_prayer_names_and_copy() {
+        let settings = Settings::default();
+        let pre = pre_alert("2026-11-19T01:41:00Z".parse().unwrap());
+        let (_, body) = announce(ar(), &pre, &riyadh(), &settings, pre.at).expect("announced");
+        assert_eq!(body, "الفجر عند 04:51 · Riyadh");
+
+        let athan = scheduler::Event {
+            kind: EventKind::Prayer,
+            label: "Fajr",
+            at: "2026-11-19T01:51:00Z".parse().unwrap(),
+        };
+        let (title, body) =
+            announce(ar(), &athan, &riyadh(), &settings, athan.at).expect("announced");
+        assert_eq!(title, "الأذان · الفجر");
+        assert_eq!(body, "حان وقت صلاة الفجر · 04:51");
+
+        let iqamah = scheduler::Event {
+            kind: EventKind::Iqamah,
+            label: "Fajr",
+            at: athan.at,
+        };
+        let (title, body) =
+            announce(ar(), &iqamah, &riyadh(), &settings, iqamah.at).expect("announced");
+        assert_eq!(title, "الإقامة · الفجر");
+        assert_eq!(body, "بدأت الصلاة في المسجد");
+    }
+
+    #[test]
+    fn arabic_ramadan_pre_alert_uses_suhur_prefix() {
+        let settings = Settings {
+            ramadan_mode: true,
+            ..Default::default()
+        };
+        let event = pre_alert("2026-11-19T01:41:00Z".parse().unwrap());
+        let (title, _) = announce(ar(), &event, &riyadh(), &settings, event.at).expect("announced");
+        assert!(title.starts_with("تذكير بالسحور ·"), "got {title:?}");
+        assert!(title.contains("الفجر"), "got {title:?}");
     }
 
     fn quiet_settings() -> Settings {
@@ -4533,7 +4945,7 @@ mod tests {
         // e.g. after sleep). Judging at fire time would wrongly notify.
         let event = pre_alert("2026-11-19T20:00:00Z".parse().unwrap());
         let fire = "2026-11-20T03:30:00Z".parse().unwrap();
-        assert!(announce(&event, &riyadh(), &quiet_settings(), fire).is_none());
+        assert!(announce(en(), &event, &riyadh(), &quiet_settings(), fire).is_none());
     }
 
     #[test]
@@ -4542,7 +4954,7 @@ mod tests {
         // Judging at fire time would wrongly silence it.
         let event = pre_alert("2026-11-19T04:00:00Z".parse().unwrap());
         let fire = "2026-11-19T20:30:00Z".parse().unwrap();
-        assert!(announce(&event, &riyadh(), &quiet_settings(), fire).is_some());
+        assert!(announce(en(), &event, &riyadh(), &quiet_settings(), fire).is_some());
     }
 
     #[test]
@@ -4553,7 +4965,7 @@ mod tests {
             at: "2026-11-19T20:00:00Z".parse().unwrap(), // 23:00 Riyadh
         };
         assert!(
-            announce(&event, &riyadh(), &quiet_settings(), event.at).is_some(),
+            announce(en(), &event, &riyadh(), &quiet_settings(), event.at).is_some(),
             "the athan is essential and bypasses quiet hours"
         );
     }
@@ -4641,7 +5053,7 @@ mod tests {
             ui_pack("latin-only", None, Some(1000)),
             ui_pack("bilingual", Some("حزمة"), Some(1000)),
         ];
-        let options = voice_options(&packs, false);
+        let options = voice_options(en(), &packs, false);
         assert_eq!(options[0].id.as_str(), "");
         assert_eq!(options[0].label.as_str(), "Default");
         assert_eq!(options[0].label_ar.as_str(), "الافتراضي");
@@ -4654,7 +5066,7 @@ mod tests {
         assert!(!options
             .iter()
             .any(|o| o.id.as_str() == routing::BUILTIN_CHIME_ID));
-        let chime = voice_options(&packs, true);
+        let chime = voice_options(en(), &packs, true);
         assert!(chime
             .iter()
             .any(|o| o.id.as_str() == routing::BUILTIN_CHIME_ID));
@@ -4664,7 +5076,7 @@ mod tests {
     fn event_rows_report_choice_mode_override_and_empty_state() {
         let packs = [ui_pack("p", None, Some(1000))];
         let mut audio = AudioSettings::default();
-        let rows = event_voice_rows(&packs, &audio);
+        let rows = event_voice_rows(en(), &packs, &audio);
         assert_eq!(rows.len(), 4);
         assert_eq!(rows[0].voice_label.as_str(), "Default");
         assert!(rows[0].has_voice);
@@ -4682,7 +5094,7 @@ mod tests {
                 mode_override: Some(PlaybackMode::Shuffle),
             },
         );
-        let rows = event_voice_rows(&packs, &audio);
+        let rows = event_voice_rows(en(), &packs, &audio);
         let athan = &rows[0];
         assert_eq!(athan.voice_id.as_str(), "p");
         assert_eq!(athan.voice_label.as_str(), "p");
@@ -4697,7 +5109,7 @@ mod tests {
                 mode_override: None,
             },
         );
-        let rows = event_voice_rows(&packs, &audio);
+        let rows = event_voice_rows(en(), &packs, &audio);
         assert_eq!(rows[0].voice_label.as_str(), "Default");
         assert_eq!(rows[0].voice_id.as_str(), "");
     }
@@ -4762,17 +5174,17 @@ mod tests {
             Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "keep"),
             other => panic!("expected fallback to the remaining pack, got {other:?}"),
         }
-        let rows = event_voice_rows(&packs, &audio);
+        let rows = event_voice_rows(en(), &packs, &audio);
         assert_eq!(rows[0].voice_label.as_str(), "Default");
         assert_eq!(rows[0].voice_id.as_str(), "");
 
         // Nothing left to drop → the plain "Removed {name}." branch.
         assert!(!forget_removed_pack(&mut audio, "gone"));
         assert_eq!(
-            remove_status("Gone Pack", true),
+            remove_status(en(), "Gone Pack", true),
             "Removed Gone Pack. Assigned events fall back to the default voice."
         );
-        assert_eq!(remove_status("Gone Pack", false), "Removed Gone Pack.");
+        assert_eq!(remove_status(en(), "Gone Pack", false), "Removed Gone Pack.");
     }
 
     #[test]

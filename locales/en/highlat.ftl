@@ -48,3 +48,5 @@ phase5-highlat-moonsighting-substitution = At this latitude the Moonsighting Com
 phase5-highlat-sun-never-reaches = The sun never reaches the twilight angle here today, so {$estimated}
 phase5-highlat-sun-computed = Sunrise and sunset are sun-computed.
 phase5-highlat-variance-unknown = Different sources can give different times. Fine-tune any prayer below.
+phase5-highlat-hide-finetune = Hide fine-tune
+phase5-highlat-hide-computed = Hide computation details

@@ -189,11 +189,18 @@ fn wait_for_either(
 fn window_visible() -> bool {
     use windows::core::w;
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsWindowVisible};
-    unsafe {
-        FindWindowW(None, w!("Tawadu"))
-            .map(|hwnd| IsWindowVisible(hwnd).as_bool())
-            .unwrap_or(false)
+    // The window title is localized (Arabic: تواضع), so accept either
+    // script instead of hardcoding the English title.
+    for title in ["Tawadu", "تواضع"] {
+        let name = match title {
+            "Tawadu" => w!("Tawadu"),
+            _ => w!("تواضع"),
+        };
+        if let Ok(hwnd) = unsafe { FindWindowW(None, name) } {
+            return unsafe { IsWindowVisible(hwnd) }.as_bool();
+        }
     }
+    false
 }
 
 #[cfg(windows)]

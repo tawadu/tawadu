@@ -35,6 +35,7 @@ phase5-city-manual-error-lat = Latitude must be between {$min} and {$max}.
 phase5-city-manual-error-lon = Longitude must be between {$min} and {$max}.
 phase5-city-manual-error-timezone = Choose a timezone.
 phase5-city-selected-message = Location set to {$name}.
+phase5-city-coords-filled = Coordinates filled in — choose a timezone, then apply.
 phase5-city-attribution-label = City data:
 phase5-city-attribution-credit = {$credit}
 phase5-city-tz-search-placeholder = Search IANA timezones

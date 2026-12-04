@@ -39,3 +39,5 @@ phase5-highlat-moonsighting-substitution = عند خط العرض هذا، تُ�
 phase5-highlat-sun-never-reaches = الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا {$estimated}
 phase5-highlat-sun-computed = الشروق والغروب محسوبان من الشمس.
 phase5-highlat-variance-unknown = قد تختلف المصادر في الأوقات. يمكنك ضبط أي صلاة أدناه.
+phase5-highlat-hide-finetune = إخفاء الضبط الدقيق
+phase5-highlat-hide-computed = إخفاء تفاصيل الحساب
