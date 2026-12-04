@@ -66,8 +66,11 @@ after the merge.
 - **Debug env vars**: `TAWADU_DEBUG_NOW` (fake now), `TAWADU_DEBUG_TIME_SCALE`
   (fake clock speed), `TAWADU_DEBUG_BANNER_MS`, `TAWADU_DEBUG_AUTOCLOSE_MS`,
   `TAWADU_DEBUG_AUTOQUIT_MS`, `TAWADU_DEBUG_MAX_SLICE_MS`,
-  `TAWADU_DEBUG_TOUCH_SETTING_MS`. Use `TAWADU_DEBUG_NOW` for the Tromsø
-  (S7) and empty-state (S8) screenshots.
+  `TAWADU_DEBUG_TOUCH_SETTING_MS`, `TAWADU_DEBUG_VIEW` (open a page at startup:
+  home/settings/calendar/athkar/city-picker/credits — mirrors the on_open_*
+  handlers; dev knob for reliable screenshots, same pattern as
+  TAWADU_DEBUG_LANG). Use `TAWADU_DEBUG_NOW` for the Tromsø (S7) and
+  empty-state (S8) screenshots.
 - **Screenshots**: name them `screenshots/phase6/rtl/S{n}-{lang}-{platform}.png`
   (e.g. `S7-ar-plaster-win.png`). Plaster = placeholder strings; plaster shots
   do NOT count as gate PASS evidence — the gate needs real i18n strings.

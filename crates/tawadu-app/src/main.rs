@@ -927,19 +927,37 @@ fn apply_home(ui: &MainWindow, state: &AppState) {
         };
     // Sentinel F2: the variance figure is engine-derived (max Fajr/Isha
     // spread across the supported methods here today) — never a constant.
+    // Rendered through the catalog so both locales read it the same way
+    // (the AR CLDR select gives minutes-count-aware forms).
     let variance_line = match prayer::method_spread_minutes(
         location.local(now).date_naive(),
         location.coordinates,
         &state.settings.config,
     ) {
-        Some(1) => "Different sources can differ by about 1 minute. Fine-tune any prayer below."
-            .to_string(),
-        Some(n) => format!(
-            "Different sources can differ by about {n} minutes. Fine-tune any prayer below."
-        ),
-        None => {
-            "Different sources can give different times. Fine-tune any prayer below.".to_string()
+        Some(n) => {
+            let mut args = fluent::FluentArgs::new();
+            args.set("minutes", i18n::number_value(n as i64));
+            state
+                .i18n
+                .tr("phase5-highlat-variance", Some(&args))
+                .unwrap_or_else(|| {
+                    if n == 1 {
+                        "Different sources can differ by about 1 minute. Fine-tune any prayer below."
+                            .to_string()
+                    } else {
+                        format!(
+                            "Different sources can differ by about {n} minutes. Fine-tune any prayer below."
+                        )
+                    }
+                })
         }
+        None => state
+            .i18n
+            .tr("phase5-highlat-variance-unknown", None)
+            .unwrap_or_else(|| {
+                "Different sources can give different times. Fine-tune any prayer below."
+                    .to_string()
+            }),
     };
     ui.set_variance_line(variance_line.into());
     ui.set_explain_visible(explain_visible);
@@ -3147,6 +3165,62 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     apply_home(&ui, &state.lock().unwrap());
     apply_settings(&ui, &state.lock().unwrap());
     apply_i18n(&ui, &state.lock().unwrap());
+
+    // TAWADU_DEBUG_VIEW opens a specific page at startup (dev/QA knob, same
+    // pattern as TAWADU_DEBUG_LANG). Lets screenshot tooling render settings,
+    // calendar, athkar, city-picker or credits without click-hunting through
+    // Slint's un-exposed internals (Slint does not publish element AX nodes).
+    // Mirrors the on_open_* handlers so the page renders exactly as it does
+    // after the real button is pressed. Ignored for unknown values.
+    if let Ok(view) = std::env::var("TAWADU_DEBUG_VIEW") {
+        let mut guard = state.lock().unwrap();
+        let location = guard.location();
+        match view.trim().to_ascii_lowercase().as_str() {
+            "home" | "" => {}
+            "settings" => {
+                apply_settings(&ui, &guard);
+                ui.set_page("settings".into());
+            }
+            "calendar" => {
+                let today = location.local(now()).date_naive();
+                {
+                    let mut cal = guard.calendar.borrow_mut();
+                    cal.anchor = today;
+                    cal.selected = Some(today);
+                }
+                build_calendar(&ui, &guard, &location);
+                ui.set_page("calendar".into());
+            }
+            "athkar" => {
+                guard.athkar.borrow_mut().dirty = true;
+                ui.set_page("athkar".into());
+                apply_home(&ui, &guard);
+            }
+            "city-picker" => {
+                ui.set_recent_cities(recents_model(&guard));
+                // TAWADU_DEBUG_SEARCH_QUERY: submit a query through the real
+                // debounce → worker → poll path (same as a user typing),
+                // so search results render exactly as in the live flow.
+                let debug_query = std::env::var("TAWADU_DEBUG_SEARCH_QUERY").unwrap_or_default();
+                ui.set_city_query(debug_query.clone().into());
+                ui.set_manual_error("".into());
+                if !debug_query.is_empty() {
+                    guard.picker.borrow_mut().pending_query = Some(debug_query);
+                } else if let Some(worker) = guard.city_search.as_mut() {
+                    worker.submit(String::new());
+                }
+                ui.set_page("city-picker".into());
+            }
+            "credits" => {
+                apply_credits(&ui, &guard);
+                ui.set_page("credits".into());
+            }
+            other => {
+                log::warn!("unknown TAWADU_DEBUG_VIEW {other:?}; leaving on home");
+            }
+        }
+    }
+
     if let Some(message) = &warning {
         ui.set_status_message(message.clone().into());
     }
@@ -4795,6 +4869,88 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     tawadu_core::settings::Settings::default().pre_alert_minutes + 5;
                 state.changed();
                 log::info!("debug: touched setting (debounce pending)");
+            },
+        );
+        debug_timers.push(timer);
+    }
+    if let Some(ms) = std::env::var("TAWADU_DEBUG_RAMADAN_REQUEST_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        // Dev/QA knob: simulates the user pressing "Turn on" on the suggest
+        // banner — open the RamadanConfirm modal (request path). Same pattern
+        // as TAWADU_DEBUG_TOUCH_SETTING_MS.
+        let weak = ui.as_weak();
+        let modal_state = Arc::clone(&state);
+        let timer = Timer::default();
+        timer.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(ms),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    let s = modal_state.lock().unwrap();
+                    *s.ramadan_confirm.borrow_mut() = 1;
+                    ui.set_ramadan_confirm(1);
+                    log::info!("debug: ramadan confirm modal opened");
+                }
+            },
+        );
+        debug_timers.push(timer);
+    }
+    if let Some(ms) = std::env::var("TAWADU_DEBUG_RAMADAN_ON_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        // Dev/QA knob (same pattern as TAWADU_DEBUG_TOUCH_SETTING_MS):
+        // simulates the user pressing "confirm" on the Ramadan suggest card —
+        // the FULL N7 path (remember theme, set Ramadan, hijri-first,
+        // ramadan_mode=true, apply_theme, re-render). Used to verify the
+        // suggest-then-confirm flow headlessly, without click-hunting.
+        let weak = ui.as_weak();
+        let ramadan_state = Arc::clone(&state);
+        let timer = Timer::default();
+        timer.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(ms),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    let mut s = ramadan_state.lock().unwrap();
+                    *s.ramadan_confirm.borrow_mut() = 0;
+                    ui.set_ramadan_confirm(0);
+                    s.settings.pre_ramadan_theme = Some(s.settings.theme);
+                    s.settings.theme = tawadu_core::settings::Theme::Ramadan;
+                    s.settings.calendar_hijri_primary = true;
+                    s.settings.ramadan_mode = true;
+                    ui.set_ramadan_mode(true);
+                    s.changed();
+                    apply_theme(&ui, s.settings.theme);
+                    apply_home(&ui, &s);
+                    apply_settings(&ui, &s);
+                    let location = s.location();
+                    build_calendar(&ui, &s, &location);
+                    log::info!("debug: ramadan confirm simulated");
+                }
+            },
+        );
+        debug_timers.push(timer);
+    }
+    if let Some(ms) = std::env::var("TAWADU_DEBUG_HOW_COMPUTED_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        // Dev/QA knob (same pattern as the Ramadan knobs): opens the
+        // "How these times are computed" expander — the settings surface's
+        // computed_summary + variance line — without click-hunting.
+        let weak = ui.as_weak();
+        let timer = Timer::default();
+        timer.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(ms),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_how_computed_open(true);
+                    log::info!("debug: how-computed expander opened");
+                }
             },
         );
         debug_timers.push(timer);
