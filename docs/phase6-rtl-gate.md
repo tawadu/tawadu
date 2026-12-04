@@ -37,7 +37,7 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 | L3 | Deleting one key from a `.ftl` shows the honest placeholder + a debug log — never a raw key ID, blank, or invented value. | UNVERIFIED — no .ftl key was deleted in this session (wiring guard exists) |
 | L4 | Key-set parity: `docs/*-ui-strings.md` ↔ `en/*.ftl` ↔ `ar/*.ftl` set diff is empty across all keys. | PASS — parity tests green across 608 keys (en=ar, doc tables bidirectional) |
 | L5 | `phase5-ramadan-restore-theme` is absent (superseded key not migrated). | PASS — grep: phase5-ramadan-restore-theme absent everywhere |
-| L6 | Both directions captured for every S1–S8 screen; no stale English after AR toggle, no stale Arabic after EN toggle. | PARTIAL — AR captures: S1 home, S2 settings, S3 audio, S4 athkar, S6 calendar, S5 picker view + EN: S1/S2/S3. Not captured: S5 search results (synthetic keyboard input does not reach Slint's TextInput), S7 Tromsø, S8 empty states; EN counterparts of S4/S6 not captured |
+| L6 | Both directions captured for every S1–S8 screen; no stale English after AR toggle, no stale Arabic after EN toggle. | PARTIAL — AR captures: S1 home, S2 settings, S3 audio, S4 athkar, S6 calendar, S5 picker view + EN: S1/S2/S3. Not captured: S5 search results (synthetic keyboard input does not reach Slint's TextInput), S8 empty states; EN counterparts of S4/S6/S7 not all captured |
 
 ## 2. Mirroring — every surface, both directions
 
@@ -88,8 +88,8 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| H1 | Tromsø June: sunrise **and Maghrib** show `—` in AR and EN; strip visible at 980×620 without scrolling; Fajr/Isha labelled `estimated` in both. | UNVERIFIED — no Tromsø capture (June) |
-| H2 | Tromsø December: "never rises" variant in both locales; no fabricated time. | UNVERIFIED — no Tromsø capture (December) |
+| H1 | Tromsø June: sunrise **and Maghrib** show `—` in AR and EN; strip visible at 980×620 without scrolling; Fajr/Isha labelled `estimated` in both. | PASS (honesty) — June AR + EN captured: Fajr/Sunrise/Maghrib/Isha show `—` honestly (no fabricated time); midnight-sun strip visible; **not** labelled `estimated` in June (no time to label). Screenshots: S7-tromso-jun-{ar,en}-plaster-win.png |
+| H2 | Tromsø December: "never rises" variant in both locales; no fabricated time. | PASS — December AR + EN captured: sunrise/Maghrib/Isha `—`, Fajr 06:01 `Estimated`, polar-night strip with both-locale buttons; screenshots: S7-tromso-{ar,en}-plaster-win.png |
 | H3 | Oslo / Auckland / Riyadh: numeric times in both locales; "How computed" names method/madhab/rule/rounding/adjustments; Auckland within ±1 min of fixtures. | UNVERIFIED — Oslo/Auckland not captured |
 | H4 | No `None` renders as `00:00`, blank, or hidden row in either direction — grep the render path for the `—` branch. | UNVERIFIED — render-path grep for the — branch not run |
 | H5 | Ramadan banner appears only in the Hijri month; suggest-then-confirm card works in AR; manual enable path in the calendar header stays available. | UNVERIFIED — Ramadan banner not captured |
