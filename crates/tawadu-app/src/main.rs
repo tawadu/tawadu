@@ -1825,41 +1825,92 @@ fn apply_settings(ui: &MainWindow, state: &AppState) {
     .collect();
     ui.set_fine_tune_summary(parts.join(" · ").into());
 
-    // "How computed" expander: engine values only (Prism §5.4).
+    // "How computed" expander: engine values only (Prism §5.4). Labels come
+    // from the catalog (phase5-settings-computed-*); values stay Latin per
+    // the doc (method names, madhab, adjustments are engine values — the
+    // catalog supplies the template and the labels, never the arithmetic).
     let method_label = match state.settings.config.method {
-        Method::MuslimWorldLeague => "Muslim World League",
-        Method::Egyptian => "Egyptian",
-        Method::Karachi => "Karachi",
-        Method::UmmAlQura => "Umm al-Qura",
-        Method::Dubai => "Dubai",
-        Method::MoonsightingCommittee => "Moonsighting Committee",
-        Method::NorthAmerica => "North America",
-        Method::Kuwait => "Kuwait",
-        Method::Qatar => "Qatar",
-        Method::Singapore => "Singapore",
-        Method::Tehran => "Tehran",
-        Method::Turkey => "Turkey",
-        Method::Custom { .. } => "Custom angles",
+        Method::MuslimWorldLeague => "Muslim World League".to_string(),
+        Method::Egyptian => "Egyptian".to_string(),
+        Method::Karachi => "Karachi".to_string(),
+        Method::UmmAlQura => "Umm al-Qura".to_string(),
+        Method::Dubai => "Dubai".to_string(),
+        Method::MoonsightingCommittee => "Moonsighting Committee".to_string(),
+        Method::NorthAmerica => "North America".to_string(),
+        Method::Kuwait => "Kuwait".to_string(),
+        Method::Qatar => "Qatar".to_string(),
+        Method::Singapore => "Singapore".to_string(),
+        Method::Tehran => "Tehran".to_string(),
+        Method::Turkey => "Turkey".to_string(),
+        Method::Custom { .. } => state
+            .i18n
+            .tr("phase5-settings-computed-custom", None)
+            .unwrap_or_else(|| "Custom angles".to_string()),
     };
     let rule_label = match state.settings.config.high_latitude_rule {
-        HighLatitudeRule::MiddleOfTheNight => "Middle of the night",
-        HighLatitudeRule::SeventhOfTheNight => "Seventh of the night",
-        HighLatitudeRule::TwilightAngle => "Twilight angle",
+        HighLatitudeRule::MiddleOfTheNight => state
+            .i18n
+            .tr("phase5-highlat-rule-middle", None)
+            .unwrap_or_else(|| "Middle of the night".to_string()),
+        HighLatitudeRule::SeventhOfTheNight => state
+            .i18n
+            .tr("phase5-highlat-rule-seventh", None)
+            .unwrap_or_else(|| "Seventh of the night".to_string()),
+        HighLatitudeRule::TwilightAngle => state
+            .i18n
+            .tr("phase5-highlat-rule-angle", None)
+            .unwrap_or_else(|| "Twilight angle".to_string()),
     };
     let rounding_label = match state.settings.config.rounding {
-        Rounding::Nearest => "nearest minute",
-        Rounding::Up => "up to the minute",
-        Rounding::None => "exact",
+        Rounding::Nearest => state
+            .i18n
+            .tr("phase5-settings-computed-rounding-nearest", None)
+            .unwrap_or_else(|| "nearest minute".to_string()),
+        Rounding::Up => state
+            .i18n
+            .tr("phase5-settings-computed-rounding-up", None)
+            .unwrap_or_else(|| "up to the minute".to_string()),
+        Rounding::None => state
+            .i18n
+            .tr("phase5-settings-computed-rounding-exact", None)
+            .unwrap_or_else(|| "exact".to_string()),
     };
-    let mut summary = format!(
-        "Method: {method_label} · Madhab: {} · High-latitude rule: {rule_label} · Rounding: {rounding_label}",
-        match state.settings.config.madhab { Madhab::Shafi => "Shafi", Madhab::Hanafi => "Hanafi" }
-    );
+    let madhab_label = match state.settings.config.madhab {
+        Madhab::Shafi => "Shafi",
+        Madhab::Hanafi => "Hanafi",
+    };
+    let l_method = state
+        .i18n
+        .tr("phase5-settings-computed-method", None)
+        .unwrap_or_else(|| "Method".to_string());
+    let l_madhab = state
+        .i18n
+        .tr("phase5-settings-computed-madhab", None)
+        .unwrap_or_else(|| "Madhab".to_string());
+    let l_rule = state
+        .i18n
+        .tr("phase5-settings-computed-rule", None)
+        .unwrap_or_else(|| "High-latitude rule".to_string());
+    let l_rounding = state
+        .i18n
+        .tr("phase5-settings-computed-rounding", None)
+        .unwrap_or_else(|| "Rounding".to_string());
+    let l_adjustments = state
+        .i18n
+        .tr("phase5-settings-computed-adjustments", None)
+        .unwrap_or_else(|| "Adjustments".to_string());
+    let mut summary = format!("{l_method}: {method_label} · {l_madhab}: {madhab_label} · {l_rule}: {rule_label} · {l_rounding}: {rounding_label}");
     if let Some(interval) = state.settings.config.isha_interval {
-        summary.push_str(&format!(" · Isha interval: {interval} min after Maghrib"));
+        let mut args = fluent::FluentArgs::new();
+        args.set("minutes", i18n::number_value(interval as i64));
+        let interval_text = state
+            .i18n
+            .tr("phase5-settings-computed-isha-interval", Some(&args))
+            .unwrap_or_else(|| format!("{interval} min after Maghrib"));
+        summary.push_str(&format!(" · {interval_text}"));
     }
     if !parts.is_empty() {
-        summary.push_str(&format!(" · Adjustments: {}", parts.join(", ")));
+        summary.push_str(&format!(" · {l_adjustments}: {}", parts.join(", ")));
     }
     ui.set_computed_summary(summary.into());
     ui.set_city_results(ModelRc::new(VecModel::from(Vec::<CityRow>::new())));
