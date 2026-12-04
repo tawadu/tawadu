@@ -33,8 +33,8 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
 | L1 | Settings exposes AR and EN; switching repaints every visible surface immediately, no restart. | PASS — settings AR renders (captured); EN renders (captured). Note: locale switched via TAWADU_DEBUG_LANG at startup, not the in-app settings toggle |
-| L2 | Locale choice survives restart (DB read-back, not just in-memory). | UNVERIFIED — restart read-back never exercised |
-| L3 | Deleting one key from a `.ftl` shows the honest placeholder + a debug log — never a raw key ID, blank, or invented value. | UNVERIFIED — no .ftl key was deleted in this session (wiring guard exists) |
+| L2 | Locale choice survives restart (DB read-back, not just in-memory). | PASS — restart read-back exercised (2026-12-04): `ar`+`ink` persisted, relaunched app logs `i18n ready: Arabic` from DB (no debug knob), DB row re-read confirms language=arabic theme=ink |
+| L3 | Deleting one key from a `.ftl` shows the honest placeholder + a debug log — never a raw key ID, blank, or invented value. | PARTIAL — deleted `phase5-home-next-prayer` (AR) + rebuilt: header falls back to honest English default "Next prayer" (no raw id, no blank); screenshot: `screenshots/phase6/rtl/L3-missing-key-ar-placeholder-win.png`. NO debug log line is emitted for the missing key — placeholder-only, not the full contract |
 | L4 | Key-set parity: `docs/*-ui-strings.md` ↔ `en/*.ftl` ↔ `ar/*.ftl` set diff is empty across all keys. | PASS — parity tests green across 608 keys (en=ar, doc tables bidirectional) |
 | L5 | `phase5-ramadan-restore-theme` is absent (superseded key not migrated). | PASS — grep: phase5-ramadan-restore-theme absent everywhere |
 | L6 | Both directions captured for every S1–S8 screen; no stale English after AR toggle, no stale Arabic after EN toggle. | PARTIAL — AR captures: S1 home, S2 settings, S3 audio, S4 athkar, S6 calendar, S5 picker view + EN: S1/S2/S3. Not captured: S5 search results (synthetic keyboard input does not reach Slint's TextInput), S8 empty states; EN counterparts of S4/S6/S7 not all captured |
