@@ -2,7 +2,7 @@
 
 **A calm, offline-first prayer companion.** Accurate prayer times, real adhan audio, your mosque's iqamah, and your athkar — no ads, no account, no tracking.
 
-> **Phase 2 done; Phase 3 (audio) next.** The calculation core, CLI, and Slint shell (home, settings, notifications, tray) are built and tested; the plan of record is [docs/ROADMAP.md](docs/ROADMAP.md) and the living state in [PIPELINE.md](PIPELINE.md).
+> **Phase 6 in flight.** The calculation core, CLI, and Slint shell (home, settings, notifications, tray) are built and tested; the plan of record is [docs/ROADMAP.md](docs/ROADMAP.md) and the living state in [PIPELINE.md](PIPELINE.md).
 
 ---
 
@@ -28,9 +28,11 @@ The design identity lives in [`design/`](design/) — see [`design/brand.md`](de
 | Phase 0 — core | **done** — prayer, qibla, hijri, locations, scheduler, storage, CLI |
 | Phase 1 — usable | **done** — home + settings surfaces; settings write path verified end to end |
 | Phase 2 — notifications + tray | **done** — merged PR #1 (`3f0b578`): close-to-tray, scheduler, quiet hours, banner; CI ×3 green |
-| Steps 2–3 — autostart + defects | **in flight** — fired-event ledger, quiet-hours-at-event-time, auto-launch opt-in |
-| Phase 3 — audio | **prep done** — voice-pack format, UI proposal + 68 AR/EN strings, Sentinel-audited source ledger; implementation next |
-| Tests | 82 on main (CI green), plus `fmt` and `clippy -D warnings` |
+| Phase 3 — audio | **built** — pack format, trim/fade/sequence engine, import + AR/EN UI strings |
+| Phase 5 — coverage | **mostly built** — GeoNames city picker, high-latitude honesty, Ramadan mode, calendar; visual verification pending (see `docs/phase6-rtl-gate.md`) |
+| Phase 6 — i18n + RTL | **in flight** — Fluent catalogs (en/ar, 608 keys) + RTL layout applied and tested; visual gate pass in progress (see `docs/phase6-rtl-gate.md`) |
+| Phase 6 — packaging | **in progress** — Windows NSIS installer built (`artifacts/tawadu-installer.exe`, 37 MB); macOS `.app` + Linux AppImage scripts included but unverified |
+| Tests | 311 on branch `feat/phase6b-i18n-rtl` (fmt + clippy + tests green); CI ×3 on main |
 | CI | build + test on Linux, Windows, macOS |
 | Licence | MIT (code) · assets under their own licences |
 
