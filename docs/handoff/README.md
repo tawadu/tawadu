@@ -42,6 +42,16 @@
 T1 first — it is the gate. T3/T4 can proceed on main in parallel with T2
 after the merge.
 
+> **2026-12-04 session (PR #12 opened, NOT merged):** `0c81f2a` added Ink
+> dark-theme AR captures (home/settings/athkar) + honest C1/C3 gate-table
+> updates. Remaining cells that block merge: L2, L3, L6 (S5 results + S8
+> empty states + EN S4/S6/S7), M6, T5, T8, N3, C1/C2/C3 Ramadan + EN Ink,
+> C4, H3 modal, H5 Ramadan banner, E2, E3, E4, T6 (flag). App was left
+> STOPPED; working tree = `0c81f2a` (all commits docs+screenshots only).
+> GUI clicks via computer_use work only by raw screenshot-coord×1.27→native
+> mapping — Slint publishes no internal AX nodes, so scripted-navigation
+> cells keep failing; see T1 pitfalls.
+
 ## Quick reference
 
 - **Green gate** (run before every commit): `cargo fmt --all && cargo clippy
