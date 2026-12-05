@@ -16,8 +16,10 @@ mkdir -p "$DIST/assets"
 # 1. Release binary
 cp "$RELEASE/$APP" "$DIST/"
 
-# 2. Bundled assets
+# 2. Bundled assets. Fonts/licences are embedded; cities.db is a RUNTIME asset
+#    loaded beside the exe — ship it in the AppDir root (next to the binary).
 cp -r assets/fonts assets/licenses "$DIST/assets/"
+cp assets/cities.db "$DIST/"
 
 # 3. linuxdeploy (AppImage)
 if ! command -v linuxdeploy &> /dev/null; then

@@ -42,3 +42,4 @@ build/
 
 # --- Debug session artefacts (scratch logs, gate captures) ---
 scratch/
+/dist/

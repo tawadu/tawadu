@@ -15,9 +15,12 @@ mkdir -p "$DIST/Contents/MacOS" "$DIST/Contents/Resources"
 # 1. Release binary
 cp "$RELEASE/$APP" "$DIST/Contents/MacOS/$APP"
 
-# 2. Bundled assets (fonts + licences; cities.db is compiled in / embedded)
+# 2. Bundled assets. Fonts/licences are embedded in the binary, but cities.db is a
+#    RUNTIME asset the app loads beside the exe (city_db_path) — ship it in
+#    Contents/MacOS so the installed .app can resolve it.
 cp -r assets/fonts "$DIST/Contents/Resources/"
 cp -r assets/licenses "$DIST/Contents/Resources/"
+cp assets/cities.db "$DIST/Contents/MacOS/cities.db"
 
 # 3. Info.plist
 cp packaging/templates/Info.plist "$DIST/Contents/Info.plist"
