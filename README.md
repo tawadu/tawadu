@@ -1,5 +1,9 @@
 # Tawadu · تواضع
 
+![Tawadu — niche mark](assets/icons/tawadu-logo.png)
+
+[![CI](https://github.com/tawadu/tawadu/actions/workflows/ci.yml/badge.svg)](https://github.com/tawadu/tawadu/actions/workflows/ci.yml)
+
 **A calm, offline-first prayer companion.** Accurate prayer times, real adhan audio, your mosque's iqamah, and your athkar — no ads, no account, no tracking.
 
 > **Phase 2 done; Phase 3 (audio) next.** The calculation core, CLI, and Slint shell (home, settings, notifications, tray) are built and tested; the plan of record is [docs/ROADMAP.md](docs/ROADMAP.md) and the living state in [PIPELINE.md](PIPELINE.md).
