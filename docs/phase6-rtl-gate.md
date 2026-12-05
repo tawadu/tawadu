@@ -97,7 +97,7 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 | E1 | No-mosques / no-iqamah empty state is translated, right-aligned in AR, and names the next action — never a blank card. | PASS — no-mosques empty state in AR and EN settings (right-aligned, names next action) |
 | E2 | City picker "no matches" in AR keeps the query in its own run and lists all three offers (Arabic name / coordinates / location). | PASS — query in its own Latin run + three Arabic offers (Arabic name / coordinates / location) + offline note; captured via `TAWADU_DEBUG_SEARCH_QUERY` (real debounce path): `xyzzrq-nomatch-999` → "لا توجد نتائج مطابقة لـ«xyzzrq-nomatch-999»" |
 | E3 | Audio pack unknown duration shows the honest `—`/"غير متاح" run in AR; import-error strip shows the exact reason, not a generic failure. | PASS (2026-12-05) — import-error strip: a non-archive .tawadupack shows the specific "manifest could not be read … damaged, or the pack format is unsupported" (not generic); a missing manifest shows "manifest.json was not found …"; no generic fallback; pack list unchanged; the EN strip is a single clean sentence and the AR strip is correct RTL order (trailing left / file middle / opening right). Audio unknown-duration: a pack with a null duration renders the Arabic غير متاح run in the duration slot while the two known packs still show 2:34 / 0:42. Caveat: the null duration was injected into the isolated library's pack metadata (not a real import storing Ok(None)) because no valid decodable 0-frame file could be produced; the Ok(None)→None storage is covered by the routing unit test. |
-| E4 | GPS denied/unavailable and storage-failure states are translated and calm in AR; no red-urgency icons introduced. | UNVERIFIED — GPS denied/storage-failure states not exercised |
+| E4 | GPS denied/unavailable and storage-failure states are translated and calm in AR; no red-urgency icons introduced. | PARTIAL (2026-12-05) — storage-failure (corrupt settings blob) VERIFIED: with the isolated DB's settings row corrupted, the app logs "settings blob unreadable, using defaults", shows the translated status message "Your saved settings could not be read — using defaults. Press Save to reset." (rendered in the default/English catalog because the language is unreadable), falls back to defaults (Riyadh) and stays fully functional (prayer times, packs) — calm, no crash, no red urgency. Screenshot: E4-storage-corrupt-settings-win.png. GPS denied/unavailable NOT verified — not simulatable on Windows (gps_available is build-true; no headless denial path). Edge not covered: a hard open failure (Storage::open_default -> None, e.g. DB unopenable) silently runs with defaults with no warning. |
 
 ## 7. Screenshot manifest (exact captures)
 
@@ -199,3 +199,16 @@ in AR Plaster plus the T6 report.
 **Honest caveat:** the unknown-duration display was driven by injected null metadata, not a real import storing `Ok(None)` (no valid decodable 0-frame file could be produced); the storage path is unit-tested.
 
 **Still UNVERIFIED/PENDING:** E4 GPS · E4 storage · L3 (live log) · T8 DPI · T6 · the remaining capture gaps · write-up/merge. PR #12 merge still blocked on these cells + Sentinel review.
+
+
+---
+
+## Session delta — 2026-12-05 (session 5, E4 storage closed)
+
+**Scope:** exercise the E4 storage-failure state (corrupt settings blob) and close what is verifiable; flag the rest.
+
+**Method:** corrupted the isolated DB's settings row (`scratch/qa-isolated/appdata/tawadu/tawadu.db`, backed up first), launched the isolated app (Arabic, new binary), opened the settings page and scrolled to the footer.
+
+**Result (E4 storage → verified):** the app logged `settings blob unreadable, using defaults: { this is not valid json`, fell back to defaults (Riyadh), and showed the calm translated status message "Your saved settings could not be read — using defaults. Press Save to reset." (default/English catalog, since the language is unreadable). No crash, no red urgency; the app remained fully functional. Screenshot: `screenshots/phase6/rtl/E4-storage-corrupt-settings-win.png`. The isolated DB was restored from backup afterwards.
+
+**Still open:** E4 GPS denied/unavailable — not simulatable on Windows (flagged). Hard-open-failure (DB unopenable -> `Storage::open_default` returns None) silently runs with defaults with no warning — edge case, not covered by the Corrupt/Failed paths. Then: L3, T8, T6, remaining captures, write-up/merge.
