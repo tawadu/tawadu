@@ -96,7 +96,7 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 | H6 | City picker attribution caption (GeoNames CC BY 4.0) visible without scrolling and matches Scout's ledger string in both locales. | PASS — GeoNames CC BY 4.0 · geomanes.org + بيانات المدن visible in AR picker without scrolling |
 | E1 | No-mosques / no-iqamah empty state is translated, right-aligned in AR, and names the next action — never a blank card. | PASS — no-mosques empty state in AR and EN settings (right-aligned, names next action) |
 | E2 | City picker "no matches" in AR keeps the query in its own run and lists all three offers (Arabic name / coordinates / location). | PASS — query in its own Latin run + three Arabic offers (Arabic name / coordinates / location) + offline note; captured via `TAWADU_DEBUG_SEARCH_QUERY` (real debounce path): `xyzzrq-nomatch-999` → "لا توجد نتائج مطابقة لـ«xyzzrq-nomatch-999»" |
-| E3 | Audio pack unknown duration shows the honest `—`/"غير متاح" run in AR; import-error strip shows the exact reason, not a generic failure. | UNVERIFIED — import-error strip not exercised; audio unknown-duration not captured |
+| E3 | Audio pack unknown duration shows the honest `—`/"غير متاح" run in AR; import-error strip shows the exact reason, not a generic failure. | PASS (2026-12-05) — import-error strip: a non-archive .tawadupack shows the specific "manifest could not be read … damaged, or the pack format is unsupported" (not generic); a missing manifest shows "manifest.json was not found …"; no generic fallback; pack list unchanged; the EN strip is a single clean sentence and the AR strip is correct RTL order (trailing left / file middle / opening right). Audio unknown-duration: a pack with a null duration renders the Arabic غير متاح run in the duration slot while the two known packs still show 2:34 / 0:42. Caveat: the null duration was injected into the isolated library's pack metadata (not a real import storing Ok(None)) because no valid decodable 0-frame file could be produced; the Ok(None)→None storage is covered by the routing unit test. |
 | E4 | GPS denied/unavailable and storage-failure states are translated and calm in AR; no red-urgency icons introduced. | UNVERIFIED — GPS denied/storage-failure states not exercised |
 
 ## 7. Screenshot manifest (exact captures)
@@ -184,3 +184,18 @@ in AR Plaster plus the T6 report.
 **Still UNVERIFIED (honest, no headless route — see round-2 note):** M6 (in-app AR→EN toggle) · C4 (theme switch in AR) · E3 (import-error strip — no headless bad-import path) · E4 (GPS-denied/storage-failure — no headless path) · T8 at 125%/150% DPI (not reachable) · T6 (macOS/Linux — no machine) · M4 (typing — synthetic input never reaches Slint TextInput) · L3 (missing-key debug log — placeholder-only verified) · audio bands (S3, any theme — below the fold, AX-less Flickable won't scroll programmatically) · S8 import-error strip (any theme).
 
 **Hand-off state:** branch `feat/phase6b-i18n-rtl` @ this commit + pushed. PR #12 updated. Next session: (1) optionally capture more cells ( Ink EN Tromsø S7, Ramadan picker/settings) via the same knob; (2) close the honestly-unverified cells or record them as accepted-risk in the PR body; (3) Sentinel review + Atlas merge checklist; (4) Phase 6 packaging/first-run/About/licences work is separate and NOT started — needs a chat with the user on scope.
+
+
+---
+
+## Session delta — 2026-12-05 (session 4, E3 closed)
+
+**Scope:** finish E3 (import-error strip + audio unknown-duration), clean the strip indentation, rebuild, commit, update the gate.
+
+**Commits:** `29ff671` fix(audio): map zip-open errors to ManifestInvalid (E3/S8); `982f607` fix(ui): language-gated error strip with RTL order + sync city query. Build `cargo build --bin tawadu-app` ✓.
+
+**Evidence:** E3 import strip exercised in the real UI (non-archive + missing-manifest packs, AR and EN); E3 unknown-duration exercised by adding a pack with a null duration to the isolated library — the card renders غير متاح while Beautiful Adhan (2:34) and Adhan Announcement (0:42) keep their durations. Screenshot: `screenshots/phase6/rtl/E3-duration-ar-plaster-win.png`. The injected test pack was removed; the isolated library is clean (bundled packs only).
+
+**Honest caveat:** the unknown-duration display was driven by injected null metadata, not a real import storing `Ok(None)` (no valid decodable 0-frame file could be produced); the storage path is unit-tested.
+
+**Still UNVERIFIED/PENDING:** E4 GPS · E4 storage · L3 (live log) · T8 DPI · T6 · the remaining capture gaps · write-up/merge. PR #12 merge still blocked on these cells + Sentinel review.
