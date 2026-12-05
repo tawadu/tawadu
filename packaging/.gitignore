@@ -5,3 +5,4 @@ assets/
 staging/
 *.exe
 *.7z
+stage/

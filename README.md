@@ -72,7 +72,7 @@ A quiet, warm, spacious identity — the mark abstracts the mihrab niche and the
 | Audio (packs, trim/fade/sequence, import) | **built** |
 | Coverage (city picker, high-latitude honesty, Ramadan, calendar) | **built** |
 | i18n + RTL (Fluent en/ar, 608 keys, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
-| Packaging (Windows installer + portable) | **this release** |
+| Packaging (Windows installer + portable) | **released v0.1.0** — installer + portable zip in [Releases](../../releases/latest) |
 | Tests | workspace suite green (core + audio + app + tray); `fmt` + `clippy -D warnings` + CI ×3 green |
 
 The plan of record — phases, pitfalls, known debt and open decisions — is [`docs/ROADMAP.md`](docs/ROADMAP.md).
