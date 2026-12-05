@@ -189,6 +189,25 @@ struct CalendarUi {
 }
 
 /// Decode a serde snake_case key back into a config value.
+/// Dev knob: `TAWADU_DEBUG_THEME` (plaster/ink/ramadan) overrides the
+/// persisted theme for headless screenshots. Read fresh each call, never
+/// persisted. Returns None when unset or unrecognised.
+fn debug_theme_override() -> Option<tawadu_core::settings::Theme> {
+    std::env::var("TAWADU_DEBUG_THEME").ok().and_then(|v| {
+        match v.trim().to_ascii_lowercase().as_str() {
+            "plaster" => Some(tawadu_core::settings::Theme::Plaster),
+            "ink" => Some(tawadu_core::settings::Theme::Ink),
+            "ramadan" => Some(tawadu_core::settings::Theme::Ramadan),
+            _ => None,
+        }
+    })
+}
+
+/// The theme to render right now: debug override when set, else persisted.
+fn effective_theme(settings: &Settings) -> tawadu_core::settings::Theme {
+    debug_theme_override().unwrap_or(settings.theme)
+}
+
 fn decode<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
     serde_json::from_value(serde_json::Value::String(key.to_string())).ok()
 }
@@ -1963,7 +1982,7 @@ fn apply_settings(ui: &MainWindow, state: &AppState) {
         ("ramadan", "Ramadan"),
     ]))));
     ui.set_selected_theme(
-        match settings.theme {
+        match effective_theme(settings) {
             Theme::Plaster => "plaster",
             Theme::Ink => "ink",
             Theme::Ramadan => "ramadan",
@@ -3211,7 +3230,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // type is not nameable from the facade — a main() local for the app
     // lifetime, dropped only when main returns after Quit.
     let _keepalive = tray::hold_event_loop()?;
-    apply_theme(&ui, state.lock().unwrap().settings.theme);
+    // TAWADU_DEBUG_THEME overrides the persisted theme for headless
+    // screenshots — a dev knob, mirroring TAWADU_DEBUG_LANG.
+    let startup_theme = effective_theme(&state.lock().unwrap().settings);
+    apply_theme(&ui, startup_theme);
+    if debug_theme_override().is_some() {
+        log::warn!("TAWADU_DEBUG_THEME override: {startup_theme:?}");
+    }
     ui.set_gps_available(cfg!(target_os = "windows"));
     apply_home(&ui, &state.lock().unwrap());
     apply_settings(&ui, &state.lock().unwrap());
