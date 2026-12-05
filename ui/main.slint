@@ -76,6 +76,7 @@ export global AppI18n {
     in property <string> credits-title: "Credits and licences";
     in property <string> phase5-cal-back: "Back";
     in property <string> phase5-cal-hijri-month-09: "Ramadan";
+    in property <string> phase5-ramadan-banner-title: "Ramadan";
     in property <string> phase5-cal-primary-gregorian: "Gregorian";
     in property <string> phase5-cal-primary-hijri: "Hijri";
     in property <string> phase5-cal-primary-label: "Primary";
@@ -992,7 +993,8 @@ export component MainWindow inherits Window {
     in property <string> hijri_range_note;
     in property <bool> calendar_prev_enabled;
     in property <bool> calendar_next_enabled;
-    in property <string> selected_day_label;
+    in property <string> selected_day_strip;
+    in property <string> selected_day_date;
     in property <[DayTime]> selected_day_times;
     in property <[MethodRow]> methods_left;
     in property <[MethodRow]> methods_right;
@@ -2790,7 +2792,7 @@ export component MainWindow inherits Window {
                     border-radius: Palette.radius-small;
                     if (!AppI18n.rtl) : HorizontalLayout {                        padding: 12px;
                         spacing: 12px;
-                        Text { text: AppI18n.phase5-cal-hijri-month-09; font-size: 14px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                        Text { text: AppI18n.phase5-ramadan-banner-title; font-size: 14px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
                         Rectangle { }
                         Action { label: AppI18n.phase5-ramadan-turn-on; primary: true; triggered => { request-ramadan-mode(true); } }
 
@@ -2798,7 +2800,7 @@ export component MainWindow inherits Window {
                         spacing: 12px;
                         Action { label: AppI18n.phase5-ramadan-turn-on; primary: true; triggered => { request-ramadan-mode(true); } }
                         Rectangle { }
-                        Text { text: AppI18n.phase5-cal-hijri-month-09; font-size: 14px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                        Text { text: AppI18n.phase5-ramadan-banner-title; font-size: 14px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
 
                     }
                 }
@@ -2986,9 +2988,13 @@ export component MainWindow inherits Window {
 
                     }
                 }
-                if (selected_day_label != "") : VerticalLayout {
+                if (selected_day_strip != "") : VerticalLayout {
                     spacing: 6px;
-                    Text { text: selected_day_label; font-size: 13px; font-weight: 600; color: Palette.ink; }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: selected_day_strip; font-size: 13px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                        Text { text: selected_day_date; font-size: 13px; font-weight: 600; color: Palette.ink-muted; vertical-alignment: center; }
+                    }
                     for t in selected_day_times : HorizontalLayout {            if (!AppI18n.rtl) : HorizontalLayout {
                         spacing: 8px;
                         Text { text: t.name; font-size: 13px; color: Palette.ink; width: 90px; }

@@ -395,6 +395,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-cal-hijri-month-09", None) {
         g.set_phase5_cal_hijri_month_09(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-ramadan-banner-title", None) {
+        g.set_phase5_ramadan_banner_title(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-cal-primary-gregorian", None) {
         g.set_phase5_cal_primary_gregorian(s.into());
     }
@@ -1692,21 +1695,33 @@ fn build_calendar(ui: &MainWindow, state: &AppState, location: &tawadu_core::loc
     let note = if !next_enabled {
         bound_last
             .map(|l| {
-                format!(
-                    "Dates unavailable beyond {} {}",
+                let bound = format!(
+                    "{} {}",
                     tawadu_core::hijri::gregorian_month_name_en(l),
                     l.format("%Y")
-                )
+                );
+                let mut args = fluent::FluentArgs::new();
+                args.set("bound", bound.as_str());
+                state
+                    .i18n
+                    .tr("phase5-cal-nav-disabled", Some(&args))
+                    .unwrap_or_else(|| format!("Dates unavailable beyond {bound}"))
             })
             .unwrap_or_default()
     } else if !prev_enabled {
         bound_first
             .map(|f| {
-                format!(
-                    "Dates unavailable before {} {}",
+                let bound = format!(
+                    "{} {}",
                     tawadu_core::hijri::gregorian_month_name_en(f),
                     f.format("%Y")
-                )
+                );
+                let mut args = fluent::FluentArgs::new();
+                args.set("bound", bound.as_str());
+                state
+                    .i18n
+                    .tr("phase5-cal-nav-disabled-before", Some(&args))
+                    .unwrap_or_else(|| format!("Dates unavailable before {bound}"))
             })
             .unwrap_or_default()
     } else {
@@ -1741,7 +1756,12 @@ fn build_calendar(ui: &MainWindow, state: &AppState, location: &tawadu_core::loc
     })
     .collect();
     ui.set_selected_day_times(ModelRc::new(VecModel::from(strip)));
-    ui.set_selected_day_label(format!("Times for this day · {}", sel.format("%a %d %b %Y")).into());
+    let day_strip = state
+        .i18n
+        .tr("phase5-cal-day-strip", None)
+        .unwrap_or_else(|| "Times for this day".to_string());
+    ui.set_selected_day_strip(day_strip.into());
+    ui.set_selected_day_date(sel.format("%a %d %b %Y").to_string().into());
 
     // Ramadan banner: offer during Ramadan when off; gentle end notice.
     let cur_ramadan = from_gregorian(today)
@@ -1840,7 +1860,22 @@ fn apply_settings(ui: &MainWindow, state: &AppState) {
     ]
     .iter()
     .filter(|(_, v)| *v != 0)
-    .map(|(n, v)| format!("{n} {v:+} min"))
+    .map(|(n, v)| {
+        let name = prayer_name_for_label(&state.i18n, n);
+        let abs_v = v.abs();
+        let unit = match state.i18n.locale() {
+            i18n::Locale::Arabic => match i18n::plural_category(i18n::Locale::Arabic, abs_v) {
+                "one" => "دقيقة",
+                "two" => "دقيقتان",
+                "few" => "دقائق",
+                "many" => "دقيقةً",
+                _ => "دقيقة",
+            },
+            _ => "min",
+        };
+        let sign = if *v > 0 { "+" } else { "-" };
+        format!("{name} {sign}{abs_v} {unit}")
+    })
     .collect();
     ui.set_fine_tune_summary(parts.join(" · ").into());
 

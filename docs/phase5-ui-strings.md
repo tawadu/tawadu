@@ -251,10 +251,10 @@ only when the sun never reaches the twilight angle.
 | `phase5-ramadan-turn-on` | Turn on Ramadan mode | تفعيل وضع رمضان | **N7:** the confirm card's action (request → confirm → apply); opt-in, never auto-applied |
 | `phase5-ramadan-turn-off` | Turn off Ramadan mode | إيقاف وضع رمضان | **N7:** the turn-off confirm card's action |
 | `phase5-ramadan-ended` | Ramadan has ended — turn off mode? | انتهى شهر رمضان — أتريد إيقاف الوضع؟ | a question, never a silent switch |
-| `phase5-ramadan-restore-theme` | Restore the previous theme? | أأستعيد السمة السابقة؟ | **superseded by `phase5-ramadan-confirm-off-body` (N7)** |
+| `phase5-ramadan-restore-theme` | Restore the previous theme? | هل تريد استعادة السمة السابقة؟ | **superseded by `phase5-ramadan-confirm-off-body` (N7)** |
 | `phase5-ramadan-confirm-on-title` | Turn on Ramadan mode? | أتريد تفعيل وضع رمضان؟ | **N7 new:** confirm-card title; the change is suggested here and applied only on confirm (Prism §6.2) |
 | `phase5-ramadan-confirm-off-title` | Turn off Ramadan mode? | أتريد إيقاف وضع رمضان؟ | **N7 new:** turn-off confirm-card title |
-| `phase5-ramadan-confirm-off-body` | Restore the previous theme? The suhur and iftar reminder names and the calendar marks stop. | أأستعيد السمة السابقة؟ تتوقف أسماء تنبيهي السحور والإفطار وعلامات التقويم. | **N7 new:** turn-off confirm body |
+| `phase5-ramadan-confirm-off-body` | Restore the previous theme? The suhur and iftar reminder names and the calendar marks stop. | هل تريد استعادة السمة السابقة؟ تتوقف أسماء تنبيه السحور والإفطار وعلامات التقويم. | **N7 new:** turn-off confirm body |
 
 ### 4.5 Shared actions & error states
 
