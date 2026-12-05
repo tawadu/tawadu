@@ -62,7 +62,7 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 | T5 | N6 composed copulas (`{is|are}`, `{has|have}`) are Fluent select expressions; no literal brace text reaches the UI. | PASS — variance line renders in AR with the catalog composition ("قد تختلف المصادر بنجو 27 دقيقة", values Latin, no literal braces): `screenshots/phase6/rtl/H3-home-how-computed-ar-plaster-win.png` (home) + settings capture `H3-settings-how-computed-ar-plaster-win.png` (bottom of the settings expander clipped at 650px window edge — layout debt, not a locale bug) |
 | T6 | macOS + Linux Arabic shaping verified **or** explicitly flagged unverified in the PR report — never claimed. | FLAG — no macOS/Linux machine available; shaping not verified there |
 | T7 | UI Arabic uses IBM Plex Sans Arabic; scripture/athkar display uses Amiri; no fallback serif/tofu in either direction. | PASS — IBM Plex Sans Arabic for UI text; Amiri for scripture/athkar — verified in AR captures |
-| T8 | Long Arabic strings (calculation explanation, licence attribution, polar-night strip) wrap inside their card at 980×620 and 125%/150% DPI: no clipping, no ellipsis outside the designed state, no overlap. | PARTIAL — long Arabic strings wrap in-card at 980×620: calculation explanation (how-computed modal) ✓, licence attribution (credits page) ✓, polar-night strip (S7) ✓; not verified at 125%/150% DPI |
+| T8 | Long Arabic strings (calculation explanation, licence attribution, polar-night strip) wrap inside their card at 980×620 and 125%/150% DPI: no clipping, no ellipsis outside the designed state, no overlap. | PARTIAL — long Arabic strings wrap in-card at 980×620: calculation explanation (how-computed modal) ✓, licence attribution (credits page) ✓, polar-night strip (S7) ✓. **Ink AR credits now re-confirmed** (`T8-credits-ink-ar-plaster-win.png`). Not verified at 125%/150% DPI |
 
 ## 4. Numerals and direction edge cases
 
@@ -79,9 +79,9 @@ rendered pixels): body ≥ **7:1**, muted ≥ **4.5:1**, non-text markers ≥ 3:
 
 | # | Expected observation | Result (PASS/FAIL) |
 |---|---|---|
-| C1 | Plaster/Ink/Ramadan × AR/EN over all S1–S8: body ≥ 7:1, muted ≥ 4.5:1 against **rendered** tokens (reference table above). | PARTIAL — Ink AR captured: home (S1), settings (S2), athkar (S4) — body/muted contrast legible, no tofu, no clipping. Ink EN now captured: home (S1: `C1-home-ink-en-plaster-win.png`) + settings (S2: `C3-settings-ink-en-plaster-win.png`) — both legsible, natural heights. Ink S3–S8 + Ramadan S3–S8 still UNVERIFIED; plaster remains PASS |
-| C2 | Gold remains non-text in Plaster; Ramadan gold-as-accent doesn't degrade muted text. | PARTIAL — Ramadan theme home captured (2026-12-04, debug clock 2027-02-20: gold accent headers (الصلاة القادمة), gold-dark surfaces, muted body text unaffected); `screenshots/phase6/rtl/C2-ramadan-home-ar-plaster-win.png`. **Re-confirmed 2026-12-05:** Ramadan theme home captured in AR (`screenshots/phase6/rtl/C2-ramadan-home-ar-ink-win.png`) — gold accent (الصلاة القادمة/الظهر border/الطريقة header), gold-dark surfaces, muted body text + Amiri scripture intact. UNVERIFIED: Ramadan settings/audio/athkar/picker/calendar screens |
-| C3 | Every card/column keeps natural height in both directions; no stretching, clipped shadow or lost borders in dark themes. | PARTIAL — Ink AR captured: home/settings/athkar keep natural heights, no clipping or lost borders (screenshot refs S1/S2/S4 in `screenshots/phase6/rtl/`). **Ink EN ink/settings now captured** (`C1-home-ink-en-plaster-win.png`, `C3-settings-ink-en-plaster-win.png`) — natural heights, no stretching, no lost borders. Ramadan screens still UNVERIFIED; Plaster both directions PASS |
+| C1 | Plaster/Ink/Ramadan × AR/EN over all S1–S8: body ≥ 7:1, muted ≥ 4.5:1 against **rendered** tokens (reference table above). | PARTIAL — Ink AR captured: home (S1), settings (S2), athkar (S4), calendar (S6: `S6-ink-ar-calendar-plaster-win.png`), credits (T8: `T8-credits-ink-ar-plaster-win.png`) — body/muted contrast legible, no tofu, no clipping. Ink EN now captured: home (S1: `C1-home-ink-en-plaster-win.png`) + settings (S2: `C3-settings-ink-en-plaster-win.png`). Ink S3 (audio band — below the fold) + Ink S5/S7/S8 still UNVERIFIED; plaster remains PASS |
+| C2 | Gold remains non-text in Plaster; Ramadan gold-as-accent doesn't degrade muted text. | PARTIAL — Ramadan theme home captured (2026-12-04, debug clock 2027-02-20: gold accent headers (الصلاة القادمة), gold-dark surfaces, muted body text unaffected); `screenshots/phase6/rtl/C2-ramadan-home-ar-plaster-win.png`. **2026-12-05:** home re-verified in AR (`C2-ramadan-home-ar-ink-win.png`) + athkar re-verified in AR (`C2-ramadan-athkar-ar-ink-win.png`) — gold accent + Amiri scripture + English translation intact. UNVERIFIED: Ramadan settings/audio/picker/calendar screens |
+| C3 | Every card/column keeps natural height in both directions; no stretching, clipped shadow or lost borders in dark themes. | PARTIAL — Ink AR captured: home/settings/athkar/calendar/credits keep natural heights, no clipping or lost borders (`S6-ink-ar-calendar-plaster-win.png`, `T8-credits-ink-ar-plaster-win.png`). **Ink EN ink/settings now captured** (`C1-home-ink-en-plaster-win.png`, `C3-settings-ink-en-plaster-win.png`) — natural heights, no stretching, no lost borders. Ramadan screens still UNVERIFIED; Plaster both directions PASS |
 | C4 | Theme switching while in AR keeps mirroring and fonts (no EN-only theme state). | UNVERIFIED — theme switch not exercised |
 
 ## 6. Honesty survives i18n (exit criterion)
@@ -150,3 +150,19 @@ in AR Plaster plus the T6 report.
 **Still UNVERIFIED/PARTIAL (honest reason):** M6 (AR→EN in-app toggle — no headless route to in-app clicks on Slint's AX-less window, and clicks would risk the user's real debounced-save settings — not exercised) · C4 (theme switch in AR — same reason) · E3 (import-error strip — no headless bad-import path) · E4 (GPS-denied/storage-failure — no headless path) · T8 (125%/150% DPI — not reachable) · L3 (missing-key debug log — code debt, placeholder-only as before) · L6/C1/C2/C3 (Ink EN/Ramadan S3–S8 remain uncaptured; S8 import-error still missing) · T6 (macOS/Linux shaping — no machine) · M4 (search-typing — synthetic input never reaches Slint's TextInput) · S8 (import-error — no headless bad-import path).
 
 **Not done by design:** no merge; PR gate remains blocked pending Sentinel review + the cells above. No `taskkill` of the user's live instance (none running).
+
+---
+
+## Session delta — 2026-12-05 (Atlas, gate pass, round 2)
+
+**Same scope as round 1** (isolated scratch APPDATA; real settings DB never touched). Scroll to the audio band does not work in the AX-less Slint Flickable — the audio band remains honestly uncaptured.
+
+**New captures (screenshots/phase6/rtl/):**
+
+| File | Cell | Note |
+|---|---|---|
+| `S6-ink-ar-calendar-plaster-win.png` | C1/C3 | Ink AR calendar: month label = mid-month Hijri (`رجب 1448` — verified against CLI: Dec 15 → Rajab); today-cell Hijri 25 matches CLI (Dec 5 → 25 جمادى الآخرة 1448); gold/cream pills render legible |
+| `C2-ramadan-athkar-ar-ink-win.png` | C2 | Ramadan theme athkar: gold accent, Amiri scripture + English translation, 0/24 counter |
+| `T8-credits-ink-ar-plaster-win.png` | T8/C1 | Ink AR credits: long Arabic/English attribution + licence blocks wrap in-card; bottom clipped at 650px window edge (scrollable page — ink border stays honest) |
+
+**Still UNVERIFIED (honest, no headless route):** M6 (in-app toggle) · C4 (theme switch) · E3 (import-error strip) · E4 (GPS denied/storage failure) · T8 at 125%/150% DPI · T6 (macOS/Linux) · M4 (typing) · L3 (missing-key log) · audio bands (Ink AR/EN) + Ramadan settings/picker/calendar/audio screens + S8 import-error strip · S3 audio band (any theme — below the fold, AX-less Flickable won't scroll).
