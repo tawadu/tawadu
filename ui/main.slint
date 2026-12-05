@@ -2603,20 +2603,15 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             padding: 10px;
                             spacing: 4px;
-                            Text { text: audio_message; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
-                            // Arabic reading order is RTL: with no layout
-                            // direction support in Slint 1.19, the runs are
-                            // placed in reverse so before reads rightmost.
-                            if (!AppI18n.rtl) : HorizontalLayout {                                spacing: 0px;
+                            // Show only the current UI language's message: the English body when
+                            // LTR, or the pre-split Arabic runs (file name as its own bidi run) when RTL.
+                            // Arabic runs are ordered after, file, before so the visual
+                            // left-to-right order reads correctly right-to-left.
+                            if (!AppI18n.rtl) : Text { text: audio_message; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
+                            if (AppI18n.rtl) : HorizontalLayout { spacing: 0px;
                                 Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
                                 Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
                                 Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
-
-                            }                            if (AppI18n.rtl) : HorizontalLayout {                                spacing: 0px;
-                                Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
-                                Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
-                                Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
-
                             }
                         }
                         TouchArea { clicked => { dismiss-audio-message(); } }
@@ -3087,7 +3082,7 @@ export component MainWindow inherits Window {
                         text: city_query;
                         font-size: 14px;
                         color: Palette.ink;
-                        edited => { search-cities(self.text); }
+                        edited => { city_query = self.text; search-cities(self.text); }
                     }
                     if (city_query == "") : Text {
                         x: 10px;
