@@ -114,7 +114,9 @@ pub fn import_folder(src: &Path, library_dir: &Path) -> Result<PackMeta, ImportE
 /// entry that would escape it), then run the folder importer.
 pub fn import_pack_file(src: &Path, library_dir: &Path) -> Result<PackMeta, ImportError> {
     let file = std::fs::File::open(src).map_err(|_| ImportError::Generic)?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|_| ImportError::ManifestInvalid { file: src.display().to_string() })?;
+    let mut archive = zip::ZipArchive::new(file).map_err(|_| ImportError::ManifestInvalid {
+        file: src.display().to_string(),
+    })?;
     let dir = extract_dir();
     let result = extract_and_import(&mut archive, &dir, library_dir);
     std::fs::remove_dir_all(&dir).ok();
