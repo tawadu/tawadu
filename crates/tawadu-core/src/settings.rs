@@ -10,17 +10,12 @@ use serde::{Deserialize, Serialize};
 
 /// Playback sequence mode. Pure data: lives in core so the settings blob
 /// stays one serialisable shape; the audio engine consumes it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackMode {
+    #[default]
     Sequential,
     Shuffle,
-}
-
-impl Default for PlaybackMode {
-    fn default() -> Self {
-        PlaybackMode::Sequential
-    }
 }
 
 /// The user's per-event voice choice. `pack: None` means "Default" (the
@@ -73,32 +68,22 @@ impl Default for AudioSettings {
 }
 
 /// Interface theme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
+    #[default]
     Plaster,
     Ink,
     Ramadan,
 }
 
-impl Default for Theme {
-    fn default() -> Self {
-        Theme::Plaster
-    }
-}
-
 /// Interface language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Language {
+    #[default]
     Arabic,
     English,
-}
-
-impl Default for Language {
-    fn default() -> Self {
-        Language::Arabic
-    }
 }
 
 /// A location in a form that can be serialised.
