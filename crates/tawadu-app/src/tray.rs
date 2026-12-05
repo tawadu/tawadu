@@ -8,26 +8,66 @@
 /// Brand accent (`design/brand.md`) — the tray mark's fill.
 const ACCENT: (u8, u8, u8) = (0x2E, 0x5C, 0x4E);
 
-/// A rounded-square tray mark on transparency, generated at runtime so no
-/// image asset (and no licence entry) is needed. Hard edges, no antialiasing:
-/// deterministic and crisp at tray sizes.
+/// Design-space constants (viewBox 64×64, `design/logo-mark.svg`).
+const ARCH_CENTER: (f64, f64) = (32.0, 30.0);
+const ARCH_RADIUS: f64 = 16.0;
+const STROKE_HALF: f64 = 2.25; // stroke-width 4.5 / 2
+const DOT_CENTER: (f64, f64) = (32.0, 45.0);
+const DOT_RADIUS: f64 = 4.6;
+
+/// Distance from a design-space point to a segment (inclusive of endpoints).
+fn dist_to_segment(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let ab = (b.0 - a.0, b.1 - a.1);
+    let ap = (p.0 - a.0, p.1 - a.1);
+    let len_sq = ab.0 * ab.0 + ab.1 * ab.1;
+    let t = if len_sq == 0.0 {
+        0.0
+    } else {
+        (ap.0 * ab.0 + ap.1 * ab.1) / len_sq
+    }
+    .clamp(0.0, 1.0);
+    let closest = (a.0 + t * ab.0, a.1 + t * ab.1);
+    (p.0 - closest.0).hypot(p.1 - closest.1)
+}
+
+/// Distance from a design-space point to the arch stroke. The arch is the
+/// upper semicircle from (16,30) to (48,30); the verticals descend to (16,52)
+/// and (48,52), and the round caps extend STROKE_HALF beyond the bottom ends.
+fn dist_to_arch(p: (f64, f64)) -> f64 {
+    let c = ARCH_CENTER;
+    let dx = p.0 - c.0;
+    let dy = p.1 - c.1;
+    let theta = dy.atan2(dx); // SVG y-down: up is theta < 0, normalized below
+    let theta_norm = if theta < 0.0 { theta + 2.0 * std::f64::consts::PI } else { theta };
+    let arc_dist = if (std::f64::consts::PI..=2.0 * std::f64::consts::PI).contains(&theta_norm) {
+        (dx.hypot(dy) - ARCH_RADIUS).abs()
+    } else {
+        // Wrong half: the nearest arch points are the two arc endpoints.
+        (p.0 - 16.0).hypot(p.1 - 30.0).min((p.0 - 48.0).hypot(p.1 - 30.0))
+    };
+    let vertical_left = dist_to_segment(p, (16.0, 30.0), (16.0, 52.0));
+    let vertical_right = dist_to_segment(p, (48.0, 30.0), (48.0, 52.0));
+    let cap_left = (p.0 - 16.0).hypot(p.1 - 52.0);
+    let cap_right = (p.0 - 48.0).hypot(p.1 - 52.0);
+    arc_dist.min(vertical_left).min(vertical_right).min(cap_left).min(cap_right)
+}
+
+/// The Tawadu "niche" mark — an arch over a dot (the worshipper in the mihrab),
+/// rasterised at runtime so no image asset (and no licence entry) is needed.
+/// Hard edges, no antialiasing: deterministic and crisp at tray sizes.
+/// Mirrors `design/logo-mark.svg` exactly.
 pub fn icon_rgba(size: u32) -> Vec<u8> {
-    let radius = (size / 5).max(1) as i64;
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size as i64 {
         for x in 0..size as i64 {
-            // Inside the rounded square = inside the full square, except the
-            // four corner squares where a quarter-circle of `radius` applies.
-            let cx = x.min(size as i64 - 1 - x);
-            let cy = y.min(size as i64 - 1 - y);
-            let inside = if cx < radius && cy < radius {
-                let dx = radius - cx;
-                let dy = radius - cy;
-                dx * dx + dy * dy <= radius * radius
-            } else {
-                true
-            };
-            if inside {
+            // Center of the pixel, mapped into the 64×64 design space.
+            let p = (
+                (x as f64 + 0.5) * (64.0 / size as f64),
+                (y as f64 + 0.5) * (64.0 / size as f64),
+            );
+            let in_arch = dist_to_arch(p) <= STROKE_HALF;
+            let in_dot = (p.0 - DOT_CENTER.0).hypot(p.1 - DOT_CENTER.1) <= DOT_RADIUS;
+            if in_arch || in_dot {
                 rgba.extend_from_slice(&[ACCENT.0, ACCENT.1, ACCENT.2, 255]);
             } else {
                 rgba.extend_from_slice(&[0, 0, 0, 0]);
@@ -182,12 +222,31 @@ mod tests {
     }
 
     #[test]
-    fn icon_center_and_edge_midpoints_are_brand_accent() {
+    fn icon_arch_top_and_dot_are_brand_accent() {
         let rgba = icon_rgba(32);
         let accent = [ACCENT.0, ACCENT.1, ACCENT.2, 255];
-        for (x, y) in [(16, 16), (16, 0), (0, 16), (31, 16), (16, 31)] {
-            assert_eq!(pixel(&rgba, 32, x, y), accent, "pixel ({x},{y})");
-        }
+        assert_eq!(pixel(&rgba, 32, 16, 7), accent, "arch top center (16,7)");
+        assert_eq!(pixel(&rgba, 32, 16, 22), accent, "dot center (16,22)");
+        // The same mark must hold on the 16px canvas (tray sizes).
+        let rgba16 = icon_rgba(16);
+        assert_eq!(pixel(&rgba16, 16, 8, 3), accent, "arch top in 16px canvas");
+        assert_eq!(pixel(&rgba16, 16, 8, 11), accent, "dot in 16px canvas");
+    }
+
+    #[test]
+    fn icon_is_symmetric_in_x() {
+        let rgba = icon_rgba(32);
+        // Left and right legs at the same height must match pixel-for-pixel.
+        assert_eq!(pixel(&rgba, 32, 8, 22), pixel(&rgba, 32, 23, 22));
+        // The dot must sit dead-center on the vertical axis.
+        assert_eq!(pixel(&rgba, 32, 15, 22)[3], pixel(&rgba, 32, 16, 22)[3]);
+    }
+
+    #[test]
+    fn icon_gap_between_the_legs_is_transparent() {
+        let rgba = icon_rgba(32);
+        assert_eq!(pixel(&rgba, 32, 16, 27), [0, 0, 0, 0], "gap between the legs");
+        assert_eq!(pixel(&rgba, 32, 16, 30), [0, 0, 0, 0], "below the legs");
     }
 
     #[test]
