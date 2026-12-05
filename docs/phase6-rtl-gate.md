@@ -212,3 +212,21 @@ in AR Plaster plus the T6 report.
 **Result (E4 storage → verified):** the app logged `settings blob unreadable, using defaults: { this is not valid json`, fell back to defaults (Riyadh), and showed the calm translated status message "Your saved settings could not be read — using defaults. Press Save to reset." (default/English catalog, since the language is unreadable). No crash, no red urgency; the app remained fully functional. Screenshot: `screenshots/phase6/rtl/E4-storage-corrupt-settings-win.png`. The isolated DB was restored from backup afterwards.
 
 **Still open:** E4 GPS denied/unavailable — not simulatable on Windows (flagged). Hard-open-failure (DB unopenable -> `Storage::open_default` returns None) silently runs with defaults with no warning — edge case, not covered by the Corrupt/Failed paths. Then: L3, T8, T6, remaining captures, write-up/merge.
+
+
+---
+
+## Gate status summary — 2026-12-05 (writeup)
+
+**Closed in this session (verified in the isolated build):**
+- **E3** — import-error strip (specific reason, not generic; EN single sentence; AR correct RTL order) and audio unknown-duration (غير متاح while the known packs still show 2:34 / 0:42). Caveat: the null duration was injected via metadata, not a real `Ok(None)` import (no valid decodable 0-frame file could be produced); the storage path is unit-tested.
+- **E4** — storage-failure (corrupt settings blob): translated calm status message + defaults fallback, app stays functional. Caveat: GPS-denied not simulatable on Windows; hard-open-failure (open→None) silently defaults.
+
+**Flagged / accepted-risk (not closable on this machine or by design):**
+- E4 GPS denied/unavailable — no Windows denial path (`gps_available` build-true).
+- T8 125%/150% DPI — needs a system display-scaling change (not done; would disrupt the session).
+- T6 macOS/Linux shaping — no such machine.
+- L3 missing-key debug log — code implemented (deduped warn in `I18n::tr`); live emission not yet exercised (placeholder path verified).
+- Capture gaps (Ink EN S7/S8 + Ramadan S2–S5/S8) — need specific debug-clock/theme states; several also need the audio-band scroll.
+
+**Recommendation:** the code fixes (E3/S8 strip, city-query sync) are committed and build-clean. The merge can proceed with the accepted-risk list above, or the remaining cells can be closed with targeted tests (L3 via a key-deletion rebuild; captures via the `TAWADU_DEBUG_*` knobs) before copy freeze. No merge performed — PR #12 merge remains on you per the workflow.
