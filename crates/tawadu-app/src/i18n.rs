@@ -15,7 +15,23 @@
 //! UI wiring (replacing the hardcoded `main.slint` strings) is Phase 6B;
 //! this slice ships the service + catalogs + tests.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
+/// Dedup set for missing-key warnings: one log line per (locale, key),
+/// regardless of how often the UI re-queries the same key.
+static MISSING_KEYS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+fn log_missing_key(locale: &Locale, key: &str) {
+    let mut guard = MISSING_KEYS
+        .lock()
+        .expect("missing-key dedup mutex poisoned");
+    let set = guard.get_or_insert_with(HashSet::new);
+    let dedup = format!("{locale:?}:{key}");
+    if set.insert(dedup) {
+        log::warn!("i18n: missing key {key:?} (locale {locale:?}); showing honest fallback");
+    }
+}
 
 use fluent::types::{FluentNumber, FluentNumberOptions};
 use fluent::{FluentArgs, FluentError, FluentResource, FluentValue};
@@ -221,8 +237,14 @@ impl I18n {
     /// every key, so falling back would hide catalog drift.)
     pub fn tr(&self, key: &str, args: Option<&FluentArgs>) -> Option<String> {
         let bundle = self.bundle();
-        let message = bundle.get_message(key)?;
-        let pattern = message.value()?;
+        let Some(message) = bundle.get_message(key) else {
+            log_missing_key(&self.locale, key);
+            return None;
+        };
+        let Some(pattern) = message.value() else {
+            log_missing_key(&self.locale, key);
+            return None;
+        };
         let mut errors = Vec::new();
         let rendered = bundle.format_pattern(pattern, args, &mut errors);
         if errors.is_empty() {
