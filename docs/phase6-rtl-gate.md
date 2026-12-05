@@ -166,3 +166,21 @@ in AR Plaster plus the T6 report.
 | `T8-credits-ink-ar-plaster-win.png` | T8/C1 | Ink AR credits: long Arabic/English attribution + licence blocks wrap in-card; bottom clipped at 650px window edge (scrollable page — ink border stays honest) |
 
 **Still UNVERIFIED (honest, no headless route):** M6 (in-app toggle) · C4 (theme switch) · E3 (import-error strip) · E4 (GPS denied/storage failure) · T8 at 125%/150% DPI · T6 (macOS/Linux) · M4 (typing) · L3 (missing-key log) · audio bands (Ink AR/EN) + Ramadan settings/picker/calendar/audio screens + S8 import-error strip · S3 audio band (any theme — below the fold, AX-less Flickable won't scroll).
+
+## Session delta — 2026-12-05 (session 3, debug-knob + refactor)
+
+**Scope:** add `TAWADU_DEBUG_THEME` dev knob (the persisted theme is never overridden; effective theme also drives the settings radio), capture the Ramadan AR calendar, refactor the known Default-debt, push, and hand off.
+
+**New capture (screenshots/phase6/rtl/):**
+
+| File | Cell | Note |
+|---|---|---|
+| `S6-calendar-ramadan-ar-ink-win.png` | C2/C3 (Ramadan AR S6) | Ramadan AR calendar with debug clock 2027-02-20: gold accent headers, dual numbering (Hijri 13 + Gregorian 20), Ramadan gold dots on Ramadan days, today ring, mirrored nav buttons (‹ ›), no clipping, no tofu. Verified against the debug log (`TAWADU_DEBUG_THEME override: Ramadan`) |
+
+**Refactor landed (same branch):** `Default` impls for enum/struct config types now `derive(Default)` + `#[default]` (prayer.rs, settings.rs); crate-level `#![allow(clippy::derivable_impls)]` removed; `cargo clippy --workspace --all-targets -D warnings` ✓, `cargo test --workspace` ✓ (310 tests, incl. tray_lifecycle). `AudioSettings` (shuffle_seed), `NotificationSettings` (fixed quiet-hours times) and `Settings` (city-lookup default) stay manual — they are not derivable.
+
+**New code knob:** `TAWADU_DEBUG_THEME=plaster|ink|ramadan` — launch env surface, dev/QA only, never persisted, never read in production paths (same pattern as `TAWADU_DEBUG_LANG`). Verified live: log line `TAWADU_DEBUG_THEME override: Ramadan`.
+
+**Still UNVERIFIED (honest, no headless route — see round-2 note):** M6 (in-app AR→EN toggle) · C4 (theme switch in AR) · E3 (import-error strip — no headless bad-import path) · E4 (GPS-denied/storage-failure — no headless path) · T8 at 125%/150% DPI (not reachable) · T6 (macOS/Linux — no machine) · M4 (typing — synthetic input never reaches Slint TextInput) · L3 (missing-key debug log — placeholder-only verified) · audio bands (S3, any theme — below the fold, AX-less Flickable won't scroll programmatically) · S8 import-error strip (any theme).
+
+**Hand-off state:** branch `feat/phase6b-i18n-rtl` @ this commit + pushed. PR #12 updated. Next session: (1) optionally capture more cells ( Ink EN Tromsø S7, Ramadan picker/settings) via the same knob; (2) close the honestly-unverified cells or record them as accepted-risk in the PR body; (3) Sentinel review + Atlas merge checklist; (4) Phase 6 packaging/first-run/About/licences work is separate and NOT started — needs a chat with the user on scope.
