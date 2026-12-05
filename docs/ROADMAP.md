@@ -22,7 +22,8 @@ it beautiful and widely available.
   card, today's list, live tick, persisted settings.
 - **CI** — fmt, clippy `-D warnings` and tests on ubuntu / windows / macOS.
 - **Brand** — logo, style guide, themes, banners (`design/`).
-- **63 tests** (60 core + 3 CLI), including a polar-day case, a far-east
+- **309 tests** (124 core + 107 audio + 77 app + 1 tray lifecycle), including a
+   polar-day case, a far-east
   UTC-anchoring case, a sleep/wake sweep proving the athan is not dropped, and
   proof that a corrupt settings blob is *not* mistaken for a fresh install.
 
@@ -31,12 +32,12 @@ it beautiful and widely available.
 | # | Gap | Consequence |
 |---|---|---|
 | ~~1~~ | ~~No settings screen~~ | **Done** — settings surface + SQLite write path, verified end to end |
-| 2 | Athkar card is hardcoded | It is a mock, not a feature |
+| ~~2~~ | ~~Athkar card is hardcoded~~ | **Done** — Phase 4 athkar engine + view (real sets, counter, scripture) |
 | 3 | Iqamah offsets default to `0` | No iqamah events are ever scheduled |
 | ~~4~~ | ~~Tray~~ **Done** — PR #1 merged (3f0b578); autostart in progress | Close-to-tray verified: all three alerts fire while hidden, CI ×3 green |
-| 5 | `tawadu-audio` is an empty skeleton | No athan, no athkar audio |
-| 6 | Strings are hardcoded in `.slint` | No real i18n; RTL unverified |
-| 7 | 28 cities, no search, no GPS | Most users cannot set their town |
+| ~~5~~ | ~~`tawadu-audio` is an empty skeleton~~ | **Done** — Phase 3 engine (3.3k LOC: packs, import, trim/fade/sequence, routing); no bundled voice packs yet, so audio stays silent until a pack is imported |
+| ~~6~~ | ~~Strings are hardcoded in `.slint`~~ | **Done** — Phase 6B: Fluent en/ar (608 keys: 304 per language) + RTL; Windows visual gate pass, macOS/Linux shaping flagged (T6) |
+| 7 | 28 bundled cities; full GeoNames set still to come | Search and GPS are in; the bundled list is still small |
 | ~~8~~ | ~~Storage errors swallowed with `.ok()`~~ | **Done** — `LoadOutcome` separates fresh / corrupt / failed, and the UI says so |
 | 9 | Performance budgets unmeasured | We cannot claim the numbers in the plan — **partly closed:** the two UI-thread budgets (city search, mosque writes) are measured with targets in [`phase6-performance-budgets.md`](phase6-performance-budgets.md); idle CPU, memory, cold start and athan latency remain open |
 | 10 | No packaging | Nothing to hand to a non-developer |

@@ -1,6 +1,8 @@
 # Tawadu — HANDOFF
 
 > Written 2026-11-19 for the next team (human or agent).
+>
+> **Status 2026-12-05 — stale in places.** This orientation predates Phases 3–6 (audio engine, athkar engine, i18n/RTL). For the present state use `docs/ROADMAP.md`, `docs/handoff/T1–T4`, and PR #12 (6B i18n/RTL: gate pass).
 > **Read [`docs/ROADMAP.md`](docs/ROADMAP.md) alongside this** — it is the plan of
 > record and carries the full phase list, pitfalls and open decisions. This file is
 > the orientation: what exists, what does not, and where to put your hands first.
