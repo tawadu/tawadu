@@ -2612,6 +2612,12 @@ export component MainWindow inherits Window {
                                 Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
                                 Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
                                 Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
+
+                            }                            if (AppI18n.rtl) : HorizontalLayout {                                spacing: 0px;
+                                Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
+                                Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
+                                Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
+
                             }
                         }
                         TouchArea { clicked => { dismiss-audio-message(); } }
