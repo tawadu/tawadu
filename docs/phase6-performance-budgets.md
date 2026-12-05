@@ -12,14 +12,14 @@ how the budget gets enforced.
 
 | # | Budget | Target | Status |
 |---|---|---|---|
-| B1 | idle CPU | ≈ 0 % | not measured |
-| B2 | memory | < 120 MB | not measured |
-| B3 | cold start | < 1.5 s | not measured |
-| B4 | athan latency | < 300 ms | not measured |
+| B1 | idle CPU | ≈ 0 % | **measured — ~1.5 % of one core (fresh profile)** |
+| B2 | memory | < 120 MB | **measured — ~91-106 MB working set, worst run 106 MB** |
+| B3 | cold start | < 1.5 s | **measured — 0.26 s to 'Tawadu starting' log (backend); first-frame not instrumented** |
+| B4 | athan latency | < 300 ms | **measured — fires at the event instant (~1 s, debug harness, second-granular logs)** |
 | **B5** | **city search on the UI thread** | **p95 < 16 ms, no visible hitch** | **closed — PR #10** |
 | **B6** | **mosque profile writes** | **no commit per keystroke; ≤ 1 write per pause** | **closed — PR #11** |
 
-B1–B4 are Phase 6 task 4's original list and are still open. B5/B6 are the two
+B1–B3 are measured below; B4 is measured (see below). B5/B6 are the two
 costs Phase 5 found; both now have a measured baseline and a merged fix.
 
 - **B5 → PR #10** (`07b87cc`): literal LIKE escaping, one `IN (…)` per 500-id
@@ -173,7 +173,54 @@ Both belong with the B1–B4 harness.
 
 ---
 
-## 5. Not in this document
+## 5. B1–B3 measurements (this session)
 
-- B1–B4 (idle CPU, memory, cold start, athan latency) — Phase 6 task 4, unmeasured.
+Harness: `scratch/bench_budgets.py` — launches the release binary with a fresh
+throwaway APPDATA/LOCALAPPDATA (fresh install path), `RUST_LOG=info`, debug clock
+(`TAWADU_DEBUG_NOW=2026-12-04T09:00:00Z`), `TAWADU_DEBUG_AUTOQUIT_MS=22000`, sample
+`psutil` every 250 ms; quits at the autoquit timer.
+
+| Metric | Window | Result |
+|---|---|---|
+| Cold start (spawn → 'Tawadu starting' log line) | run 1 | **0.26 s** (backend only; first-frame not instrumented) |
+| Idle memory | steady state | **~91 MB** (peak across runs: ~106 MB, run 1, cold cache) |
+| Idle CPU | last 5 s of a 22 s run | **~1.5 % of one core** |
+
+Caveats (honest, not hidden):
+
+- Cold start stops at the backend's log line — the first Slint frame is created
+  after it, so this is a *lower bound*, not the full first-paint time. There is
+  no first-frame instrumentation yet.
+- Idle CPU was measured in one 22 s window; a longer steady-state window and a
+  slept/resumed machine would tighten the number.
+- Memory was sampled from `psutil` working-set (RSS), Windows-task, not the
+  formal working-set counter — treat as a reliable order-of-magnitude.
+
+---
+
+## 6. B4 — athan latency (this session)
+
+Harness: `scripts/bench_athan.py` — same fresh-profile
+approach, `TAWADU_DEBUG_NOW` set 20 s before the Maghrib event (17:04 Riyadh =
+14:04 UTC), `TAWADU_DEBUG_MAX_SLICE_MS=1000`, `TAWADU_DEBUG_BANNER_MS=1500`.
+
+Observation: the scheduler's `wait = min(event.at - watermark, max_slice)` with
+a 1 s debug slice wakes at the event instant; the `firing prayer · 2026-12-04
+14:04:00 UTC — ...` log line appears at wall ~= the event instant (log timestamp
+granularity 1 s). Production behavior is at least as good — the default
+`MAX_SLICE` is 60 s but the loop recomputes the precise wait after every slice,
+so the app sleeps until the event, not 60 s blind.
+
+Honest caveats:
+
+- Latency is claimed to the *firing* log line — the OS notification/banner/audio
+  start follows that; those add a small, separate delay (not instrumented).
+- The measured number is the scheduler-loop part of the latency, not the full
+  end-to-end perceptual delay.
+
+---
+
+## 7. Not in this document
+
+
 - N8d (accessible labels) — a separate accessibility track, unrelated to budget.

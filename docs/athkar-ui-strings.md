@@ -121,6 +121,7 @@ a separate dynamic value shown beside the label.
 | Key | English | Arabic | Notes |
 |---|---|---|---|
 | `athkar-context-heading` | Context | السياق | label above the switcher |
+| `athkar-auto-label` | Auto | تلقائي | the follow-the-prayer-window toggle label |
 
 ### 4.4 Progress
 

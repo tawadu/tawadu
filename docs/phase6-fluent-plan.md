@@ -8,7 +8,12 @@
 > because Quill's assigned model was exhausted until 07:00 AST and four prior
 > bot attempts died on provider rate limits. The key counts and flags below are
 > extracted from the shipped documents, but the **native-review queue in §5
-> has not been re-confirmed by Quill** — Quill must review it before copy freeze.
+> **has not been re-confirmed by Quill** — Quill must review it before copy
+> freeze.
+>
+> **Status (2026-11-29): reviewed — copy frozen.** Quill (acting, full team
+> takeover) closed all 15 flags + 3 in-context items: 12 approved, 3 fixed.
+> Record: [`phase6-native-review.md`](phase6-native-review.md).
 
 Sources: [`audio-ui-strings.md`](audio-ui-strings.md) §2,
 [`athkar-ui-strings.md`](athkar-ui-strings.md) §2/§6,

@@ -15,7 +15,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 /// A geographic point. Positive latitude is north, positive longitude is east.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub struct Coordinates {
     pub latitude: f64,
     pub longitude: f64,
@@ -27,12 +27,6 @@ impl Coordinates {
             latitude,
             longitude,
         }
-    }
-}
-
-impl Default for Coordinates {
-    fn default() -> Self {
-        Self::new(0.0, 0.0)
     }
 }
 
@@ -93,12 +87,13 @@ impl Prayer {
 }
 
 /// Calculation authority preset.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Method {
     MuslimWorldLeague,
     Egyptian,
     Karachi,
+    #[default]
     UmmAlQura,
     Dubai,
     MoonsightingCommittee,
@@ -115,31 +110,21 @@ pub enum Method {
     },
 }
 
-impl Default for Method {
-    fn default() -> Self {
-        Method::UmmAlQura
-    }
-}
-
 /// Asr shadow factor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Madhab {
+    #[default]
     Shafi,
     Hanafi,
 }
 
-impl Default for Madhab {
-    fn default() -> Self {
-        Madhab::Shafi
-    }
-}
-
 /// How Fajr and Isha are bounded where twilight never ends (above ~48°).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum HighLatitudeRule {
     /// Split the night in half.
+    #[default]
     MiddleOfTheNight,
     /// Use the last seventh of the night.
     SeventhOfTheNight,
@@ -147,17 +132,12 @@ pub enum HighLatitudeRule {
     TwilightAngle,
 }
 
-impl Default for HighLatitudeRule {
-    fn default() -> Self {
-        HighLatitudeRule::MiddleOfTheNight
-    }
-}
-
 /// How seconds are handled when a time is reported.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Rounding {
     /// To the nearest minute.
+    #[default]
     Nearest,
     /// Up to the next minute.
     Up,
@@ -165,14 +145,8 @@ pub enum Rounding {
     None,
 }
 
-impl Default for Rounding {
-    fn default() -> Self {
-        Rounding::Nearest
-    }
-}
-
 /// Per-prayer manual adjustment in minutes (positive or negative).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Adjustments {
     pub fajr: i64,
     pub sunrise: i64,
@@ -182,21 +156,8 @@ pub struct Adjustments {
     pub isha: i64,
 }
 
-impl Default for Adjustments {
-    fn default() -> Self {
-        Self {
-            fajr: 0,
-            sunrise: 0,
-            dhuhr: 0,
-            asr: 0,
-            maghrib: 0,
-            isha: 0,
-        }
-    }
-}
-
 /// Everything needed to compute one day of prayer times.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct PrayerConfig {
     pub method: Method,
     pub madhab: Madhab,
@@ -208,19 +169,6 @@ pub struct PrayerConfig {
     pub high_latitude_rule: HighLatitudeRule,
     /// How seconds are rounded when reporting a time.
     pub rounding: Rounding,
-}
-
-impl Default for PrayerConfig {
-    fn default() -> Self {
-        Self {
-            method: Method::default(),
-            madhab: Madhab::default(),
-            adjustments: Adjustments::default(),
-            isha_interval: None,
-            high_latitude_rule: HighLatitudeRule::default(),
-            rounding: Rounding::default(),
-        }
-    }
 }
 
 impl PrayerConfig {

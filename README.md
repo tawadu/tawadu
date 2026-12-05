@@ -2,7 +2,7 @@
 
 **A calm, offline-first prayer companion.** Accurate prayer times, real adhan audio, your mosque's iqamah, and your athkar — no ads, no account, no tracking.
 
-> **Phase 2 done; Phase 3 (audio) next.** The calculation core, CLI, and Slint shell (home, settings, notifications, tray) are built and tested; the plan of record is [docs/ROADMAP.md](docs/ROADMAP.md) and the living state in [PIPELINE.md](PIPELINE.md).
+> **Phase 6 i18n + RTL at its visual gate.** The calculation core, CLI, and Slint shell (home, settings, notifications, tray) are built and tested; packaging (T2) is a separate phase. The plan of record is [docs/ROADMAP.md](docs/ROADMAP.md) and the living state in [PIPELINE.md](PIPELINE.md).
 
 ---
 
@@ -28,9 +28,11 @@ The design identity lives in [`design/`](design/) — see [`design/brand.md`](de
 | Phase 0 — core | **done** — prayer, qibla, hijri, locations, scheduler, storage, CLI |
 | Phase 1 — usable | **done** — home + settings surfaces; settings write path verified end to end |
 | Phase 2 — notifications + tray | **done** — merged PR #1 (`3f0b578`): close-to-tray, scheduler, quiet hours, banner; CI ×3 green |
-| Steps 2–3 — autostart + defects | **in flight** — fired-event ledger, quiet-hours-at-event-time, auto-launch opt-in |
-| Phase 3 — audio | **prep done** — voice-pack format, UI proposal + 68 AR/EN strings, Sentinel-audited source ledger; implementation next |
-| Tests | 82 on main (CI green), plus `fmt` and `clippy -D warnings` |
+| Phase 3 — audio | **built** — pack format, trim/fade/sequence engine, import + AR/EN UI strings |
+| Phase 5 — coverage | **built** — GeoNames city picker, high-latitude honesty, Ramadan mode, calendar; visual verification folded into the 6B gate |
+| Phase 6 — i18n + RTL | **gate pass** — Fluent en/ar (608 keys: 304 per language) + RTL layout; visual gate filled, residual rows recorded as accepted risk (see `docs/phase6-rtl-gate.md`) |
+| Phase 6 — packaging | **separate (T2)** — not in this PR; packaging work starts after 6B merges |
+| Tests | 309 (124 core + 107 audio + 77 app + 1 tray lifecycle); fmt + clippy + CI ×3 green |
 | CI | build + test on Linux, Windows, macOS |
 | Licence | MIT (code) · assets under their own licences |
 
