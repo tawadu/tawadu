@@ -1331,7 +1331,9 @@ fn apply_picker_results(ui: &MainWindow, state: &AppState, query: &str, outcome:
             let body = state
                 .i18n
                 .tr("phase5-error-generic-body", None)
-                .unwrap_or_else(|| "Try again; if it keeps happening, reinstall the app.".to_string());
+                .unwrap_or_else(|| {
+                    "Try again; if it keeps happening, reinstall the app.".to_string()
+                });
             ui.set_picker_message(title.into());
             ui.set_picker_message_body(body.into());
             return;
@@ -1351,7 +1353,9 @@ fn apply_picker_results(ui: &MainWindow, state: &AppState, query: &str, outcome:
             state
                 .i18n
                 .tr("phase5-city-disambiguation", Some(&args))
-                .unwrap_or_else(|| format!("{n} places share this name — choose by region and country."))
+                .unwrap_or_else(|| {
+                    format!("{n} places share this name — choose by region and country.")
+                })
         } else {
             String::new()
         }
@@ -1389,7 +1393,9 @@ fn apply_picker_results(ui: &MainWindow, state: &AppState, query: &str, outcome:
         let body = state
             .i18n
             .tr("phase5-city-no-results-body", None)
-            .unwrap_or_else(|| "Try the Arabic name, enter coordinates manually, or use your location.".to_string());
+            .unwrap_or_else(|| {
+                "Try the Arabic name, enter coordinates manually, or use your location.".to_string()
+            });
         ui.set_picker_message(title.into());
         ui.set_picker_message_body(body.into());
     } else {
@@ -2229,11 +2235,7 @@ fn apply_credits(ui: &MainWindow, state: &AppState) {
 /// sentinel name, then stripping the sentinel back out. Produces the (prefix,
 /// suffix) pair the Slint audio-message runs need so each script gets its own
 /// run — one script per run (no mixed Latin/Arabic in a single run).
-fn split_arg_around_name(
-    catalog: &i18n::I18n,
-    key: &str,
-    name: &str,
-) -> (String, String) {
+fn split_arg_around_name(catalog: &i18n::I18n, key: &str, name: &str) -> (String, String) {
     // Unprintable sentinels: cannot collide with real pack names.
     const SENTINEL: &str = "\u{E000}__NAME__\u{E001}";
     let mut args = fluent::FluentArgs::new();
@@ -2310,7 +2312,9 @@ fn spawn_import(state: Arc<Mutex<AppState>>, weak: slint::Weak<MainWindow>, fold
                     let en = state
                         .i18n
                         .tr("audio-import-success", Some(&args))
-                        .unwrap_or_else(|| format!("\u{201C}{}\u{201D} was added.", pack.manifest.name));
+                        .unwrap_or_else(|| {
+                            format!("\u{201C}{}\u{201D} was added.", pack.manifest.name)
+                        });
                     let (ar_prefix, ar_suffix) = split_arg_around_name(
                         &state.i18n,
                         "audio-import-success",
@@ -2564,7 +2568,10 @@ impl AppState {
         self.status = match &self.storage {
             Some(storage) => match storage.save_settings(&self.settings) {
                 Ok(()) => {
-                    let mut s = self.i18n.tr("phase5-home-saved", None).unwrap_or_else(|| "Saved".to_string());
+                    let mut s = self
+                        .i18n
+                        .tr("phase5-home-saved", None)
+                        .unwrap_or_else(|| "Saved".to_string());
                     s.push(' ');
                     s.push('✓');
                     s
@@ -5460,7 +5467,10 @@ mod tests {
             remove_status(en(), "Gone Pack", true),
             "Removed Gone Pack. Assigned events fall back to the default voice."
         );
-        assert_eq!(remove_status(en(), "Gone Pack", false), "Removed Gone Pack.");
+        assert_eq!(
+            remove_status(en(), "Gone Pack", false),
+            "Removed Gone Pack."
+        );
     }
 
     #[test]
