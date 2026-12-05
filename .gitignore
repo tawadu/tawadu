@@ -39,6 +39,3 @@ $RECYCLE.BIN/
 dist/
 build/
 *.exe
-
-# --- Debug session artefacts (scratch logs, gate captures) ---
-scratch/
