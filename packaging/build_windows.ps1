@@ -33,7 +33,6 @@ $exe     = Join-Path $root "target\release\tawadu-app.exe"
 $cities  = Join-Path $root "assets\cities.db"
 $licDir  = Join-Path $root "assets\licenses"
 
-if (-not (Test-Path $exe))    { throw "Release binary missing: $exe  (run: cargo build --release --bin tawadu-app)" }
 if (-not (Test-Path $cities)) { throw "cities.db missing: $cities" }
 if (-not (Test-Path $licDir)) { throw "licenses dir missing: $licDir" }
 
