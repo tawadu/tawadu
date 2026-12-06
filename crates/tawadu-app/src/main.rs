@@ -6,6 +6,10 @@
 //! Rust owns all state. The interface reports edits back through callbacks and
 //! nothing in `.slint` persists anything by itself.
 
+// GUI-subsystem exe: no console window on launch (double-click, installer
+// finish-run, or autostart). The headless CLI still prints to its terminal.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod autostart;
 mod cli;
 mod gps;
@@ -3085,6 +3089,77 @@ fn register_bundled_fonts() {
     );
 }
 
+/// Initialize logging for the GUI path. On Windows the GUI-subsystem exe has
+/// no console, so the primary log goes to a file (`<data dir>/tawadu.log`);
+/// stderr is also written best-effort (for a launched-from-CMD terminal and
+/// the lifecycle test's piped markers) with errors ignored, so a
+/// console-less launch can never panic on an unattached stderr. Other
+/// platforms keep the usual stderr logger (they run from a terminal).
+#[cfg(windows)]
+fn init_logging() {
+    let dir = Storage::default_data_dir().unwrap_or_else(std::env::temp_dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("tawadu.log");
+    // Roll over an oversized log so it can't grow without bound.
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.len() > 5 * 1024 * 1024 {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .ok();
+    let has_file = file.is_some();
+    env_logger::Builder::from_env(env_logger::Env::default())
+        .target(env_logger::Target::Pipe(Box::new(Fanout::new(file))))
+        .init();
+    if has_file {
+        log::info!("logging to {}", path.display());
+    } else {
+        log::warn!("could not open {} for logging; stderr only", path.display());
+    }
+}
+
+/// Fan-out writer: the log file (when available) and best-effort stderr.
+/// Stderr errors are ignored — a console-less launch has an invalid stderr
+/// handle and writing to it must not panic — and the writer never returns
+/// `Err`, so the logger can't propagate a write failure.
+struct Fanout {
+    file: Option<std::io::LineWriter<std::fs::File>>,
+}
+
+impl Fanout {
+    fn new(file: Option<std::fs::File>) -> Self {
+        Self {
+            file: file.map(std::io::LineWriter::new),
+        }
+    }
+}
+
+impl std::io::Write for Fanout {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if let Some(ref mut file) = self.file {
+            let _ = file.write(buf);
+            let _ = file.flush();
+        }
+        let _ = std::io::stderr().write_all(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        if let Some(ref mut file) = self.file {
+            let _ = file.flush();
+        }
+        Ok(())
+    }
+}
+
+#[cfg(not(windows))]
+fn init_logging() {
+    env_logger::init();
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = <cli::Cli as clap::Parser>::parse();
 
@@ -3096,18 +3171,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
+    init_logging();
+
     if !claim_single_instance() {
-        // ADR 0002 condition 5: restore the existing (possibly hidden) window
-        // instead of printing into the void.
+        // ADR 0002 condition 5: restore the existing (possibly hidden) window.
         if restore::signal_existing() {
-            eprintln!("Tawadu is already running — restoring its window.");
+            log::info!("Tawadu is already running — restoring its window.");
         } else {
-            eprintln!("Tawadu is already running.");
+            log::info!("Tawadu is already running.");
         }
         return Ok(());
     }
 
-    env_logger::init();
     // Bundled fonts must reach Slint's font collection before the first
     // component is created; the AUMID step below already touches desktop
     // state, so register here at the earliest safe point.
