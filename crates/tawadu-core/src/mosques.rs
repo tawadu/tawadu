@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn v3_databases_migrate_to_v4_preserving_athkar_and_fired() {
+    fn v3_databases_migrate_to_v5_preserving_athkar_and_fired() {
         let dir = std::env::temp_dir().join(format!("tawadu-mosque-mig-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.db");
@@ -135,7 +135,10 @@ mod tests {
             ).unwrap();
         }
         let storage = crate::storage::Storage::open(&path).unwrap();
-        assert_eq!(storage.schema_version().unwrap(), 4);
+        assert_eq!(
+            storage.schema_version().unwrap(),
+            crate::storage::SCHEMA_VERSION
+        );
         assert!(storage
             .has_fired(
                 "prayer",

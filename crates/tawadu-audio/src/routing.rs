@@ -53,6 +53,11 @@ pub enum ResolvedVoice<'a> {
 /// pack can voice this event (no packs installed, or the chosen pack has no
 /// clips for it). A chosen pack that was removed falls back to the default
 /// chain — the UI reports the fallback, never silent.
+///
+/// The chime and iqamah have a licence-free floor: the built-in generated
+/// chime. An iqamah with no explicit pack choice never falls through to an
+/// athan pack — that is exactly the mistake that makes iqamah sound like a
+/// full athan. An explicit per-event choice still wins.
 pub fn resolve_voice<'a>(
     event: &str,
     audio: &AudioSettings,
@@ -63,8 +68,11 @@ pub fn resolve_voice<'a>(
         .get(event)
         .and_then(|voice| voice.pack.as_deref());
 
-    // The chime has a licence-free floor: the built-in generated chime.
-    if event == EVENT_CHIME && (choice.is_none() || choice == Some(BUILTIN_CHIME_ID)) {
+    // The chime/iqamah floor is the licence-free built-in chime. The
+    // built-in id is also a valid explicit choice for either event.
+    if (event == EVENT_CHIME || event == EVENT_IQAMAH)
+        && (choice.is_none() || choice == Some(BUILTIN_CHIME_ID))
+    {
         return Some(ResolvedVoice::BuiltinChime);
     }
 
@@ -89,9 +97,9 @@ pub fn resolve_voice<'a>(
         });
     }
 
-    // No pack can voice this event. For the chime the built-in is still
-    // available; for pack events this is the honest empty state.
-    if event == EVENT_CHIME {
+    // No pack can voice this event. For the chime/iqamah the built-in is
+    // still available; for other events this is the honest empty state.
+    if event == EVENT_CHIME || event == EVENT_IQAMAH {
         return Some(ResolvedVoice::BuiltinChime);
     }
     None
@@ -172,6 +180,7 @@ pub fn format_duration_ms(ms: u64) -> String {
 mod tests {
     use super::*;
     use crate::manifest::{FileEntry, Sequence};
+    use tawadu_core::settings::EventVoice;
 
     fn pack(id: &str, mode: PlaybackMode, with_athkar: bool) -> InstalledPack {
         let mut files = BTreeMap::new();
@@ -242,11 +251,42 @@ mod tests {
     // ---- the routing table ----
 
     #[test]
-    fn no_packs_means_no_voice_for_pack_events() {
+    fn no_packs_means_no_pack_voice_but_iqamah_and_chime_have_the_builtin_floor() {
         let audio = AudioSettings::default();
         assert!(resolve_voice(EVENT_ATHAN, &audio, &[]).is_none());
-        assert!(resolve_voice(EVENT_IQAMAH, &audio, &[]).is_none());
+        assert!(matches!(
+            resolve_voice(EVENT_IQAMAH, &audio, &[]),
+            Some(ResolvedVoice::BuiltinChime)
+        ));
         assert!(resolve_voice(EVENT_ATHKAR, &audio, &[]).is_none());
+        assert!(matches!(
+            resolve_voice(EVENT_CHIME, &audio, &[]),
+            Some(ResolvedVoice::BuiltinChime)
+        ));
+    }
+
+    #[test]
+    fn iqamah_defaults_to_the_builtin_chime_even_with_athan_packs() {
+        let packs = [pack("athan-only", PlaybackMode::Sequential, false)];
+        let audio = AudioSettings::default();
+        assert!(matches!(
+            resolve_voice(EVENT_IQAMAH, &audio, &packs),
+            Some(ResolvedVoice::BuiltinChime)
+        ));
+
+        // An explicit iqamah choice still wins over the built-in floor.
+        let mut audio = audio;
+        audio.event_voices.insert(
+            EVENT_IQAMAH.to_string(),
+            EventVoice {
+                pack: Some("athan-only".into()),
+                mode_override: None,
+            },
+        );
+        match resolve_voice(EVENT_IQAMAH, &audio, &packs) {
+            Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "athan-only"),
+            other => panic!("expected the explicit iqamah pack, got {other:?}"),
+        }
     }
 
     #[test]
@@ -254,6 +294,10 @@ mod tests {
         let audio = AudioSettings::default();
         assert_eq!(
             resolve_voice(EVENT_CHIME, &audio, &[]),
+            Some(ResolvedVoice::BuiltinChime)
+        );
+        assert_eq!(
+            resolve_voice(EVENT_IQAMAH, &audio, &[]),
             Some(ResolvedVoice::BuiltinChime)
         );
     }
@@ -299,10 +343,24 @@ mod tests {
             Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "second"),
             other => panic!("expected the per-event choice, got {other:?}"),
         }
-        // Other events still use the default.
+        // Other events still use the default — but iqamah defaults to the
+        // built-in calm chime, not the athan pack.
         match resolve_voice(EVENT_IQAMAH, &audio, &packs) {
-            Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "first"),
-            other => panic!("expected the default for iqamah, got {other:?}"),
+            Some(ResolvedVoice::BuiltinChime) => {}
+            other => panic!("expected the built-in iqamah chime, got {other:?}"),
+        }
+        // An explicit iqamah choice still wins.
+        let mut iq_audio = audio.clone();
+        iq_audio.event_voices.insert(
+            EVENT_IQAMAH.to_string(),
+            EventVoice {
+                pack: Some("second".into()),
+                mode_override: None,
+            },
+        );
+        match resolve_voice(EVENT_IQAMAH, &iq_audio, &packs) {
+            Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "second"),
+            other => panic!("expected the explicit iqamah pack, got {other:?}"),
         }
     }
 

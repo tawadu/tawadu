@@ -2634,7 +2634,7 @@ export component MainWindow inherits Window {
                                 for row in event_voices : VoiceRow {
                                     event: row;
                                     expanded: expanded_event == row.kind;
-                                    voices: row.kind == "chime" ? chime_voices : audio_voices;
+                                    voices: (row.kind == "chime" || row.kind == "iqamah") ? chime_voices : audio_voices;
                                     toggle-expanded(kind) => { toggle-event-expanded(kind); }
                                     pick-voice(kind, id) => { pick-event-voice(kind, id); }
                                     set-mode(kind, mode) => { set-event-mode(kind, mode); }
@@ -2721,7 +2721,7 @@ export component MainWindow inherits Window {
                                 for row in event_voices : VoiceRow {
                                     event: row;
                                     expanded: expanded_event == row.kind;
-                                    voices: row.kind == "chime" ? chime_voices : audio_voices;
+                                    voices: (row.kind == "chime" || row.kind == "iqamah") ? chime_voices : audio_voices;
                                     toggle-expanded(kind) => { toggle-event-expanded(kind); }
                                     pick-voice(kind, id) => { pick-event-voice(kind, id); }
                                     set-mode(kind, mode) => { set-event-mode(kind, mode); }

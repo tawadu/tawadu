@@ -329,10 +329,13 @@ mod tests {
     }
 
     #[test]
-    fn no_packs_means_no_plan_for_pack_events() {
+    fn no_packs_means_no_plan_for_pack_events_but_iqamah_has_the_chime_floor() {
         let audio = AudioSettings::default();
         assert!(plan_for_event(EVENT_ATHAN, &audio, &[]).is_none());
-        assert!(plan_for_event(EVENT_IQAMAH, &audio, &[]).is_none());
+        assert_eq!(
+            plan_for_event(EVENT_IQAMAH, &audio, &[]),
+            Some(PlaybackPlan::Chime)
+        );
         assert!(plan_for_event(EVENT_ATHKAR, &audio, &[]).is_none());
     }
 
@@ -379,7 +382,17 @@ mod tests {
             ..AudioSettings::default()
         };
         // Iqamah voices the same primary sequence but keeps the manifest
-        // stop — the user's ask was "stop the ATHAN after N seconds".
+        // stop — the user's ask was "stop the ATHAN after N seconds". The
+        // explicit choice is needed because an unchosen iqamah now uses the
+        // built-in chime floor, not a pack.
+        let mut audio = audio;
+        audio.event_voices.insert(
+            EVENT_IQAMAH.to_string(),
+            EventVoice {
+                pack: Some("p".into()),
+                mode_override: None,
+            },
+        );
         let planned = clips(plan_for_event(EVENT_IQAMAH, &audio, &packs));
         let a = planned.iter().find(|c| c.rel == "athan/a.ogg").unwrap();
         assert_eq!(a.stop_after_ms, 10_000);

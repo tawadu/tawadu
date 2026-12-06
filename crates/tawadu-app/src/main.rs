@@ -2400,7 +2400,7 @@ fn pack_rows(packs: &[InstalledPack], default_pack: Option<&str>) -> Vec<PackRow
 }
 
 /// The voice picker options: Default first, then every installed pack.
-/// The built-in chime appears only in the chime picker. An Arabic label
+/// The built-in chime appears in the chime and iqamah pickers. An Arabic label
 /// never carries Latin text — absent name_ar means an empty Arabic run.
 fn voice_options(
     catalog: &i18n::I18n,
@@ -2484,6 +2484,15 @@ fn event_voice_rows(
                         (default_en.clone(), default_ar.clone())
                     }
                 },
+                None if *kind == routing::EVENT_IQAMAH
+                    && matches!(resolved, Some(ResolvedVoice::BuiltinChime)) =>
+                {
+                    // An unchosen iqamah is the built-in chime, not the athan
+                    // default. Name it honestly so the picker highlights the
+                    // built-in option instead of pretending it is "Default".
+                    voice_id = routing::BUILTIN_CHIME_ID.to_string();
+                    (chime_en.clone(), chime_ar.clone())
+                }
                 None => (default_en.clone(), default_ar.clone()),
             };
             let mode = match &resolved {
@@ -5470,6 +5479,36 @@ mod tests {
         let rows = event_voice_rows(en(), &packs, &audio);
         assert_eq!(rows[0].voice_label.as_str(), "Default");
         assert_eq!(rows[0].voice_id.as_str(), "");
+    }
+
+    #[test]
+    fn iqamah_defaults_to_the_builtin_chime_in_the_ui() {
+        let packs = [ui_pack("p", None, Some(1000))];
+        let audio = AudioSettings::default();
+        let rows = event_voice_rows(en(), &packs, &audio);
+        let iqamah = rows.iter().find(|r| r.kind.as_str() == "iqamah").unwrap();
+        assert_eq!(iqamah.voice_id.as_str(), routing::BUILTIN_CHIME_ID);
+        let (chime_en, chime_ar) = en()
+            .tr_both("audio-event-chime", None)
+            .unwrap_or_else(|| ("Alert chime".to_string(), "نغمة التنبيه".to_string()));
+        assert_eq!(iqamah.voice_label.as_str(), chime_en);
+        assert_eq!(iqamah.voice_label_ar.as_str(), chime_ar);
+        assert!(iqamah.has_voice);
+
+        // An explicit iqamah pack still wins over the built-in floor.
+        let mut audio = audio;
+        audio.event_voices.insert(
+            "iqamah".into(),
+            EventVoice {
+                pack: Some("p".into()),
+                mode_override: None,
+            },
+        );
+        let rows = event_voice_rows(en(), &packs, &audio);
+        let iqamah = rows.iter().find(|r| r.kind.as_str() == "iqamah").unwrap();
+        assert_eq!(iqamah.voice_id.as_str(), "p");
+        assert_eq!(iqamah.voice_label.as_str(), "p");
+        assert!(iqamah.has_voice);
     }
 
     #[test]

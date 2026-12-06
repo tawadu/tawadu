@@ -9,7 +9,7 @@ use rusqlite::{params, Connection};
 use std::path::{Path, PathBuf};
 
 /// Current schema version. Bump on every migration.
-pub const SCHEMA_VERSION: i32 = 4;
+pub const SCHEMA_VERSION: i32 = 5;
 
 /// The result of loading settings, with every case kept distinct.
 ///
@@ -121,10 +121,56 @@ impl Storage {
                  isha INTEGER NOT NULL
              );",
         )?;
+        // Older databases were created with `PRIMARY KEY (kind, prayer)`;
+        // that silently swallowed every later instant for the same prayer
+        // (INSERT OR IGNORE), so a new fire never entered the ledger. The
+        // table above is the corrected schema; rebuild any legacy table and
+        // preserve its rows. Idempotent.
+        self.migrate_legacy_fired()?;
         self.conn.execute(
             "INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?1)",
             [SCHEMA_VERSION.to_string()],
         )?;
+        Ok(())
+    }
+
+    /// Rebuild a legacy `fired` table that used `PRIMARY KEY (kind, prayer)`
+    /// so the exact (kind, prayer, at) triple is the identity. The old table
+    /// silently swallowed every new instant for a prayer (INSERT OR IGNORE),
+    /// which is why later fires could vanish from the ledger. Copy the old
+    /// rows first, then rebuild; idempotent (a correct schema is a no-op).
+    fn migrate_legacy_fired(&self) -> Result<(), rusqlite::Error> {
+        use rusqlite::OptionalExtension;
+
+        let sql: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'fired'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(sql) = sql else {
+            return Ok(());
+        };
+        if sql.contains("PRIMARY KEY (kind, prayer, at)") {
+            return Ok(());
+        }
+
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE fired_new (
+                         kind TEXT NOT NULL,
+                         prayer TEXT NOT NULL,
+                         at TEXT NOT NULL,
+                         PRIMARY KEY (kind, prayer, at)
+                     );
+                     INSERT INTO fired_new (kind, prayer, at)
+                         SELECT kind, prayer, at FROM fired;
+                     DROP TABLE fired;
+                     ALTER TABLE fired_new RENAME TO fired;",
+        )?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -522,6 +568,51 @@ mod tests {
             !storage.has_fired("pre_alert", "Dhuhr", shifted).unwrap(),
             "a shifted schedule must read as a NEW event, not be suppressed"
         );
+    }
+
+    #[test]
+    fn legacy_fired_primary_key_is_rebuilt_without_losing_rows() {
+        // An older build created `fired` with PRIMARY KEY (kind, prayer);
+        // that made every later instant for the same prayer collide with
+        // the stored row, so the ledger silently dropped it. The migration
+        // must preserve the old row and allow a new instant.
+        let path = std::env::temp_dir().join(format!(
+            "tawadu-fired-migration-{}-{}.db",
+            std::process::id(),
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&path);
+        {
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch(
+                "CREATE TABLE fired (
+                         kind TEXT NOT NULL,
+                         prayer TEXT NOT NULL,
+                         at TEXT NOT NULL,
+                         PRIMARY KEY (kind, prayer)
+                     );
+                     INSERT INTO fired (kind, prayer, at)
+                     VALUES ('iqamah', 'Asr', '2026-11-20T12:03:00+00:00');",
+            )
+            .unwrap();
+        }
+        let storage = Storage::open(&path).unwrap();
+        assert_eq!(storage.schema_version().unwrap(), SCHEMA_VERSION);
+        let old = instant("2026-11-20T12:03:00Z");
+        assert!(storage.has_fired("iqamah", "Asr", old).unwrap());
+
+        // The old (kind, prayer) PK would have swallowed these.
+        let new_at = instant("2026-12-06T12:04:00Z");
+        storage.record_fired("iqamah", "Asr", new_at).unwrap();
+        assert!(storage.has_fired("iqamah", "Asr", new_at).unwrap());
+
+        let next_at = instant("2026-12-07T12:04:00Z");
+        storage.record_fired("iqamah", "Asr", next_at).unwrap();
+        assert!(storage.has_fired("iqamah", "Asr", next_at).unwrap());
+
+        // The old row is still present (the migration copied it).
+        assert!(storage.has_fired("iqamah", "Asr", old).unwrap());
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
