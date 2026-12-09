@@ -59,6 +59,12 @@ pub struct IqamahOffsets {
 }
 
 impl IqamahOffsets {
+    /// True when at least one prayer has a separate iqamah time. `0` means
+    /// "no separate iqamah for this prayer" — never a silent zero offset.
+    pub fn has_any(&self) -> bool {
+        self.fajr > 0 || self.dhuhr > 0 || self.asr > 0 || self.maghrib > 0 || self.isha > 0
+    }
+
     /// Offset for a prayer, or `None` for sunrise/qiyam.
     pub fn for_prayer(&self, prayer: Prayer) -> Option<i64> {
         match prayer {
@@ -243,6 +249,15 @@ mod tests {
             .find(|e| e.kind == EventKind::Iqamah && e.label == "Dhuhr")
             .expect("dhuhr iqamah");
         assert_eq!((iqamah.at - dhuhr.at).num_minutes(), 18);
+    }
+
+    #[test]
+    fn has_any_is_true_only_with_a_nonzero_offset() {
+        let zero = IqamahOffsets::default();
+        assert!(!zero.has_any());
+        let mut some = zero;
+        some.isha = 5;
+        assert!(some.has_any());
     }
 
     #[test]

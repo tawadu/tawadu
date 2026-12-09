@@ -31,8 +31,9 @@ audio-volume = مستوى الصوت
 audio-mode = أسلوب التشغيل
 audio-mode-sequential = متسلسل
 audio-mode-shuffle = عشوائي
-audio-trim = إيقاف بعد
+audio-trim = إيقاف تلقائي بعد
 audio-trim-none = بلا قص
+audio-trim-hint = أقصى مدة. استخدم الإيقاف لكتم الصوت الآن.
 audio-trim-seconds =
     { $n ->
         [one] {$n} ثانية

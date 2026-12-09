@@ -36,7 +36,7 @@ it beautiful and widely available.
 | 3 | Iqamah offsets default to `0` | No iqamah events are ever scheduled |
 | ~~4~~ | ~~Tray~~ **Done** — PR #1 merged (3f0b578); autostart in progress | Close-to-tray verified: all three alerts fire while hidden, CI ×3 green |
 | ~~5~~ | ~~`tawadu-audio` is an empty skeleton~~ | **Done** — Phase 3 engine (3.3k LOC: packs, import, trim/fade/sequence, routing); no bundled voice packs yet, so audio stays silent until a pack is imported |
-| ~~6~~ | ~~Strings are hardcoded in `.slint`~~ | **Done** — Phase 6B: Fluent en/ar (608 keys: 304 per language) + RTL; Windows visual gate pass, macOS/Linux shaping flagged (T6) |
+| ~~6~~ | ~~Strings are hardcoded in `.slint`~~ | **Done** — Phase 6B: Fluent en/ar (618 keys: 309 per language) + RTL; Windows visual gate pass, macOS/Linux shaping flagged (T6) |
 | 7 | 28 bundled cities; full GeoNames set still to come | Search and GPS are in; the bundled list is still small |
 | ~~8~~ | ~~Storage errors swallowed with `.ok()`~~ | **Done** — `LoadOutcome` separates fresh / corrupt / failed, and the UI says so |
 | 9 | Performance budgets unmeasured | We cannot claim the numbers in the plan — **partly closed:** the two UI-thread budgets (city search, mosque writes) are measured with targets in [`phase6-performance-budgets.md`](phase6-performance-budgets.md); idle CPU, memory, cold start and athan latency remain open |
@@ -95,7 +95,7 @@ survive; iqamah offsets produce real iqamah events.
 remains → pre-alert/athan/iqamah fire while hidden (window restored + banner),
 including the sleep/wake sweep via debug clock; Quit exits cleanly; second
 launch restores. 82 tests, CI green on all 3 OSes, Sentinel approve. See
-[`adr/0002-tray-close-to-tray.md`](adr/0002-tray-close-to-tray.md) and PIPELINE.md.
+[`adr/0002-tray-close-to-tray.md`](adr/0002-tray-close-to-tray.md).
 
 **Why second:** the app's whole point is alerting. This is the highest-value slice
 after usability.
@@ -176,8 +176,18 @@ user in Tromsø in June is told the truth rather than shown a fabricated sunrise
    later, separately-funded decision.
 6. A first-run experience and an in-app about/licences page.
 
-**Exit:** an installer exists for each platform, the budgets are measured, and the
-Arabic UI is verified on real machines.
+**Exit:** an installer exists for each platform, the budgets are measured, and
+the Arabic UI is verified on real machines.
+
+### Phase 6.5 — Clarity and flow (proposed)
+
+A focused desktop UX pass before mobile: stop the athan immediately with one
+action, make Add Mosque actually work and be visible, remove duplicate iqamah
+controls, make alert anchors explicit (before adhan vs iqamah), add 12/24-hour
+time format, rebuild athkar as a calm one-item session with auto-advance and
+completion, and turn voice-per-event into a stable master-detail page. Full
+spec, wireframes, copy deck, migration, tests, and risks:
+[phase6-5-clarity-plan.md](phase6-5-clarity-plan.md).
 
 ### Phase 7 — Mobile (only after desktop matures)
 

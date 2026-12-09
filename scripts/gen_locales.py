@@ -112,8 +112,10 @@ def module_for(key: str) -> str:
         return "mosque"
     if key.startswith("phase5-home-"):
         return "home"
-    if key.startswith("phase5-settings-"):
+    if key.startswith("phase5-time-"):
         return "common"
+    if key.startswith("phase5-settings-") or key.startswith("phase5-reminder-"):
+            return "common"
     if key.startswith(("phase5-cal-", "phase5-ramadan-", "phase5-notify-")):
         return "calendar"
     if key == "phase5-cancel" or key.startswith("phase5-error-"):

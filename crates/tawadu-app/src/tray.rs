@@ -119,22 +119,46 @@ fn sni_watcher_present() -> bool {
 /// Build the tray icon: generated rounded-square mark, Show/Quit menu,
 /// next-prayer tooltip. Menu clicks arrive through `muda::MenuEvent::receiver()`
 /// on every platform (ksni routes them via the muda snapshot's activate).
-pub fn build_tray(tooltip: &str) -> Result<tray_icon::TrayIcon, Box<dyn std::error::Error>> {
+/// The tray plus the playback item the UI can enable/disable. The item is
+/// kept as a handle so the 1 s tick can stop it when the audio ends, and
+/// the scheduler/preview Start path can enable it immediately.
+pub struct Tray {
+    icon: tray_icon::TrayIcon,
+    stop: muda::MenuItem,
+}
+
+impl Tray {
+    pub fn set_playing(&mut self, playing: bool) {
+        self.stop.set_enabled(playing);
+    }
+
+    pub fn set_tooltip(&mut self, tooltip: Option<String>) {
+        let _ = self.icon.set_tooltip(tooltip);
+    }
+}
+
+pub fn build_tray(tooltip: &str) -> Result<Tray, Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     if !sni_watcher_present() {
         return Err("no StatusNotifier watcher on the session bus".into());
     }
     let menu = muda::Menu::new();
     menu.append(&muda::MenuItem::with_id("show", "Show Tawadu", true, None))?;
+    let stop = muda::MenuItem::with_id("stop", "Stop", true, None);
+    stop.set_enabled(false);
+    menu.append(&stop)?;
     menu.append(&muda::MenuItem::with_id("quit", "Quit", true, None))?;
     let icon = tray_icon::Icon::from_rgba(icon_rgba(32), 32, 32)?;
-    Ok(tray_icon::TrayIcon::builder()
-        .with_id("tawadu-tray")
-        .with_icon(icon)
-        .with_tooltip(tooltip)
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(true)
-        .build()?)
+    Ok(Tray {
+        icon: tray_icon::TrayIcon::builder()
+            .with_id("tawadu-tray")
+            .with_icon(icon)
+            .with_tooltip(tooltip)
+            .with_menu(Box::new(menu))
+            .with_menu_on_left_click(true)
+            .build()?,
+        stop,
+    })
 }
 
 /// macOS app menu with a Cmd+Q Quit item. Slint 1.19's winit backend creates

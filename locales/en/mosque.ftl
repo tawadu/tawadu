@@ -7,6 +7,7 @@ phase5-mosque-name = Mosque name
 phase5-mosque-name-ar = Arabic name (optional)
 phase5-mosque-name-required = Enter a name to save.
 phase5-mosque-offsets-heading = Iqamah offsets (minutes after the athan)
+phase5-mosque-offset-zero = 0 = no separate iqamah
 phase5-mosque-offset-fajr = Fajr
 phase5-mosque-offset-dhuhr = Dhuhr
 phase5-mosque-offset-asr = Asr

@@ -15,6 +15,7 @@ pub mod qibla;
 pub mod scheduler;
 pub mod settings;
 pub mod storage;
+pub mod time;
 
 /// Crate version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

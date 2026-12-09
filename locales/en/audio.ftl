@@ -31,8 +31,9 @@ audio-volume = Volume
 audio-mode = Playback mode
 audio-mode-sequential = Sequential
 audio-mode-shuffle = Shuffle
-audio-trim = Stop after
+audio-trim = Auto-stop after
 audio-trim-none = No trim
+audio-trim-hint = Maximum length. Use Stop to silence now.
 audio-trim-seconds =
     { $n ->
         [one] {$n} second

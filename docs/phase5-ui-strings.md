@@ -152,10 +152,12 @@ tokens arrive as `{ $… }` placeholders.
 |---|---|---|---|
 | `phase5-mosque-heading` | Mosques | المساجد | band title |
 | `phase5-mosque-add` | Add mosque | إضافة مسجد | ghost row |
+| `phase5-mosque-default` | Use as default mosque | استخدم كافتراضي | legacy-iqamah migration action |
 | `phase5-mosque-name` | Mosque name | اسم المسجد | required |
 | `phase5-mosque-name-ar` | Arabic name (optional) | الاسم بالعربية (اختياري) | separate field, separate run |
 | `phase5-mosque-name-required` | Enter a name to save. | أدخل اسماً للحفظ. | inline hint, never "Mosque 2" |
 | `phase5-mosque-offsets-heading` | Iqamah offsets (minutes after the athan) | فروق الإقامة (بالدقائق بعد الأذان) | |
+| `phase5-mosque-offset-zero` | 0 = no separate iqamah | 0 = بدون إقامة منفصلة | caption under the heading |
 | `phase5-mosque-offset-fajr` | Fajr | الفجر | |
 | `phase5-mosque-offset-dhuhr` | Dhuhr | الظهر | |
 | `phase5-mosque-offset-asr` | Asr | العصر | |
@@ -303,16 +305,25 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | Key | English | Arabic | Notes |
 |---|---|---|---|
 | `phase5-settings-location-heading` | Location | الموقع | settings band header |
-| `phase5-settings-alerts-heading` | Alerts | التنبيهات | settings band header |
+| `phase5-settings-alerts-heading` | Reminders | التنبيهات | settings band header |
 | `phase5-settings-calculation-heading` | Calculation | الحساب | settings band header |
 | `phase5-settings-appearance-heading` | Appearance | المظهر | settings band header |
 | `phase5-settings-notifications-heading` | Notifications | الإشعارات | settings band header |
 | `phase5-settings-audio-heading` | Audio | الصوت | settings band header |
 | `phase5-settings-pre-alert` | Pre-alert | التنبيه المسبق | minutes before the athan |
+| `phase5-settings-pre-alert-minutes` | Pre-alert (minutes) | التنبيه المسبق (دقائق) | pre-adhan offset |
+| `phase5-settings-pre-alert-helper` | Sent before the call to prayer. 0 turns it off. | يُرسل قبل الأذان. الصفر يوقف التنبيه. | pre-alert helper |
+| `phase5-reminder-preview` | Next reminders | التنبيهات القادمة | derived preview header |
+| `phase5-reminder-none` | No upcoming reminders | لا توجد تنبيهات قادمة | empty preview |
+| `phase5-reminder-iqamah-helper` | At the start of prayer, after the adhan. | عند بداية الصلاة، بعد الأذان. | iqamah helper |
+| `phase5-reminder-iqamah-uses` | Uses the active mosque | يستخدم المسجد النشط | iqamah helper |
 | `phase5-settings-madhab` | Madhab | المذهب | madhab selection |
 | `phase5-settings-rounding` | Rounding | التقريب | nearest-5-minutes rounding |
 | `phase5-settings-theme` | Theme | السمة | Light / Dark / System |
 | `phase5-settings-language` | Language | اللغة | AR / EN selection |
+| `phase5-time-format` | Time format | صيغة الساعة | 12/24-hour display preference |
+| `phase5-time-24h` | 24-hour | 24 ساعة | time-format option |
+| `phase5-time-12h` | 12-hour | 12 ساعة | time-format option |
 | `phase5-settings-start-at-login` | Start at login | بدء عند تسجيل الدخول | autostart toggle |
 | `phase5-settings-athan` | Athan | الأذان | athan playback toggle |
 | `phase5-settings-system` | System | النظام | system alert toggle |

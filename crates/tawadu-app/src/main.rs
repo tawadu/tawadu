@@ -17,12 +17,12 @@ mod i18n;
 mod restore;
 mod tray;
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Datelike, NaiveDate, NaiveTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use slint::{ModelRc, SharedString, Timer, TimerMode, VecModel};
 use tawadu_core::athkar::{self, Context, ContextTimes, Corpus};
 use tawadu_core::cities::{CityDb, CityHit};
@@ -36,8 +36,11 @@ use tawadu_core::prayer::{
     Rounding, TimeSource,
 };
 use tawadu_core::scheduler::{self, EventKind, Timeline};
-use tawadu_core::settings::{AudioSettings, EventVoice, Language, PlaybackMode, Settings, Theme};
+use tawadu_core::settings::{
+    AudioSettings, EventVoice, Language, PlaybackMode, Settings, Theme, TimeFormat,
+};
 use tawadu_core::storage::{LoadOutcome, Storage};
+use tawadu_core::time::{format_time, parse_time};
 
 use tawadu_audio::edit::playable_ms;
 use tawadu_audio::engine::{self, AudioEngine, PlayRequest, PlaybackPlan};
@@ -152,6 +155,9 @@ struct AppState {
     library: Option<Arc<Mutex<PackLibrary>>>,
     /// The background playback engine (fail-soft when no audio device).
     engine: Option<AudioEngine>,
+    /// What is audible right now, published by the scheduler and previews.
+    playback: Arc<Mutex<Option<PlaybackSession>>>,
+    playback_id: Arc<AtomicU64>,
     /// Bundled athkar corpus (Phase 4). None only if parsing fails (logged).
     corpus: Option<Corpus>,
     /// Athkar context/progress UI state.
@@ -190,6 +196,61 @@ struct AppState {
 struct CalendarUi {
     anchor: NaiveDate,
     selected: Option<NaiveDate>,
+}
+
+/// What is audible right now, shared by the scheduler, previews, the app bar
+/// and the tray. The ID makes end-of-plan cleanup a no-op after a Stop or a
+/// newer playback, and the timer is only a bound — Stop never waits for it.
+#[derive(Clone)]
+struct PlaybackSession {
+    id: u64,
+    label: String,
+    label_ar: String,
+}
+
+/// Localised label for the playback bar/tray. The audio event keys are the
+/// same ones the voice picker uses, so the bar never says a prayer is the
+/// alert chime or vice versa.
+fn playback_label(catalog: &i18n::I18n, kind: EventKind) -> (String, String) {
+    let key = match kind {
+        EventKind::Prayer => "audio-event-athan",
+        EventKind::Iqamah => "audio-event-iqamah",
+        EventKind::AthkarWindow => "audio-event-athkar",
+        EventKind::PreAlert => "audio-event-chime",
+    };
+    catalog
+        .tr_both(key, None)
+        .unwrap_or_else(|| (key.to_string(), key.to_string()))
+}
+
+fn begin_playback(
+    playback: &Arc<Mutex<Option<PlaybackSession>>>,
+    seq: &Arc<AtomicU64>,
+    label: (String, String),
+    plan: &PlaybackPlan,
+    packs: &[InstalledPack],
+) {
+    // The plan's probed length is the honest "until"; if a clip is not
+    // probed yet, five minutes is a visible bound, not a hidden one. Stop is
+    // always available and never depends on this guess.
+    let duration_ms = preview_duration_ms(plan, packs).unwrap_or(300_000);
+    let id = seq.fetch_add(1, Ordering::Relaxed) + 1;
+    {
+        let mut guard = playback.lock().unwrap();
+        *guard = Some(PlaybackSession {
+            id,
+            label: label.0,
+            label_ar: label.1,
+        });
+    }
+    let playback = Arc::clone(playback);
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(duration_ms));
+        let mut guard = playback.lock().unwrap();
+        if guard.as_ref().map(|session| session.id) == Some(id) {
+            *guard = None;
+        }
+    });
 }
 
 /// Decode a serde snake_case key back into a config value.
@@ -356,6 +417,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     }
     if let Some(s) = state.i18n.tr("audio-trim-none", None) {
         g.set_audio_trim_none(s.into());
+    }
+    if let Some(s) = state.i18n.tr("audio-trim-hint", None) {
+        g.set_audio_trim_hint(s.into());
     }
     if let Some(s) = state.i18n.tr("audio-value-unavailable", None) {
         g.set_audio_value_unavailable(s.into());
@@ -579,6 +643,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-mosque-offsets-heading", None) {
         g.set_phase5_mosque_offsets_heading(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-mosque-offset-zero", None) {
+        g.set_phase5_mosque_offset_zero(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-mosque-remove-active-note", None) {
         g.set_phase5_mosque_remove_active_note(s.into());
     }
@@ -607,6 +674,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-settings-language", None) {
         g.set_phase5_settings_language(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-time-format", None) {
+        g.set_phase5_time_format(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-settings-location-heading", None) {
         g.set_phase5_settings_location_heading(s.into());
     }
@@ -618,6 +688,27 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     }
     if let Some(s) = state.i18n.tr("phase5-settings-pre-alert", None) {
         g.set_phase5_settings_pre_alert(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-pre-alert-minutes", None) {
+        g.set_phase5_settings_pre_alert_minutes(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-settings-pre-alert-helper", None) {
+        g.set_phase5_settings_pre_alert_helper(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-reminder-preview", None) {
+        g.set_phase5_reminder_preview(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-reminder-none", None) {
+        g.set_phase5_reminder_none(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-reminder-iqamah-helper", None) {
+        g.set_phase5_reminder_iqamah_helper(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-reminder-iqamah-uses", None) {
+        g.set_phase5_reminder_iqamah_uses(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-default", None) {
+        g.set_phase5_mosque_default(s.into());
     }
     if let Some(s) = state.i18n.tr("phase5-settings-quiet-hours", None) {
         g.set_phase5_settings_quiet_hours(s.into());
@@ -747,8 +838,8 @@ fn method_rows() -> (Vec<MethodRow>, Vec<MethodRow>) {
     (all[..half].to_vec(), all[half..].to_vec())
 }
 
-fn hhmm(location: &Location, instant: chrono::DateTime<Utc>) -> String {
-    location.local(instant).format("%H:%M").to_string()
+fn hhmm(location: &Location, instant: DateTime<Utc>, format: TimeFormat, ar: bool) -> String {
+    format_time(location.local(instant).time(), format, ar)
 }
 
 fn countdown(to: chrono::DateTime<Utc>) -> String {
@@ -794,6 +885,209 @@ fn day(
     (times.clone(), Timeline { times, events })
 }
 
+/// First future iqamah on a computed day, formatted for the home card.
+fn next_iqamah_text_for(
+    location: &Location,
+    settings: &Settings,
+    mosques: &[tawadu_core::mosques::MosqueProfile],
+    now: DateTime<Utc>,
+    i18n: &i18n::I18n,
+    times: &PrayerTimes,
+) -> Option<String> {
+    let iqamah = effective_iqamah(settings, mosques);
+    let events = scheduler::build(times.clone(), &iqamah, settings.pre_alert_minutes).events;
+    events
+        .iter()
+        .find(|event| event.kind == EventKind::Iqamah && event.at > now)
+        .map(|event| {
+            format!(
+                "{} · {}",
+                prayer_name_for_label(i18n, event.label),
+                hhmm(
+                    location,
+                    event.at,
+                    settings.time_format,
+                    settings.language == Language::Arabic
+                )
+            )
+        })
+}
+
+/// The next future iqamah, rolling to tomorrow when today has none left.
+/// The home card must answer even when the next prayer is tomorrow's Fajr.
+fn next_iqamah_text(
+    location: &Location,
+    settings: &Settings,
+    mosques: &[tawadu_core::mosques::MosqueProfile],
+    now: DateTime<Utc>,
+    i18n: &i18n::I18n,
+    today: &PrayerTimes,
+) -> Option<String> {
+    next_iqamah_text_for(location, settings, mosques, now, i18n, today).or_else(|| {
+        let tomorrow = location.local(now).date_naive() + chrono::Duration::days(1);
+        let times = prayer::compute(tomorrow, location.coordinates, &settings.config);
+        next_iqamah_text_for(location, settings, mosques, now, i18n, &times)
+    })
+}
+
+/// One prayer's row in the reminders preview: the adhan anchor plus the
+/// pre-adhan and iqamah events that belong to it.
+#[derive(Default)]
+struct ReminderRow {
+    adhan: Option<DateTime<Utc>>,
+    pre_alert: Option<DateTime<Utc>>,
+    iqamah: Option<DateTime<Utc>>,
+}
+
+/// Compact, derived next-reminders preview. Reuses the same `scheduler::build`
+/// timeline the notification scheduler uses, filtered by the current channel
+/// toggles, so the preview cannot drift from what actually fires.
+fn reminder_preview(
+    location: &Location,
+    settings: &Settings,
+    mosques: &[tawadu_core::mosques::MosqueProfile],
+    now: DateTime<Utc>,
+    i18n: &i18n::I18n,
+) -> String {
+    let iqamah = effective_iqamah(settings, mosques);
+    let show_iqamah = settings.notifications.iqamah && iqamah.has_any();
+    let show_pre = settings.notifications.pre_alert && settings.pre_alert_minutes > 0;
+    if !show_iqamah && !show_pre {
+        return String::new();
+    }
+
+    let athan_label = i18n
+        .tr("phase5-settings-athan", None)
+        .unwrap_or_else(|| "Athan".to_string());
+    let pre_label = i18n
+        .tr("phase5-settings-pre-alert", None)
+        .unwrap_or_else(|| "Pre-alert".to_string());
+    let iq_label = i18n
+        .tr("audio-event-iqamah", None)
+        .unwrap_or_else(|| "Iqamah".to_string());
+    let ar = settings.language == Language::Arabic;
+    let today = location.local(now).date_naive();
+
+    let mut rows: Vec<(NaiveDate, &'static str, ReminderRow)> = Vec::new();
+    for offset in 0..=1 {
+        let date = today + chrono::Duration::days(offset);
+        let times = prayer::compute(date, location.coordinates, &settings.config);
+        let timeline = scheduler::build(times, &iqamah, settings.pre_alert_minutes);
+        for event in timeline.events {
+            if event.at <= now {
+                continue;
+            }
+            let key = (location.local(event.at).date_naive(), event.label);
+            if let Some((_, _, row)) = rows.iter_mut().find(|(d, l, _)| *d == key.0 && *l == key.1)
+            {
+                match event.kind {
+                    EventKind::Prayer => row.adhan = Some(event.at),
+                    EventKind::PreAlert => row.pre_alert = Some(event.at),
+                    EventKind::Iqamah => row.iqamah = Some(event.at),
+                    _ => {}
+                }
+            } else {
+                rows.push((
+                    key.0,
+                    key.1,
+                    ReminderRow {
+                        adhan: matches!(event.kind, EventKind::Prayer).then_some(event.at),
+                        pre_alert: matches!(event.kind, EventKind::PreAlert).then_some(event.at),
+                        iqamah: matches!(event.kind, EventKind::Iqamah).then_some(event.at),
+                    },
+                ));
+            }
+        }
+    }
+
+    rows.retain(|(_, _, row)| row.adhan.is_some_and(|at| at > now));
+    rows.sort_by_key(|(_, _, row)| row.adhan.expect("retained rows have an adhan"));
+    rows.truncate(3);
+
+    rows.into_iter()
+        .map(|(_, label, row)| {
+            let adhan = row.adhan.expect("retained rows have an adhan");
+            let local_date = location.local(adhan).date_naive();
+            let prefix = if local_date == today {
+                String::new()
+            } else {
+                format!("{} · ", local_date.format("%a %d"))
+            };
+            let mut bits = vec![format!(
+                "{athan_label} {}",
+                hhmm(location, adhan, settings.time_format, ar)
+            )];
+            if show_pre {
+                if let Some(at) = row.pre_alert {
+                    bits.push(format!(
+                        "{pre_label} {}",
+                        hhmm(location, at, settings.time_format, ar)
+                    ));
+                }
+            }
+            if show_iqamah {
+                if let Some(at) = row.iqamah {
+                    bits.push(format!(
+                        "{iq_label} {}",
+                        hhmm(location, at, settings.time_format, ar)
+                    ));
+                }
+            }
+            format!(
+                "{}{}{}",
+                prefix,
+                prayer_name_for_label(i18n, label),
+                bits.join(" · ")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The iqamah helper names the active mosque and the next iqamah time, or
+/// explains why the alert cannot fire yet. Derived, never stored.
+fn iqamah_helper(
+    location: &Location,
+    settings: &Settings,
+    mosques: &[tawadu_core::mosques::MosqueProfile],
+    now: DateTime<Utc>,
+    i18n: &i18n::I18n,
+) -> String {
+    let helper = i18n
+        .tr("phase5-reminder-iqamah-helper", None)
+        .unwrap_or_else(|| "At the start of prayer, after the adhan.".to_string());
+    if !settings.notifications.iqamah {
+        return helper;
+    }
+    let iqamah = effective_iqamah(settings, mosques);
+    if !iqamah.has_any() {
+        return i18n
+            .tr("phase5-mosque-no-offsets", None)
+            .unwrap_or_else(|| "No offsets set".to_string());
+    }
+    let Some(active) = mosques
+        .iter()
+        .find(|m| Some(m.id.as_str()) == settings.active_mosque.as_deref())
+    else {
+        return i18n
+            .tr("phase5-mosque-empty-body", None)
+            .unwrap_or_else(|| "Add your mosque to get iqamah times.".to_string());
+    };
+    let today = prayer::compute(
+        location.local(now).date_naive(),
+        location.coordinates,
+        &settings.config,
+    );
+    let next = next_iqamah_text(location, settings, mosques, now, i18n, &today);
+    let uses = i18n
+        .tr("phase5-reminder-iqamah-uses", None)
+        .unwrap_or_else(|| "Uses the active mosque".to_string());
+    match next {
+        Some(next) => format!("{helper} {uses} · {} · {next}", active.name),
+        None => format!("{helper} {uses} · {}", active.name),
+    }
+}
+
 /// The next obligatory prayer, rolling into tomorrow when today is done.
 fn next_prayer(
     times: &PrayerTimes,
@@ -811,9 +1105,13 @@ fn next_prayer(
 /// Push the computed day into the home surface.
 fn apply_home(ui: &MainWindow, state: &AppState) {
     let location = state.location();
-    let (times, timeline) = day(&location, &state.settings, &state.mosques);
-    let next = next_prayer(&times, &location, &state.settings);
     let now = now();
+    let times = prayer::compute(
+        location.local(now).date_naive(),
+        location.coordinates,
+        &state.settings.config,
+    );
+    let next = next_prayer(&times, &location, &state.settings);
 
     let display_name = if location.name.is_empty() {
         format!(
@@ -843,23 +1141,28 @@ fn apply_home(ui: &MainWindow, state: &AppState) {
         }
     }
 
-    let iqamah_text = timeline
-        .events
-        .iter()
-        .find(|event| event.kind == EventKind::Iqamah && event.at > now)
-        .map(|event| {
-            format!(
-                "{} · {}",
-                prayer_name_for_label(&state.i18n, event.label),
-                hhmm(&location, event.at)
-            )
-        })
-        .unwrap_or_else(|| {
-            state
-                .i18n
-                .tr("phase5-mosque-home-empty", None)
-                .unwrap_or_else(|| "Set your mosque's iqamah offsets".to_string())
-        });
+    let iqamah_text = next_iqamah_text(
+        &location,
+        &state.settings,
+        &state.mosques,
+        now,
+        &state.i18n,
+        &times,
+    )
+    .unwrap_or_else(|| {
+        state
+            .i18n
+            .tr("phase5-mosque-home-empty", None)
+            .unwrap_or_else(|| "Set your mosque's iqamah offsets".to_string())
+    });
+    let has_iqamah = effective_iqamah(&state.settings, &state.mosques).has_any();
+    ui.set_next_iqamah_empty(!has_iqamah);
+    ui.set_reminder_preview(
+        reminder_preview(&location, &state.settings, &state.mosques, now, &state.i18n).into(),
+    );
+    ui.set_iqamah_helper(
+        iqamah_helper(&location, &state.settings, &state.mosques, now, &state.i18n).into(),
+    );
     ui.set_next_iqamah(iqamah_text.into());
     // Phase 5: active-mosque caption (Quill home-caption, Rust-composed).
     let active = state
@@ -918,7 +1221,14 @@ fn apply_home(ui: &MainWindow, state: &AppState) {
         .map(|prayer| {
             let instant = times.time(prayer);
             let time = instant
-                .map(|i| hhmm(&location, i))
+                .map(|i| {
+                    hhmm(
+                        &location,
+                        i,
+                        state.settings.time_format,
+                        state.settings.language == Language::Arabic,
+                    )
+                })
                 .unwrap_or_else(|| "\u{2014}".to_string());
             let src = source_of(prayer);
             row(
@@ -1634,6 +1944,53 @@ fn mosques_model(state: &AppState) -> ModelRc<MosqueProfile> {
 fn refresh_mosques_ui(ui: &MainWindow, state: &AppState) {
     ui.set_mosques(mosques_model(state));
     ui.set_mosque_remove_confirm(state.mosque_confirm.borrow().clone().into());
+    let legacy = state.mosques.is_empty()
+        && state.settings.active_mosque.is_none()
+        && state.settings.iqamah.has_any();
+    ui.set_legacy_iqamah_active(legacy);
+}
+
+/// Migration: with no mosque at all and non-zero legacy iqamah, save the
+/// legacy values as a named default profile and activate it. Never runs when
+/// any mosque exists or an active one is already set — no silent reassignment.
+fn promote_legacy_iqamah(state: &mut AppState, ui: &MainWindow) {
+    if !state.mosques.is_empty()
+        || state.settings.active_mosque.is_some()
+        || !state.settings.iqamah.has_any()
+    {
+        return;
+    }
+    let id = format!("legacy-{}", now().timestamp_millis());
+    let mut profile = tawadu_core::mosques::MosqueProfile::new(id.clone());
+    profile.name = state.settings.location.name.clone();
+    profile.name_ar = state.settings.location.name_ar.clone();
+    profile.offsets = state.settings.iqamah;
+    if let Some(storage) = &state.storage {
+        if storage.save_mosque(&profile).is_err() {
+            return;
+        }
+    }
+    state.mosques.push(profile);
+    state.settings.active_mosque = Some(id);
+    refresh_mosques_ui(ui, state);
+    apply_settings(ui, state);
+    apply_home(ui, state);
+    state.changed();
+}
+
+/// Hard-stop whatever the engine is playing (event, preview or a stale
+/// plan), clear the playback session, and make the bar/tray agree. Lock
+/// order is state → playback everywhere; this is the only other lock.
+fn stop_playback(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
+    let guard = state.lock().unwrap();
+    if let Some(engine) = &guard.engine {
+        engine.stop();
+    }
+    *guard.playback.lock().unwrap() = None;
+    ui.set_playback_visible(false);
+    ui.set_playback_label(SharedString::new());
+    ui.set_playback_label_ar(SharedString::new());
+    ui.set_previewing_pack_id(SharedString::new());
 }
 
 /// Render the calendar month: dual numbering (both engine values), today
@@ -1751,7 +2108,14 @@ fn build_calendar(ui: &MainWindow, state: &AppState, location: &tawadu_core::loc
             name: p.name_en().into(),
             name_ar: p.name_ar().into(),
             time: t
-                .map(|i| hhmm(location, i))
+                .map(|i| {
+                    hhmm(
+                        location,
+                        i,
+                        state.settings.time_format,
+                        state.settings.language == Language::Arabic,
+                    )
+                })
                 .unwrap_or_else(|| "\u{2014}".to_string())
                 .into(),
             estimated: *src == TimeSource::Rule,
@@ -1807,8 +2171,22 @@ fn apply_settings(ui: &MainWindow, state: &AppState) {
     ui.set_notif_system(n.system);
     ui.set_quiet_hours_enabled(n.quiet_hours_enabled);
     ui.set_start_at_login(settings.start_at_login);
-    ui.set_quiet_from(n.quiet_from.format("%H:%M").to_string().into());
-    ui.set_quiet_to(n.quiet_to.format("%H:%M").to_string().into());
+    ui.set_quiet_from(
+        format_time(
+            n.quiet_from,
+            settings.time_format,
+            settings.language == Language::Arabic,
+        )
+        .into(),
+    );
+    ui.set_quiet_to(
+        format_time(
+            n.quiet_to,
+            settings.time_format,
+            settings.language == Language::Arabic,
+        )
+        .into(),
+    );
     ui.set_location_query(location.name.clone().into());
     ui.set_settings_location_tz(state.settings.location.timezone.clone().into());
     refresh_mosques_ui(ui, state);
@@ -2036,6 +2414,31 @@ fn apply_settings(ui: &MainWindow, state: &AppState) {
         match settings.language {
             Language::Arabic => "arabic",
             Language::English => "english",
+        }
+        .into(),
+    );
+    ui.set_time_format_options(ModelRc::new(VecModel::from(vec![
+        OptionRow {
+            value: "24".into(),
+            label: state
+                .i18n
+                .tr("phase5-time-24h", None)
+                .unwrap_or_else(|| "24-hour".to_string())
+                .into(),
+        },
+        OptionRow {
+            value: "12".into(),
+            label: state
+                .i18n
+                .tr("phase5-time-12h", None)
+                .unwrap_or_else(|| "12-hour".to_string())
+                .into(),
+        },
+    ])));
+    ui.set_selected_time_format(
+        match settings.time_format {
+            TimeFormat::Hour24 => "24",
+            TimeFormat::Hour12 => "12",
         }
         .into(),
     );
@@ -2752,7 +3155,11 @@ fn announce(
     if !notify::should_notify(kind, &settings.notifications, event_local.time()) {
         return None;
     }
-    let at = event_local.format("%H:%M").to_string();
+    let at = format_time(
+        event_local.time(),
+        settings.time_format,
+        settings.language == Language::Arabic,
+    );
     let prayer = match event.label {
         "Fajr" => Some(Prayer::Fajr),
         "Sunrise" => Some(Prayer::Sunrise),
@@ -2806,7 +3213,11 @@ fn announce(
                     .tr("phase5-notify-iftar", Some(&args))
                     .unwrap_or_else(|| format!("Iftar reminder · {title}"));
             }
-            let prayer_time = location.local(prayer_at).format("%H:%M").to_string();
+            let prayer_time = format_time(
+                location.local(prayer_at).time(),
+                settings.time_format,
+                settings.language == Language::Arabic,
+            );
             let mut args = fluent::FluentArgs::new();
             args.set("prayer", prayer_name.as_str());
             args.set("time", prayer_time.as_str());
@@ -2983,6 +3394,14 @@ fn spawn_scheduler(
                                     &settings.audio,
                                     lib.packs(),
                                 ) {
+                                    let (label, label_ar) = playback_label(&catalog, event.kind);
+                                    begin_playback(
+                                        &guard.playback,
+                                        &guard.playback_id,
+                                        (label, label_ar),
+                                        &plan,
+                                        lib.packs(),
+                                    );
                                     engine.play(PlayRequest {
                                         plan,
                                         volume: settings.athan_volume,
@@ -3276,6 +3695,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mosque_write_pending: std::cell::RefCell::new(Vec::new()),
         library,
         engine,
+        playback: Arc::new(Mutex::new(None)),
+        playback_id: Arc::new(AtomicU64::new(0)),
         corpus: match Corpus::bundled() {
             Ok(corpus) => Some(corpus),
             Err(e) => {
@@ -3456,11 +3877,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let initial_tooltip = match initial_target {
         Some((prayer, at)) => {
             let location = state.lock().unwrap().location();
-            tray::tooltip_text(Some((prayer.name_en(), &hhmm(&location, at))))
+            let (time_format, ar) = {
+                let guard = state.lock().unwrap();
+                (
+                    guard.settings.time_format,
+                    guard.settings.language == Language::Arabic,
+                )
+            };
+            tray::tooltip_text(Some((
+                prayer.name_en(),
+                &hhmm(&location, at, time_format, ar),
+            )))
         }
         None => tray::tooltip_text(None),
     };
-    let tray = match tray::build_tray(&initial_tooltip) {
+    let mut tray = match tray::build_tray(&initial_tooltip) {
         Ok(tray) => Some(tray),
         Err(error) => {
             log::warn!("tray unavailable ({error}); closing will keep the window shown");
@@ -3510,10 +3941,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let show_window = show_window.clone();
         let quit_state = Arc::clone(&state);
+        let stop_ui = ui.as_weak();
         menu_timer.start(TimerMode::Repeated, Duration::from_millis(250), move || {
             while let Ok(event) = muda::MenuEvent::receiver().try_recv() {
                 match event.id().0.as_str() {
                     "show" => show_window(),
+                    "stop" => {
+                        if let Some(ui) = stop_ui.upgrade() {
+                            stop_playback(&ui, &quit_state);
+                        }
+                    }
                     "quit" => {
                         log::info!("quitting (tray menu)");
                         quit_state.lock().unwrap().flush_save();
@@ -4123,6 +4560,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let weak = ui.as_weak();
         let state = Arc::clone(&state);
+        ui.on_promote_default_mosque(move || {
+            if let Some(ui) = weak.upgrade() {
+                let mut s = state.lock().unwrap();
+                promote_legacy_iqamah(&mut s, &ui);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(&state);
         ui.on_edit_mosque(move |id| {
             if let Some(ui) = weak.upgrade() {
                 let mut s = state.lock().unwrap();
@@ -4135,6 +4582,193 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_editing_mosque(id.clone());
                 ui.set_mosque_name_hint(false);
                 refresh_mosques_ui(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(&state);
+        ui.on_open_mosque_editor(move |id: SharedString| {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                let (title, empty_fields) = if id.is_empty() {
+                    (
+                        s.i18n
+                            .tr("phase5-mosque-add", None)
+                            .unwrap_or_else(|| "Add mosque".to_string()),
+                        true,
+                    )
+                } else {
+                    (
+                        s.i18n
+                            .tr("phase5-mosque-edit", None)
+                            .unwrap_or_else(|| "Edit".to_string()),
+                        false,
+                    )
+                };
+                let (name, name_ar, fajr, dhuhr, asr, maghrib, isha) = if empty_fields {
+                    (String::new(), String::new(), 0, 0, 0, 0, 0)
+                } else {
+                    match s.mosques.iter().find(|m| m.id == id.as_str()) {
+                        Some(m) => (
+                            m.name.clone(),
+                            m.name_ar.clone(),
+                            m.offsets.fajr as i32,
+                            m.offsets.dhuhr as i32,
+                            m.offsets.asr as i32,
+                            m.offsets.maghrib as i32,
+                            m.offsets.isha as i32,
+                        ),
+                        None => {
+                            drop(s);
+                            ui.set_mosque_editor_error(
+                                "Mosque not found. Close the dialog and try again.".into(),
+                            );
+                            return;
+                        }
+                    }
+                };
+                ui.set_mosque_editor_id(id.clone());
+                ui.set_mosque_editor_name(name.into());
+                ui.set_mosque_editor_name_ar(name_ar.into());
+                ui.set_mosque_editor_fajr(fajr);
+                ui.set_mosque_editor_dhuhr(dhuhr);
+                ui.set_mosque_editor_asr(asr);
+                ui.set_mosque_editor_maghrib(maghrib);
+                ui.set_mosque_editor_isha(isha);
+                ui.set_mosque_editor_title(title.into());
+                ui.set_mosque_editor_error(SharedString::new());
+                ui.set_mosque_editor_open(true);
+                ui.set_editing_mosque(SharedString::new());
+                ui.set_mosque_name_hint(false);
+                *s.mosque_confirm.borrow_mut() = String::new();
+                refresh_mosques_ui(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(&state);
+        ui.on_save_mosque_editor(
+            move |id: SharedString,
+                  name: SharedString,
+                  name_ar: SharedString,
+                  fajr: i32,
+                  dhuhr: i32,
+                  asr: i32,
+                  maghrib: i32,
+                  isha: i32| {
+                if let Some(ui) = weak.upgrade() {
+                    let mut guard = state.lock().unwrap();
+                    let s = &mut *guard;
+                    let name = name.trim().to_string();
+                    if name.is_empty() {
+                        let msg = s
+                            .i18n
+                            .tr("phase5-mosque-name-required", None)
+                            .unwrap_or_else(|| "Enter a name to save.".to_string());
+                        ui.set_mosque_editor_error(msg.into());
+                        return;
+                    }
+                    let fajr = fajr.clamp(0, 60) as i64;
+                    let dhuhr = dhuhr.clamp(0, 60) as i64;
+                    let asr = asr.clamp(0, 60) as i64;
+                    let maghrib = maghrib.clamp(0, 60) as i64;
+                    let isha = isha.clamp(0, 60) as i64;
+                    let Some(storage) = &s.storage else {
+                        ui.set_mosque_editor_error("Saving is unavailable.".into());
+                        return;
+                    };
+                    let result = if id.is_empty() {
+                        let id = format!(
+                            "m{}.{}",
+                            now()
+                                .timestamp_nanos_opt()
+                                .unwrap_or_else(|| now().timestamp_millis()),
+                            s.mosques.len()
+                        );
+                        let mut profile = tawadu_core::mosques::MosqueProfile::new(id);
+                        profile.name = name.clone();
+                        profile.name_ar = name_ar.trim().to_string();
+                        profile.offsets.fajr = fajr;
+                        profile.offsets.dhuhr = dhuhr;
+                        profile.offsets.asr = asr;
+                        profile.offsets.maghrib = maghrib;
+                        profile.offsets.isha = isha;
+                        s.mosques.push(profile);
+                        storage
+                            .save_mosque(s.mosques.last().unwrap())
+                            .map_err(|error| error.to_string())
+                    } else {
+                        let mut found = false;
+                        if let Some(profile) = s
+                            .mosques
+                            .iter_mut()
+                            .find(|profile| profile.id == id.as_str())
+                        {
+                            profile.name = name.clone();
+                            profile.name_ar = name_ar.trim().to_string();
+                            profile.offsets.fajr = fajr;
+                            profile.offsets.dhuhr = dhuhr;
+                            profile.offsets.asr = asr;
+                            profile.offsets.maghrib = maghrib;
+                            profile.offsets.isha = isha;
+                            found = true;
+                        }
+                        if !found {
+                            return;
+                        }
+                        storage
+                            .save_mosque(
+                                s.mosques
+                                    .iter()
+                                    .find(|profile| profile.id == id.as_str())
+                                    .unwrap(),
+                            )
+                            .map_err(|error| error.to_string())
+                    };
+                    match result {
+                        Ok(()) => {
+                            ui.set_mosque_editor_open(false);
+                            ui.set_mosque_editor_error(SharedString::new());
+                            s.changed();
+                            apply_home(&ui, s);
+                            refresh_mosques_ui(&ui, s);
+                            let saved = s
+                                .i18n
+                                .tr("phase5-home-saved", None)
+                                .unwrap_or_else(|| "Saved".to_string());
+                            ui.set_status_message(saved.into());
+                        }
+                        Err(error) => {
+                            let mut args = fluent::FluentArgs::new();
+                            args.set("error", error);
+                            let msg = s
+                                .i18n
+                                .tr("phase5-home-save-failed", Some(&args))
+                                .unwrap_or_else(|| "Could not save the mosque.".to_string());
+                            ui.set_mosque_editor_error(msg.into());
+                        }
+                    }
+                }
+            },
+        );
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_cancel_mosque_editor(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_mosque_editor_open(false);
+                ui.set_mosque_editor_error(SharedString::new());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(&state);
+        ui.on_stop_playback(move || {
+            if let Some(ui) = weak.upgrade() {
+                stop_playback(&ui, &state);
             }
         });
     }
@@ -4473,6 +5107,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let weak = ui.as_weak();
         let state = Arc::clone(&state);
+        ui.on_set_time_format(move |key: SharedString| {
+            let format = match key.as_ref() {
+                "24" => TimeFormat::Hour24,
+                "12" => TimeFormat::Hour12,
+                _ => return,
+            };
+            let mut state = state.lock().unwrap();
+            state.settings.time_format = format;
+            if let Some(ui) = weak.upgrade() {
+                apply_settings(&ui, &state);
+                state.changed();
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(&state);
         ui.on_set_pre_alert(move |minutes: i32| {
             let mut state = state.lock().unwrap();
             state.settings.pre_alert_minutes = minutes.max(0) as u32;
@@ -4563,6 +5214,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return;
         };
         let guard = timer_state.lock().unwrap();
+        // The playback bar and the tray Stop item mirror the shared session;
+        // the tick also clears the bar when the plan's probed length ends.
+        let playback = guard.playback.lock().unwrap().clone();
+        let playing = playback.is_some();
+        if ui.get_playback_visible() != playing {
+            ui.set_playback_visible(playing);
+        }
+        if let Some(session) = &playback {
+            ui.set_playback_label(session.label.clone().into());
+            ui.set_playback_label_ar(session.label_ar.clone().into());
+        }
+        if let Some(tray) = &mut tray {
+            tray.set_playing(playing);
+        }
         let location = guard.location();
         let times = prayer::compute(
             location.local(now()).date_naive(),
@@ -4579,18 +5244,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Some((prayer, at)) => {
                     ui.set_next_name(prayer.name_en().to_owned().into());
                     ui.set_next_name_ar(prayer.name_ar().to_owned().into());
-                    if let Some(tray) = &tray {
-                        let _ = tray.set_tooltip(Some(tray::tooltip_text(Some((
+                    if let Some(tray) = &mut tray {
+                        tray.set_tooltip(Some(tray::tooltip_text(Some((
                             prayer.name_en(),
-                            &hhmm(&location, at),
+                            &hhmm(
+                                &location,
+                                at,
+                                guard.settings.time_format,
+                                guard.settings.language == Language::Arabic,
+                            ),
                         )))));
                     }
                     target = Some(at);
                 }
                 None => {
                     target = None;
-                    if let Some(tray) = &tray {
-                        let _ = tray.set_tooltip(Some(tray::tooltip_text(None)));
+                    if let Some(tray) = &mut tray {
+                        tray.set_tooltip(Some(tray::tooltip_text(None)));
                     }
                 }
             }
@@ -4682,8 +5352,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let state = Arc::clone(&state);
         ui.on_set_quiet_from(move |value: SharedString| {
-            if let Ok(time) = NaiveTime::parse_from_str(value.as_str(), "%H:%M") {
-                let mut state = state.lock().unwrap();
+            let mut state = state.lock().unwrap();
+            if let Some(time) = parse_time(
+                value.as_str(),
+                state.settings.time_format,
+                state.settings.language == Language::Arabic,
+            ) {
                 state.settings.notifications.quiet_from = time;
                 state.changed();
             }
@@ -4692,8 +5366,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let state = Arc::clone(&state);
         ui.on_set_quiet_to(move |value: SharedString| {
-            if let Ok(time) = NaiveTime::parse_from_str(value.as_str(), "%H:%M") {
-                let mut state = state.lock().unwrap();
+            let mut state = state.lock().unwrap();
+            if let Some(time) = parse_time(
+                value.as_str(),
+                state.settings.time_format,
+                state.settings.language == Language::Arabic,
+            ) {
                 state.settings.notifications.quiet_to = time;
                 state.changed();
             }
@@ -4753,6 +5431,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             else {
                 return;
             };
+            let (label, label_ar) = state
+                .i18n
+                .tr_both("audio-preview", None)
+                .unwrap_or_else(|| ("Preview".to_string(), "معاينة".to_string()));
+            begin_playback(
+                &state.playback,
+                &state.playback_id,
+                (label, label_ar),
+                &plan,
+                lib.packs(),
+            );
             engine.play(PlayRequest {
                 plan: plan.clone(),
                 volume: state.settings.athan_volume,
@@ -5165,6 +5854,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         engine.shutdown();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod iqamah_tests {
+    use super::*;
+
+    #[test]
+    fn next_iqamah_rolls_to_tomorrow_when_today_has_passed() {
+        let mut settings = Settings::default();
+        let mut mosque = tawadu_core::mosques::MosqueProfile::new("m1".into());
+        mosque.name = "Test".into();
+        mosque.offsets.fajr = 10;
+        settings.active_mosque = Some("m1".into());
+        settings.time_format = TimeFormat::Hour12;
+        settings.language = Language::English;
+        let mosques = vec![mosque];
+        let location = settings.location.resolve();
+        let today = location.local(Utc::now()).date_naive();
+        let today_times = prayer::compute(today, location.coordinates, &settings.config);
+        let isha = today_times.isha.expect("today's Isha");
+        let now = isha + chrono::Duration::hours(1);
+        let i18n = i18n::I18n::load().expect("catalogs load");
+        let text = next_iqamah_text(&location, &settings, &mosques, now, &i18n, &today_times)
+            .expect("a future iqamah is required");
+        assert!(text.contains("Fajr"), "got {text}");
+        assert!(text.contains(' ') && text.contains("AM"), "got {text}");
+    }
 }
 
 #[cfg(test)]
@@ -5947,6 +6663,8 @@ mod tests {
             mosque_write_pending: std::cell::RefCell::new(Vec::new()),
             library: None,
             engine: None,
+            playback: Arc::new(Mutex::new(None)),
+            playback_id: Arc::new(AtomicU64::new(0)),
             corpus: Some(Corpus::bundled().unwrap()),
             city_db: None,
             city_search: None,

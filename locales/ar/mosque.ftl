@@ -7,6 +7,7 @@ phase5-mosque-name = اسم المسجد
 phase5-mosque-name-ar = الاسم بالعربية (اختياري)
 phase5-mosque-name-required = أدخل اسماً للحفظ.
 phase5-mosque-offsets-heading = فروق الإقامة (بالدقائق بعد الأذان)
+phase5-mosque-offset-zero = 0 = بدون إقامة منفصلة
 phase5-mosque-offset-fajr = الفجر
 phase5-mosque-offset-dhuhr = الظهر
 phase5-mosque-offset-asr = العصر

@@ -86,6 +86,16 @@ pub enum Language {
     English,
 }
 
+/// Clock display convention. A pure presentation preference: prayer times are
+/// still computed in UTC/local civil time and only rendered through this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeFormat {
+    #[default]
+    Hour24,
+    Hour12,
+}
+
 /// A location in a form that can be serialised.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredLocation {
@@ -127,6 +137,10 @@ pub struct Settings {
     pub pre_alert_minutes: u32,
     pub theme: Theme,
     pub language: Language,
+    /// `serde(default)` so a settings blob written before this preference
+    /// existed loads as 24-hour instead of failing.
+    #[serde(default)]
+    pub time_format: TimeFormat,
     /// `serde(default)` so a settings blob written before autostart existed
     /// upgrades to OFF instead of falling back to defaults wholesale.
     #[serde(default)]
@@ -180,6 +194,7 @@ impl Default for Settings {
             pre_alert_minutes: 10,
             theme: Theme::default(),
             language: Language::default(),
+            time_format: TimeFormat::default(),
             start_at_login: false,
             athan_volume: 0.8,
             notifications: NotificationSettings::default(),
@@ -231,6 +246,14 @@ mod tests {
         let upgraded: Settings = serde_json::from_value(value).expect("old blob must load");
         assert!(!upgraded.start_at_login);
         assert_eq!(upgraded.location.name, Settings::default().location.name);
+    }
+
+    #[test]
+    fn time_format_defaults_to_hour24_for_older_blobs() {
+        let mut value = serde_json::to_value(Settings::default()).unwrap();
+        value.as_object_mut().unwrap().remove("time_format");
+        let upgraded: Settings = serde_json::from_value(value).expect("old blob must load");
+        assert_eq!(upgraded.time_format, TimeFormat::Hour24);
     }
 
     #[test]

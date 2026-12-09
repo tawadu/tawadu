@@ -62,6 +62,7 @@ export global AppI18n {
     in property <string> audio-stop: "Stop";
     in property <string> audio-trim: "Stop after";
     in property <string> audio-trim-none: "No trim";
+    in property <string> audio-trim-hint: "Maximum length. Use Stop to silence now.";
     in property <string> audio-value-unavailable: "Not available";
     in property <string> audio-voice-default: "Default";
     in property <string> audio-voice-empty-body: "Choose a pack for this event, or leave it on Default.";
@@ -134,6 +135,7 @@ export global AppI18n {
     in property <string> phase5-mosque-offset-isha: "Isha";
     in property <string> phase5-mosque-offset-maghrib: "Maghrib";
     in property <string> phase5-mosque-offsets-heading: "Iqamah offsets (minutes after the athan)";
+    in property <string> phase5-mosque-offset-zero: "0 = no separate iqamah";
     in property <string> phase5-mosque-remove-active-note: "This is the active mosque.";
     in property <string> phase5-mosque-remove-title: "Remove this mosque?";
     in property <string> phase5-notify-mosque-started: "The prayer has started at the mosque";
@@ -156,12 +158,20 @@ export global AppI18n {
     in property <string> phase5-settings-madhab: "Madhab";
     in property <string> phase5-settings-notifications-heading: "Notifications";
     in property <string> phase5-settings-pre-alert: "Pre-alert";
+    in property <string> phase5-settings-pre-alert-minutes: "Pre-alert (minutes)";
+    in property <string> phase5-settings-pre-alert-helper: "Sent before the call to prayer. 0 turns it off.";
+    in property <string> phase5-reminder-preview: "Next reminders";
+    in property <string> phase5-reminder-none: "No upcoming reminders";
+    in property <string> phase5-reminder-iqamah-helper: "At the start of prayer, after the adhan.";
+    in property <string> phase5-reminder-iqamah-uses: "Uses the active mosque";
+    in property <string> phase5-mosque-default: "Use as default mosque";
     in property <string> phase5-settings-quiet-hours: "Quiet hours";
     in property <string> phase5-settings-rounding: "Rounding";
     in property <string> phase5-settings-save: "Save";
     in property <string> phase5-settings-start-at-login: "Start at login";
     in property <string> phase5-settings-system: "System";
     in property <string> phase5-settings-theme: "Theme";
+    in property <string> phase5-time-format: "Time format";
     in property <string> s-city-results-cap: "";
     in property <string> s-credits-code-sentence: "";
 }
@@ -916,11 +926,29 @@ export component MainWindow inherits Window {
     in property <string> next_name_ar;
     in property <string> countdown;
     in property <string> next_iqamah;
-    in property <string> next_iqamah_caption;
-    in property <string> next_iqamah_caption_ar;
+        in property <bool> next_iqamah_empty: false;
+        in property <string> next_iqamah_caption;
+        in property <string> next_iqamah_caption_ar;
+        in property <string> reminder_preview: "";
+        in property <string> iqamah_helper: "";
+        in property <bool> legacy_iqamah_active: false;
     // ---- Phase 5 mosques (Prism §4, Quill §4.2) ----
     in property <[MosqueProfile]> mosques;
     in-out property <string> editing_mosque;
+    in property <bool> playback-visible: false;
+    in property <string> playback-label: "";
+    in property <string> playback-label-ar: "";
+    in-out property <bool> mosque-editor-open: false;
+    in-out property <string> mosque-editor-id: "";
+    in-out property <string> mosque-editor-name: "";
+    in-out property <string> mosque-editor-name-ar: "";
+    in-out property <int> mosque-editor-fajr: 0;
+    in-out property <int> mosque-editor-dhuhr: 0;
+    in-out property <int> mosque-editor-asr: 0;
+    in-out property <int> mosque-editor-maghrib: 0;
+    in-out property <int> mosque-editor-isha: 0;
+    in-out property <string> mosque-editor-title: "";
+    in-out property <string> mosque-editor-error: "";
     in property <string> mosque_remove_confirm;
     in property <bool> mosque_name_hint;
     in property <string> mosque_remove_body;
@@ -1008,7 +1036,9 @@ export component MainWindow inherits Window {
     in property <[OptionRow]> theme_options;
     in property <string> selected_theme;
     in property <[OptionRow]> language_options;
-    in property <string> selected_language;
+        in property <string> selected_language;
+        in property <[OptionRow]> time_format_options;
+        in property <string> selected_time_format;
     in property <int> pre_alert_minutes;
     in property <int> iqamah_fajr;
     in property <int> iqamah_dhuhr;
@@ -1079,6 +1109,10 @@ export component MainWindow inherits Window {
     callback set-mosque-offset(string, string, int);
     callback remove-mosque(string);
     callback edit-mosque(string);
+    callback open-mosque-editor(string);
+        callback promote-default-mosque();
+        callback save-mosque-editor(string, string, string, int, int, int, int, int);
+    callback cancel-mosque-editor();
     callback cancel-mosque-remove();
     callback done-editing();
     callback set-high-lat(string);
@@ -1101,6 +1135,7 @@ export component MainWindow inherits Window {
     callback set-rounding(string);
     callback set-theme(string);
     callback set-language(string);
+    callback set-time-format(string);
     callback set-pre-alert(int);
     callback set-iqamah(string, int);
     callback set-notif-kind(string, bool);
@@ -1112,6 +1147,7 @@ export component MainWindow inherits Window {
     callback import-pack-file();
     callback import-pack-folder();
     callback preview-pack(string);
+    callback stop-playback();
     callback remove-pack(string);
     callback show-attribution(string);
     callback pick-event-voice(string, string);
@@ -1329,13 +1365,18 @@ export component MainWindow inherits Window {
                             color: Palette.ink-muted;
                         }
                         if (next_iqamah_caption_ar != "") : Text {
-                            text: next_iqamah_caption_ar;
-                            font-size: 11px;
-                            color: Palette.ink-muted;
-                            horizontal-alignment: end;
-                        }
-                    }
-                }
+                                                    text: next_iqamah_caption_ar;
+                                                    font-size: 11px;
+                                                    color: Palette.ink-muted;
+                                                    horizontal-alignment: end;
+                                                }
+                                                if (next_iqamah_empty) : Action {
+                                                    label: "+ " + AppI18n.phase5-mosque-add;
+                                                    primary: true;
+                                                    triggered => { open-mosque-editor(""); }
+                                                }
+                                            }
+                                        }
 
                 Rectangle {
                     background: Palette.surface;
@@ -1636,13 +1677,18 @@ export component MainWindow inherits Window {
                             horizontal-alignment: right;
                         }
                         if (next_iqamah_caption_ar == "" && next_iqamah_caption != "") : Text {
-                            text: next_iqamah_caption;
-                            font-size: 11px;
-                            color: Palette.ink-muted;
-                            horizontal-alignment: right;
-                        }
-                    }
-                }
+                                                    text: next_iqamah_caption;
+                                                    font-size: 11px;
+                                                    color: Palette.ink-muted;
+                                                    horizontal-alignment: right;
+                                                }
+                                                if (next_iqamah_empty) : Action {
+                                                    label: "+ " + AppI18n.phase5-mosque-add;
+                                                    primary: true;
+                                                    triggered => { open-mosque-editor(""); }
+                                                }
+                                            }
+                                        }
 
                 Rectangle {
                     background: Palette.surface;
@@ -1779,7 +1825,7 @@ export component MainWindow inherits Window {
                                 }
                                 if (editing_mosque != m.id && mosque_remove_confirm != m.id) : HorizontalLayout {
                                     spacing: 8px;
-                                    Action { label: AppI18n.phase5-mosque-edit; primary: false; triggered => { edit-mosque(m.id); } }
+                                    Action { label: AppI18n.phase5-mosque-edit; primary: false; triggered => { open-mosque-editor(m.id); } }
                                     Action { label: AppI18n.audio-remove-pack; primary: false; triggered => { remove-mosque(m.id); } }
                                 }
                                 if (mosque_remove_confirm == m.id) : VerticalLayout {
@@ -1839,7 +1885,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        Action { label: "+ " + AppI18n.phase5-mosque-add; primary: mosques.length == 0; triggered => { add-mosque(); } }
+                        Action { label: "+ " + AppI18n.phase5-mosque-add; primary: true; triggered => { open-mosque-editor(""); } }
                     }
                 }
 
@@ -1849,37 +1895,54 @@ export component MainWindow inherits Window {
                     border-width: 1px;
                     border-radius: Palette.radius;
                     Section { title: AppI18n.phase5-settings-alerts-heading;
-                        Stepper {
-                            label: AppI18n.phase5-settings-pre-alert;
-                            value: pre_alert_minutes;
-                            changed(next) => { set-pre-alert(next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-fajr;
-                            value: iqamah_fajr;
-                            changed(next) => { set-iqamah("fajr", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-dhuhr;
-                            value: iqamah_dhuhr;
-                            changed(next) => { set-iqamah("dhuhr", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-asr;
-                            value: iqamah_asr;
-                            changed(next) => { set-iqamah("asr", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-maghrib;
-                            value: iqamah_maghrib;
-                            changed(next) => { set-iqamah("maghrib", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-isha;
-                            value: iqamah_isha;
-                            changed(next) => { set-iqamah("isha", next); }
-                        }
-                    }
+                                            Toggle {
+                                                label: AppI18n.phase5-settings-pre-alert;
+                                                on: notif_pre_alert;
+                                                toggled(on) => { set-notif-kind("pre_alert", on); }
+                                            }
+                                            Stepper {
+                                                label: AppI18n.phase5-settings-pre-alert-minutes;
+                                                value: pre_alert_minutes;
+                                                changed(next) => { set-pre-alert(next); }
+                                            }
+                                            Text {
+                                                text: AppI18n.phase5-settings-pre-alert-helper;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                            }
+                                            Toggle {
+                                                label: AppI18n.audio-event-iqamah;
+                                                on: notif_iqamah;
+                                                toggled(on) => { set-notif-kind("iqamah", on); }
+                                            }
+                                            Text {
+                                                text: iqamah_helper;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            Text {
+                                                text: AppI18n.phase5-reminder-preview;
+                                                font-size: 12px;
+                                                font-weight: 600;
+                                                color: Palette.ink;
+                                            }
+                                            if (reminder_preview != "") : Text {
+                                                text: reminder_preview;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            if (reminder_preview == "") : Text {
+                                                text: AppI18n.phase5-reminder-none;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                        }
                 }
             }
             VerticalLayout {
@@ -2031,11 +2094,17 @@ export component MainWindow inherits Window {
                             picked(value) => { set-theme(value); }
                         }
                         Segmented {
-                            label: AppI18n.phase5-settings-language;
-                            options: language_options;
-                            selected: selected_language;
-                            picked(value) => { set-language(value); }
-                        }
+                                                    label: AppI18n.phase5-settings-language;
+                                                    options: language_options;
+                                                    selected: selected_language;
+                                                    picked(value) => { set-language(value); }
+                                                }
+                                                Segmented {
+                                                    label: AppI18n.phase5-time-format;
+                                                    options: time_format_options;
+                                                    selected: selected_time_format;
+                                                    picked(value) => { set-time-format(value); }
+                                                }
                         Toggle {
                             label: AppI18n.phase5-settings-start-at-login;
                             on: start_at_login;
@@ -2254,11 +2323,17 @@ export component MainWindow inherits Window {
                             picked(value) => { set-theme(value); }
                         }
                         Segmented {
-                            label: AppI18n.phase5-settings-language;
-                            options: language_options;
-                            selected: selected_language;
-                            picked(value) => { set-language(value); }
-                        }
+                                                    label: AppI18n.phase5-settings-language;
+                                                    options: language_options;
+                                                    selected: selected_language;
+                                                    picked(value) => { set-language(value); }
+                                                }
+                                                Segmented {
+                                                    label: AppI18n.phase5-time-format;
+                                                    options: time_format_options;
+                                                    selected: selected_time_format;
+                                                    picked(value) => { set-time-format(value); }
+                                                }
                         Toggle {
                             label: AppI18n.phase5-settings-start-at-login;
                             on: start_at_login;
@@ -2411,7 +2486,7 @@ export component MainWindow inherits Window {
                                 }
                                 if (editing_mosque != m.id && mosque_remove_confirm != m.id) : HorizontalLayout {
                                     spacing: 8px;
-                                    Action { label: AppI18n.phase5-mosque-edit; primary: false; triggered => { edit-mosque(m.id); } }
+                                    Action { label: AppI18n.phase5-mosque-edit; primary: false; triggered => { open-mosque-editor(m.id); } }
                                     Action { label: AppI18n.audio-remove-pack; primary: false; triggered => { remove-mosque(m.id); } }
                                 }
                                 if (mosque_remove_confirm == m.id) : VerticalLayout {
@@ -2471,7 +2546,7 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
-                        Action { label: "+ " + AppI18n.phase5-mosque-add; primary: mosques.length == 0; triggered => { add-mosque(); } }
+                        Action { label: "+ " + AppI18n.phase5-mosque-add; primary: true; triggered => { open-mosque-editor(""); } }
                     }
                 }
 
@@ -2481,37 +2556,54 @@ export component MainWindow inherits Window {
                     border-width: 1px;
                     border-radius: Palette.radius;
                     Section { title: AppI18n.phase5-settings-alerts-heading;
-                        Stepper {
-                            label: AppI18n.phase5-settings-pre-alert;
-                            value: pre_alert_minutes;
-                            changed(next) => { set-pre-alert(next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-fajr;
-                            value: iqamah_fajr;
-                            changed(next) => { set-iqamah("fajr", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-dhuhr;
-                            value: iqamah_dhuhr;
-                            changed(next) => { set-iqamah("dhuhr", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-asr;
-                            value: iqamah_asr;
-                            changed(next) => { set-iqamah("asr", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-maghrib;
-                            value: iqamah_maghrib;
-                            changed(next) => { set-iqamah("maghrib", next); }
-                        }
-                        Stepper {
-                            label: AppI18n.phase5-mosque-offset-isha;
-                            value: iqamah_isha;
-                            changed(next) => { set-iqamah("isha", next); }
-                        }
-                    }
+                                            Toggle {
+                                                label: AppI18n.phase5-settings-pre-alert;
+                                                on: notif_pre_alert;
+                                                toggled(on) => { set-notif-kind("pre_alert", on); }
+                                            }
+                                            Stepper {
+                                                label: AppI18n.phase5-settings-pre-alert-minutes;
+                                                value: pre_alert_minutes;
+                                                changed(next) => { set-pre-alert(next); }
+                                            }
+                                            Text {
+                                                text: AppI18n.phase5-settings-pre-alert-helper;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                            }
+                                            Toggle {
+                                                label: AppI18n.audio-event-iqamah;
+                                                on: notif_iqamah;
+                                                toggled(on) => { set-notif-kind("iqamah", on); }
+                                            }
+                                            Text {
+                                                text: iqamah_helper;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            Text {
+                                                text: AppI18n.phase5-reminder-preview;
+                                                font-size: 12px;
+                                                font-weight: 600;
+                                                color: Palette.ink;
+                                            }
+                                            if (reminder_preview != "") : Text {
+                                                text: reminder_preview;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            if (reminder_preview == "") : Text {
+                                                text: AppI18n.phase5-reminder-none;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                        }
                 }
             }
                 }
@@ -3764,4 +3856,202 @@ export component MainWindow inherits Window {
             }
         }
     }
+    // ---- P0 playback bar: one visible Stop for the whole app ----
+    if (playback-visible) : Rectangle {
+        width: 440px;
+        height: 56px;
+        x: (parent.width - 440px) / 2;
+        y: parent.height - 72px;
+        background: Palette.surface;
+        border-color: Palette.accent;
+        border-width: 1px;
+        border-radius: Palette.radius;
+        HorizontalLayout {
+            padding: 8px;
+            spacing: 8px;
+            VerticalLayout {
+                spacing: 0px;
+                if (!AppI18n.rtl) : Text {
+                    text: playback-label;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                }
+                if (AppI18n.rtl) : Text {
+                    text: playback-label-ar;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle { }
+            Action {
+                label: AppI18n.audio-stop;
+                primary: true;
+                triggered => { stop-playback(); }
+            }
+        }
+    }
+
+    // ---- P0 mosque editor: a focused dialog, always reachable ----
+    if (mosque-editor-open) : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Palette.bg;
+        Rectangle {
+            width: 480px;
+            height: 540px;
+            x: (parent.width - 480px) / 2;
+            y: (parent.height - 540px) / 2;
+            background: Palette.surface;
+            border-color: Palette.border;
+            border-width: 1px;
+            border-radius: Palette.radius;
+            VerticalLayout {
+                padding: 20px;
+                spacing: 8px;
+                Text {
+                    text: mosque-editor-title;
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Palette.ink;
+                }
+                Text {
+                    text: AppI18n.phase5-mosque-name;
+                    font-size: 12px;
+                    color: Palette.ink-muted;
+                }
+                TextInput {
+                    width: 440px;
+                    height: 34px;
+                    text <=> mosque-editor-name;
+                    font-size: 14px;
+                    color: Palette.ink;
+                                    }
+                                    Text {
+                                        text: AppI18n.phase5-mosque-name-ar;
+                    font-size: 12px;
+                    color: Palette.ink-muted;
+                }
+                TextInput {
+                    width: 440px;
+                    height: 34px;
+                    text <=> mosque-editor-name-ar;
+                    font-size: 14px;
+                    color: Palette.ink;
+                                    }
+                                    Text {
+                                        text: AppI18n.phase5-mosque-offsets-heading;
+                    font-size: 12px;
+                    color: Palette.ink-muted;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: AppI18n.phase5-mosque-offset-zero;
+                    font-size: 10px;
+                    color: Palette.ink-muted;
+                }
+                Stepper {
+                    label: AppI18n.phase5-mosque-offset-fajr;
+                    value: mosque-editor-fajr;
+                    step: 1;
+                    min-value: 0;
+                    max-value: 60;
+                    changed(v) => { mosque-editor-fajr = v; }
+                }
+                Stepper {
+                    label: AppI18n.phase5-mosque-offset-dhuhr;
+                    value: mosque-editor-dhuhr;
+                    step: 1;
+                    min-value: 0;
+                    max-value: 60;
+                    changed(v) => { mosque-editor-dhuhr = v; }
+                }
+                Stepper {
+                    label: AppI18n.phase5-mosque-offset-asr;
+                    value: mosque-editor-asr;
+                    step: 1;
+                    min-value: 0;
+                    max-value: 60;
+                    changed(v) => { mosque-editor-asr = v; }
+                }
+                Stepper {
+                    label: AppI18n.phase5-mosque-offset-maghrib;
+                    value: mosque-editor-maghrib;
+                    step: 1;
+                    min-value: 0;
+                    max-value: 60;
+                    changed(v) => { mosque-editor-maghrib = v; }
+                }
+                Stepper {
+                    label: AppI18n.phase5-mosque-offset-isha;
+                    value: mosque-editor-isha;
+                    step: 1;
+                    min-value: 0;
+                    max-value: 60;
+                    changed(v) => { mosque-editor-isha = v; }
+                }
+                if (mosque-editor-error != "") : Text {
+                    text: mosque-editor-error;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: Palette.ink;
+                    wrap: word-wrap;
+                }
+                if (!AppI18n.rtl) : HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle { horizontal-stretch: 1; }
+                    Action {
+                        label: AppI18n.audio-cancel;
+                        primary: false;
+                        triggered => { cancel-mosque-editor(); }
+                    }
+                    Action {
+                        label: AppI18n.phase5-settings-save;
+                        primary: true;
+                        triggered => {
+                            save-mosque-editor(
+                                mosque-editor-id,
+                                mosque-editor-name,
+                                mosque-editor-name-ar,
+                                mosque-editor-fajr,
+                                mosque-editor-dhuhr,
+                                mosque-editor-asr,
+                                mosque-editor-maghrib,
+                                mosque-editor-isha,
+                            );
+                        }
+                    }
+                }
+                if (AppI18n.rtl) : HorizontalLayout {
+                    spacing: 8px;
+                    Action {
+                        label: AppI18n.phase5-settings-save;
+                        primary: true;
+                        triggered => {
+                            save-mosque-editor(
+                                mosque-editor-id,
+                                mosque-editor-name,
+                                mosque-editor-name-ar,
+                                mosque-editor-fajr,
+                                mosque-editor-dhuhr,
+                                mosque-editor-asr,
+                                mosque-editor-maghrib,
+                                mosque-editor-isha,
+                            );
+                        }
+                    }
+                    Action {
+                        label: AppI18n.audio-cancel;
+                        primary: false;
+                        triggered => { cancel-mosque-editor(); }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+
 }

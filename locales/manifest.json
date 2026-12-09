@@ -9,25 +9,25 @@
     "phase5-ramadan-restore-theme": "superseded by phase5-ramadan-confirm-off-body (N7)"
   },
   "counts": {
-    "total": 608,
+    "total": 618,
     "en": {
-      "common": 43,
-      "audio": 55,
+      "common": 46,
+      "audio": 56,
       "athkar": 44,
       "city": 35,
       "highlat": 33,
-      "mosque": 25,
+      "mosque": 26,
       "calendar": 44,
       "credits": 13,
       "home": 12
     },
     "ar": {
-      "common": 43,
-      "audio": 55,
+      "common": 46,
+      "audio": 56,
       "athkar": 44,
       "city": 35,
       "highlat": 33,
-      "mosque": 25,
+      "mosque": 26,
       "calendar": 44,
       "credits": 13,
       "home": 12
@@ -125,6 +125,7 @@
     "audio-stop",
     "audio-title",
     "audio-trim",
+    "audio-trim-hint",
     "audio-trim-none",
     "audio-trim-seconds",
     "audio-value-unavailable",
@@ -275,6 +276,7 @@
     "phase5-mosque-offset-fajr",
     "phase5-mosque-offset-isha",
     "phase5-mosque-offset-maghrib",
+    "phase5-mosque-offset-zero",
     "phase5-mosque-offsets-heading",
     "phase5-mosque-remove",
     "phase5-mosque-remove-active-note",
@@ -337,6 +339,9 @@
     "phase5-settings-theme-plaster",
     "phase5-settings-theme-ramadan",
     "phase5-settings-warn-corrupt",
-    "phase5-settings-warn-failed"
+    "phase5-settings-warn-failed",
+    "phase5-time-12h",
+    "phase5-time-24h",
+    "phase5-time-format"
   ]
 }

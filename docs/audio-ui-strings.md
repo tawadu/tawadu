@@ -36,7 +36,7 @@
 
 1. **One script per string.** Arabic and Latin never share one string, and never
    share one rendered run. This is the Slint bidi rule already recorded in
-   `HANDOFF.md` §6 and `ui/main.slint`; it carries into Fluent unchanged.
+   `docs/architecture.md` (Slint UI notes) and `ui/main.slint`; it carries into Fluent unchanged.
 2. **Placeholders carry the Latin.** Every Latin token — a file name, an SPDX id,
    a number, a reciter name, a source URL — arrives as `{ $placeholder }` and is
    rendered in **its own run**. An Arabic catalogue value therefore never
@@ -129,8 +129,9 @@ column is pure English. `{ $… }` marks a placeholder (§5).
 | `audio-mode` | Playback mode | أسلوب التشغيل | segmented control |
 | `audio-mode-sequential` | Sequential | متسلسل | |
 | `audio-mode-shuffle` | Shuffle | عشوائي | |
-| `audio-trim` | Stop after | إيقاف بعد | the user's original ask: cut the athan at a chosen length |
+| `audio-trim` | Auto-stop after | إيقاف تلقائي بعد | the user's original ask: cut the athan at a chosen length; a maximum, not the only stop |
 | `audio-trim-none` | No trim | بلا قص | `stop_after_ms = 0` |
+| `audio-trim-hint` | Maximum length. Use Stop to silence now. | أقصى مدة. استخدم الإيقاف لكتم الصوت الآن. | caption under the trim stepper |
 | `audio-trim-seconds` | see plural below | see plural below | unit for the trim value |
 | `audio-preview` | Preview | معاينة | plays the selection with the current settings |
 | `audio-play` | Play | تشغيل | |
