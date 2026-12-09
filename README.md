@@ -21,7 +21,7 @@ macOS and Linux builds are on the roadmap (CI builds them; not yet signed/notari
 
 ## What it is
 
-Tawadu is a cross-platform desktop app (Windows, macOS, Linux) built in **Rust** with a **Slint** interface. It is offline-first: prayer times are computed on your machine, the adhan and athkar audio live on your disk, and nothing is sent anywhere. Arabic and English, fully localized and right-to-left where Arabic.
+Tawadu is a cross-platform desktop app (Windows, macOS, Linux) built in **Rust** with a **Slint** interface. It is offline-first: prayer times are computed on your machine, the adhan audio ships with the app (and you can import your own voice packs), and nothing is sent anywhere. Arabic and English, fully localized and right-to-left where Arabic.
 
 The design identity lives in [`design/`](design/) — see [`design/brand.md`](design/brand.md) and the interactive [`design/style-guide.html`](design/style-guide.html).
 
@@ -30,11 +30,11 @@ The design identity lives in [`design/`](design/) — see [`design/brand.md`](de
 ## Features
 
 - **Prayer times** — all major methods (incl. Umm al-Qura), Hanafi/Shafi Asr, high-latitude rules, per-prayer adjustments, DST-safe timezones. Honest `—` when the sun doesn't rise/set (polar night / midnight sun) — never a fabricated time.
-- **Countdown** — live `HH:MM:SS` to the next prayer, tray tooltip, mini-mode.
-- **Iqamah** — per-prayer offsets and a separate iqamah alert; mosque profiles.
-- **Athan** — per-prayer voices, volume, fade, output device, full/short/Fajr variants, plus a **voice-pack editor** (trim, fade, sequence, shuffle).
-- **Athkar** — morning/evening/sleep/after-prayer sets, random or sequential, word-by-word audio, tasbih counter, memorisation, share-as-card.
-- **More** — Hijri calendar (dual numbering), Ramadan mode, monthly timetable, dua & 99 names, Qibla, themes (Plaster/Ink/Ramadan), backup.
+- **Countdown** — live `HH:MM:SS` to the next obligatory prayer, in the window and in the tray tooltip.
+- **Iqamah** — per-prayer offsets, a separate iqamah alert, and mosque profiles with a dedicated editor (name, per-prayer offsets, default mosque).
+- **Athan** — per-prayer voices, volume, fade, full/short/Fajr variants, plus a **voice-pack editor** (trim with a maximum length and a one-click Stop, fade, sequence, shuffle) and pack import/export.
+- **Athkar** — 132 morning/evening/sleep/after-prayer categories, random or sequential, with per-item repeat tracking and completion state.
+- **More** — Hijri calendar (dual Gregorian/Hijri numbering), Ramadan mode, themes (Plaster/Ink/Ramadan), and a headless CLI (`tawadu times`, `tawadu cities`).
 - **Honest by design** — missing translations fall back gracefully, broken audio shows "not available", a corrupt settings file falls back to defaults calmly, and a bad pack shows *why* it failed (never a generic error).
 
 ---
@@ -67,13 +67,14 @@ A quiet, warm, spacious identity — the mark abstracts the mihrab niche and the
 
 | | |
 |---|---|
-| Core (prayer, qibla, hijri, locations, scheduler, storage, CLI) | **done** |
+| Core (prayer, hijri, locations, scheduler, storage, CLI; qibla as a library module) | **done** |
 | Home + settings surfaces, notifications + tray | **done** (merged) |
-| Audio (packs, trim/fade/sequence, import) | **built** |
+| Audio (packs, trim/fade/sequence/shuffle, import/export) | **built** |
 | Coverage (city picker, high-latitude honesty, Ramadan, calendar) | **built** |
-| i18n + RTL (Fluent en/ar, 608 keys, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
+| i18n + RTL (Fluent en/ar, 309 keys per locale — full parity, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
+| Phase 6.5 clarity (immediate stop ✓, time format ✓, mosque editor ✓, reminder preview ✓; settings IA, athkar session, sound master-detail next) | **in progress** — see [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md) |
 | Packaging (Windows installer + portable) | **released v0.1.2** — installer + portable zip in [Releases](../../releases/latest) |
-| Tests | workspace suite green (core + audio + app + tray); `fmt` + `clippy -D warnings` + CI ×3 green |
+| Tests | 321 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green |
 
 The plan of record — phases, pitfalls, known debt and open decisions — is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

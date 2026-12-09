@@ -18,12 +18,14 @@ it beautiful and widely available.
   a 28-city database with IANA timezones, a day timeline (prayers, iqamah offsets,
   pre-alerts, athkar windows), typed settings and SQLite persistence, and a CLI
   (`tawadu times`, `tawadu cities`).
-- **Shell (`tawadu-app`)** — a Slint home surface: countdown, next iqamah, athkar
-  card, today's list, live tick, persisted settings.
+- **Shell (`tawadu-app`)** — Slint home + settings surfaces, tray + notifications
+  with in-app banner fallback, voice packs (import, trim/fade/sequence/shuffle),
+  mosque profiles with a dedicated editor, Hijri calendar + Ramadan mode, themes,
+  en/ar Fluent with RTL, live tick, persisted settings.
 - **CI** — fmt, clippy `-D warnings` and tests on ubuntu / windows / macOS.
 - **Brand** — logo, style guide, themes, banners (`design/`).
-- **309 tests** (124 core + 107 audio + 77 app + 1 tray lifecycle), including a
-   polar-day case, a far-east
+- **321 tests** (132 core + 108 audio + 81 app incl. tray lifecycle), including a
+  polar-day case, a far-east
   UTC-anchoring case, a sleep/wake sweep proving the athan is not dropped, and
   proof that a corrupt settings blob is *not* mistaken for a fresh install.
 
@@ -34,13 +36,13 @@ it beautiful and widely available.
 | ~~1~~ | ~~No settings screen~~ | **Done** — settings surface + SQLite write path, verified end to end |
 | ~~2~~ | ~~Athkar card is hardcoded~~ | **Done** — Phase 4 athkar engine + view (real sets, counter, scripture) |
 | 3 | Iqamah offsets default to `0` | No iqamah events are ever scheduled |
-| ~~4~~ | ~~Tray~~ **Done** — PR #1 merged (3f0b578); autostart in progress | Close-to-tray verified: all three alerts fire while hidden, CI ×3 green |
+| ~~4~~ | ~~Tray~~ **Done** — PR #1 merged (3f0b578); autostart done (opt-in, reconciled at startup) | Close-to-tray verified: all three alerts fire while hidden, CI ×3 green |
 | ~~5~~ | ~~`tawadu-audio` is an empty skeleton~~ | **Done** — Phase 3 engine (3.3k LOC: packs, import, trim/fade/sequence, routing); no bundled voice packs yet, so audio stays silent until a pack is imported |
 | ~~6~~ | ~~Strings are hardcoded in `.slint`~~ | **Done** — Phase 6B: Fluent en/ar (618 keys: 309 per language) + RTL; Windows visual gate pass, macOS/Linux shaping flagged (T6) |
 | 7 | 28 bundled cities; full GeoNames set still to come | Search and GPS are in; the bundled list is still small |
 | ~~8~~ | ~~Storage errors swallowed with `.ok()`~~ | **Done** — `LoadOutcome` separates fresh / corrupt / failed, and the UI says so |
 | 9 | Performance budgets unmeasured | We cannot claim the numbers in the plan — **partly closed:** the two UI-thread budgets (city search, mosque writes) are measured with targets in [`phase6-performance-budgets.md`](phase6-performance-budgets.md); idle CPU, memory, cold start and athan latency remain open |
-| 10 | No packaging | Nothing to hand to a non-developer |
+| ~~10~~ | ~~No packaging~~ | **Done** — Windows installer + portable zip released v0.1.2 ([Releases](https://github.com/tawadu/tawadu/releases)); macOS/Linux CI builds unsigned |
 
 ---
 
@@ -179,7 +181,14 @@ user in Tromsø in June is told the truth rather than shown a fabricated sunrise
 **Exit:** an installer exists for each platform, the budgets are measured, and
 the Arabic UI is verified on real machines.
 
-### Phase 6.5 — Clarity and flow (proposed)
+### Phase 6.5 — Clarity and flow (in progress)
+
+**Status: P0 + Phase 1 landed (`ff4f757`, 2026-12-09).** Immediate playback stop
+(in-app + tray), mosque editor with a default-mosque action, reminder preview,
+12/24-hour time format (`TimeFormat`, serde default 24h); en/ar regenerated
+(309 keys each, full parity). **Next:** Phase 2 — settings IA + one save model +
+iqamah migration; Phase 3 — athkar session; Phase 4 — sound master-detail;
+Phase 5 — polish + v0.2.0.
 
 A focused desktop UX pass before mobile: stop the athan immediately with one
 action, make Add Mosque actually work and be visible, remove duplicate iqamah
@@ -251,25 +260,19 @@ Do not start this before Phase 6 is done.
 
 ## 7. Immediate next steps
 
-Phase 2's engine is built and verified; **Phase 2 is not closed** — see gap #4.
+Phase 2 (engine + tray) is closed — PR #1 merged, exit verified (gap #4).
+Phase 6B (i18n/RTL) passed the Windows visual gate. Packaging released v0.1.2.
 
-1. ~~**Single-instance first.**~~ **Done** — a second launch exits at once, and the
-   CLI still runs alongside a live GUI. (The handle is deliberately leaked: dropping
-   it releases the lock.)
-2. ~~**Notification controls UI**~~ **Done** — five per-kind switches plus quiet hours
-   are on screen and reach `NotificationSettings`.
-3. ~~**Surface storage errors**~~ **Done** — see gap #8.
-4. **Tray — implemented, pending exit test.** The "no close hook" premise was a false
-   negative (the previous team grepped only the `slint` facade crate). Slint 1.19
-   exposes `Window::on_close_requested` publicly; the missing piece is a
-   `KeepAlive` so hiding the last window does not quit the loop. Unanimous panel
-   (Forge/Sentinel/Prism, 2026-11-19) chose option (c): public close hook +
-   KeepAlive + `tray-icon`/`muda`. See [`adr/0002-tray-close-to-tray.md`](adr/0002-tray-close-to-tray.md)
-   for evidence and the binding conditions (banner floor while hidden, AUMID,
-   Linux fallback, component lifetime).
-5. **Autostart** (opt-in, off by default).
-6. Only then Phase 3, audio. An athan with no tray and no mute is an app you cannot
-   silence — the exact complaint this project exists to fix.
+1. ~~**Phase 6.5 P0 + Phase 1**~~ — **landed (`ff4f757`):** immediate stop,
+   mosque editor, reminder preview, 12/24h time format.
+2. **Phase 6.5 Phase 2** — settings IA (two-pane), one save model, iqamah
+   migration + default mosque, home empty state. The migration is the risk
+   (plan §7.3).
+3. **Phase 6.5 Phases 3–4** — athkar session (auto-advance, completion),
+   sound master-detail (layout-stability is the point).
+4. **Phase 6.5 Phase 5** — RTL/a11y pass, copy review, screenshots, v0.2.0.
+5. **T4 first-run + about/licences page** (Phase 6 task 6) — still open.
+6. Remaining perf budgets (idle CPU, memory, cold start, athan latency) — gap #9.
 
 ### Found in review, 2026-11-18
 
