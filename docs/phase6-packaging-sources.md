@@ -12,7 +12,7 @@
 > listed verbatim in § Sources.
 >
 > Rule from `docs/attribution.md`: **no licence entry → do not bundle.**
-> Rule from `PIPELINE.md`: offline-first, no telemetry, MIT code with bundled
+> Standing rules: offline-first, no telemetry, MIT code with bundled
 > assets under their own licences.
 
 ---
@@ -252,7 +252,7 @@ the packaged starter pack.
   comparison table and the EV note) was returned in full and is quoted here. [5]
 - **The Mac App Store path is out of scope** — it changes sandboxing, review
   and update mechanics and was not researched beyond Apple's comparison table. [8]
-- **MoIA** is not re-raised; its clearance is recorded in `HANDOFF.md` §4.
+- **MoIA** is not re-raised; its clearance is recorded in `docs/attribution.md`.
 
 ---
 

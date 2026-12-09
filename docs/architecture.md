@@ -70,6 +70,44 @@ Auckland) steps back, and one that belongs to the next day steps forward.
 | File dialogs | `rfd` | |
 | Hotkeys | `global-hotkey` | X11 caveat on Linux |
 
+## Slint UI notes (learned the hard way)
+
+- **A `Text` inside a fixed-height `Rectangle` must set `height: parent.height`**;
+  `vertical-alignment: center` alone centres within the text's own box and glyphs sit
+  high.
+- **Arabic and Latin never share one `text:` string.** Bidi reorders them (a hijri
+  date rendered as `Riyadh · 1448 جمادى الآخرة 8 · الرياض`). Use separate `Text` runs.
+- **A `Rectangle` outside a layout with no `height` fills its parent** — that is how
+  the banner once became a 360×620 slab.
+- **Layouts default to `alignment: Stretch`**, so a short column's cards inflate to a
+  tall column's height. Set `alignment: start` when you want natural heights.
+- **A `global` declared in an *imported* file is inlined away** and unreachable from
+  Rust. Declare it in the compiled root (`ui/main.slint`) to get a `global_*` accessor.
+- **Component definitions must precede their use** in the file.
+- Callbacks take **unnamed** parameters; `component X extends Y` → `inherits Y`;
+  `TextInput.edited` takes **no arguments** and you read `self.text`; use `SharedString`
+  in callback closures; callbacks must be registered on the **strong** handle while
+  closures capture a `Weak`.
+- The settings page is inside a `Flickable` because the cards outgrow the window.
+
+## Controlled clock (testing notifications)
+
+All env vars are off by default; the app reads them at startup.
+
+| Var | Effect |
+|---|---|
+| `TAWADU_DEBUG_NOW` | RFC 3339 base instant; advances in real time from process start |
+| `TAWADU_DEBUG_TIME_SCALE` | multiplies elapsed real time (e.g. `12` = 60 s behaves as 12 min) |
+| `TAWADU_DEBUG_BANNER_MS` | overrides the 8 s banner auto-hide |
+| `TAWADU_DEBUG_AUTOCLOSE_MS` | dispatches a real `CloseRequested` after N ms (tray regression test) |
+| `TAWADU_DEBUG_AUTOQUIT_MS` | calls `quit_event_loop()` after N ms; flushes pending debounced save |
+| `TAWADU_DEBUG_TOUCH_SETTING_MS` | mutates `pre_alert_minutes` via the normal change path after N ms (debounce durability test) |
+| `TAWADU_DEBUG_MAX_SLICE_MS` | overrides the scheduler's 60 s max sleep slice (REAL time). Needed at high time scales: use `5000` with scale 12 |
+
+This is how the sleep/wake path was proven without putting the machine to sleep:
+launch 1 minute before the Fajr pre-alert with scale `12`, wait ~65 s, and the sweep
+fires the athan and iqamah while correctly dropping the stale pre-alert.
+
 ## Testing
 
 - **Reference fixtures** — captured prayer times for ~20 cities × 12 months × all

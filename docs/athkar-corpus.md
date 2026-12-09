@@ -6,7 +6,7 @@ audit: `docs/audio-sources.md` §3). **Pinned commit:**
 `d793023e3b69c91674023f692425950c8ebbb64d` (2026-05-10, "feat: complete azkar
 data - 132 categories ar/en/tr").
 
-**Scope decision (PIPELINE.md, on record):** TEXT only. The repo's 267 recitation
+**Scope decision (on record):** TEXT only. The repo's 267 recitation
 MP3s are credited to a third party (Hamad Al-Durayhim); MIT is verified for the
 text data, NOT for performance rights in the audio. Recitation audio is out of
 Phase 4 — separate performance-rights check first. `data/tr.json` is not bundled

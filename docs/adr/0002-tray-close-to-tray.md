@@ -3,8 +3,8 @@
 - **Status:** Accepted — unanimous panel (Forge, Sentinel, Prism), 2026-11-19.
   Each voter independently verified the cited lines in the vendored crate sources
   before voting.
-- **Supersedes:** the "tray blocked" premise in HANDOFF.md §4.1 / §5 Step 1 and
-  ROADMAP.md §7.4 (a false negative: the previous team grepped only the `slint`
+- **Supersedes:** the "tray blocked" premise in the original handoff notes (internal,
+  since removed from the repo) and ROADMAP.md §7.4 (a false negative: the previous team grepped only the `slint`
   facade crate).
 
 ## Context

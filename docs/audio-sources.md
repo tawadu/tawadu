@@ -72,7 +72,7 @@ assertion has no stated rationale or named individual rights holder; the
 does not address. "The adhkar/athan as a practice is ancient" does not make a
 modern recording public domain. Sentinel's call: accept PDM as sufficient for a
 bundled starter pack, or reject. **Unanimous panel rule applies to this
-decision** (`PIPELINE.md` conventions). [14][15]
+decision** (standing team rule). [14][15]
 
 ---
 
@@ -157,7 +157,7 @@ Exact licence text (verbatim, root `LICENSE`):
 | `Kiwifu/adhan-mp3` | No LICENSE file | Excluded — no change |
 | `assabile.com` | Free downloads, no redistribution grant | Excluded — no change |
 | `mohammed-2-5/islamic-library-data` | No LICENSE | Excluded — no change |
-| MoIA (Ministry of Islamic Affairs) | Verbal clearance already recorded in `HANDOFF.md` §4 | **Not re-litigated, not contacted** — per user instruction |
+| MoIA (Ministry of Islamic Affairs) | Verbal clearance on record (see `docs/attribution.md`) | **Not re-litigated, not contacted** — per user instruction |
 | `Call to prayer by Sabah Fakhry.mp3` (Wikimedia) | Tagged "Public domain", but the stated permission is "Adhan has been in effect since c.622 A.D." — that conflates the *practice* with a **1985 sound recording**. No valid rights grant for the recording. [5] | Reject — do not bundle |
 | `Islamic call to worship.oga`, `Maliki doctrine.oga` (Wikimedia, CC BY-SA 4.0) | Valid licence but content is a *lecture about* adhan, not an adhan recitation | Wrong content — exclude |
 | `Eid al-Fitr Fajr azan at Malmö Mosque …webm` (Wikimedia, CC BY 3.0) [6] | Licence is valid and it is a genuine Fajr azan, but the source is a 78 MB **video** needing demux/transcode; not hashed, not a drop-in pack asset | Deferred, not a starter-pack candidate |

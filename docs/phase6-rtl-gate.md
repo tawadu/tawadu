@@ -132,7 +132,7 @@ in AR Plaster plus the T6 report.
 ## Session delta — 2026-12-05 (Atlas, gate pass)
 
 **Scope (user-approved):** fill the missing captures + unverified cells on the desktop, post results, **stop before merge**. Isolated scratch `APPDATA`
-(`C:\Users\XBY\AppData\Local\hermes\cache\scratch\tawadu-qa`) — the real `%APPDATA%\tawadu\tawadu.db` was never touched.
+(under the QA session's temp dir) — the real `%APPDATA%\tawadu\tawadu.db` was never touched.
 
 **New captures (all Windows, `screenshots/phase6/rtl/`):**
 

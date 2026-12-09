@@ -7,7 +7,7 @@
 > provenance, per-candidate verdict.
 >
 > Rule from `docs/attribution.md`: **no licence entry → do not bundle.**
-> Rule from `PIPELINE.md`: **the implementation PR must re-verify this ledger
+> Standing rule: **the implementation PR must re-verify this ledger
 > against fresh LIVE bytes** (a size-match is not a content-match). The
 > Phase-3 lesson applies verbatim.
 
@@ -333,7 +333,7 @@ set.
 
 ### 5.1 Offline-first / no-telemetry
 
-- `PIPELINE.md` conventions: *"Offline-first; no telemetry."*
+- Standing rule: *"Offline-first; no telemetry."*
 - `crates/tawadu-core/src/locations.rs:1-4` already states the intent:
   *"Offline-first: a bundled city database is the default. Network lookups are
   a later, optional enhancement and must degrade silently."*

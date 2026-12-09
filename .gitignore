@@ -43,3 +43,9 @@ build/
 # --- Debug session artefacts (scratch logs, gate captures) ---
 scratch/
 /dist/
+
+# --- Internal build outputs / session residue ---
+/artifacts/
+*.log
+*.bak
+*.tmp

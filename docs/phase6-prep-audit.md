@@ -1,5 +1,9 @@
 # Phase 6 prep — Sentinel audit
 
+> **Note:** citations to `PIPELINE.md` refer to the team's internal pipeline log,
+> removed from the public repo on 2026-12-09 (it contained local paths and account
+> details). A backup is held outside the repo by the maintainer.
+
 Scope: docs-only audit of the Phase 6 prep pack on `main`. No product code, GUI, or
 process changes. Evidence is file:line from the current working tree.
 
