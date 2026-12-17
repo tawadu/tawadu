@@ -125,6 +125,10 @@ export global AppI18n {
     in property <string> phase5-mosque-empty-body: "Add your mosque to get iqamah times.";
     in property <string> phase5-mosque-empty-title: "No mosque profiles yet";
     in property <string> phase5-mosque-heading: "Mosques";
+    in property <string> phase5-mosque-intro: "Iqamah is when prayer begins. Set it for the place you pray at.";
+    in property <string> phase5-mosque-legacy-label: "Default iqamah (saved before mosques)";
+    in property <string> phase5-mosque-migrate-body: "You have iqamah times saved, but no mosque yet. Use them as your default mosque, or add the place you pray at.";
+    in property <string> phase5-mosque-migrate-title: "Iqamah times without a mosque";
     in property <string> phase5-mosque-name: "Mosque name";
     in property <string> phase5-mosque-name-ar: "Arabic name (optional)";
     in property <string> phase5-mosque-name-required: "Enter a name to save.";
@@ -136,6 +140,7 @@ export global AppI18n {
     in property <string> phase5-mosque-offset-maghrib: "Maghrib";
     in property <string> phase5-mosque-offsets-heading: "Iqamah offsets (minutes after the athan)";
     in property <string> phase5-mosque-offset-zero: "0 = no separate iqamah";
+    in property <string> phase5-mosque-remove: "Remove";
     in property <string> phase5-mosque-remove-active-note: "This is the active mosque.";
     in property <string> phase5-mosque-remove-title: "Remove this mosque?";
     in property <string> phase5-notify-mosque-started: "The prayer has started at the mosque";
@@ -147,7 +152,7 @@ export global AppI18n {
     in property <string> phase5-ramadan-mode-desc: "Suggests the Ramadan theme, turns the Fajr pre-alert into a suhur reminder and the Maghrib pre-alert into an iftar reminder, and marks Ramadan days in the calendar. Nothing else changes.";
     in property <string> phase5-ramadan-turn-off: "Turn off Ramadan mode";
     in property <string> phase5-ramadan-turn-on: "Turn on Ramadan mode";
-    in property <string> phase5-settings-alerts-heading: "Alerts";
+    in property <string> phase5-settings-alerts-heading: "Reminders";
     in property <string> phase5-settings-appearance-heading: "Appearance";
     in property <string> phase5-settings-athan: "Athan";
     in property <string> phase5-settings-audio-heading: "Audio";
@@ -157,9 +162,10 @@ export global AppI18n {
     in property <string> phase5-settings-location-heading: "Location";
     in property <string> phase5-settings-madhab: "Madhab";
     in property <string> phase5-settings-notifications-heading: "Notifications";
-    in property <string> phase5-settings-pre-alert: "Pre-alert";
-    in property <string> phase5-settings-pre-alert-minutes: "Pre-alert (minutes)";
-    in property <string> phase5-settings-pre-alert-helper: "Sent before the call to prayer. 0 turns it off.";
+    in property <string> phase5-settings-pre-alert: "Remind me before adhan";
+    in property <string> phase5-settings-pre-alert-minutes: "Before adhan";
+    in property <string> phase5-settings-pre-alert-helper: "In minutes, before the call to prayer. 0 turns it off.";
+    in property <string> phase5-settings-saving: "Saving…";
     in property <string> phase5-reminder-preview: "Next reminders";
     in property <string> phase5-reminder-none: "No upcoming reminders";
     in property <string> phase5-reminder-iqamah-helper: "At the start of prayer, after the adhan.";
@@ -167,7 +173,6 @@ export global AppI18n {
     in property <string> phase5-mosque-default: "Use as default mosque";
     in property <string> phase5-settings-quiet-hours: "Quiet hours";
     in property <string> phase5-settings-rounding: "Rounding";
-    in property <string> phase5-settings-save: "Save";
     in property <string> phase5-settings-start-at-login: "Start at login";
     in property <string> phase5-settings-system: "System";
     in property <string> phase5-settings-theme: "Theme";
@@ -909,6 +914,59 @@ component DayCell inherits Rectangle {
     TouchArea { clicked => { picked(day.iso); } }
 }
 
+// Phase 6.5 §5.7: the settings sidebar, one row per section. Instantiated
+// twice (left in LTR, right in RTL) because HorizontalLayout has no mirror;
+// exactly one instance is visible per locale.
+component SettingsNavItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback chosen();
+    height: 40px;
+    background: active ? Palette.accent-soft : transparent;
+    border-radius: Palette.radius-small;
+    Text {
+        text: label;
+        font-size: 14px;
+        font-weight: active ? 600 : 400;
+        color: active ? Palette.accent : Palette.ink;
+        x: 12px;
+        width: parent.width - 24px;
+        height: parent.height;
+        horizontal-alignment: AppI18n.rtl ? right : left;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { chosen(); } }
+}
+
+component SettingsNav inherits Rectangle {
+    in property <string> current;
+    callback picked(string);
+    width: 196px;
+    background: Palette.surface-secondary;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 4px;
+        alignment: start;
+        Text {
+            text: AppI18n.phase5-home-settings;
+            font-size: 16px;
+            font-weight: 600;
+            color: Palette.ink;
+            height: 36px;
+            horizontal-alignment: AppI18n.rtl ? right : left;
+            vertical-alignment: center;
+        }
+        SettingsNavItem { label: AppI18n.phase5-settings-location-heading; active: current == "location"; chosen => { picked("location"); } }
+        SettingsNavItem { label: AppI18n.phase5-mosque-heading; active: current == "mosques"; chosen => { picked("mosques"); } }
+        SettingsNavItem { label: AppI18n.phase5-settings-alerts-heading; active: current == "reminders"; chosen => { picked("reminders"); } }
+        SettingsNavItem { label: AppI18n.phase5-settings-notifications-heading; active: current == "notifications"; chosen => { picked("notifications"); } }
+        SettingsNavItem { label: AppI18n.phase5-settings-calculation-heading; active: current == "calculation"; chosen => { picked("calculation"); } }
+        SettingsNavItem { label: AppI18n.phase5-settings-appearance-heading; active: current == "appearance"; chosen => { picked("appearance"); } }
+        SettingsNavItem { label: AppI18n.phase5-settings-audio-heading; active: current == "sound"; chosen => { picked("sound"); } }
+        SettingsNavItem { label: AppI18n.credits-title; active: false; chosen => { picked("credits"); } }
+    }
+}
+
 export component MainWindow inherits Window {
     title: AppI18n.phase5-home-title;
     width: 980px;
@@ -917,6 +975,8 @@ export component MainWindow inherits Window {
 
     // ---- navigation ----
     in-out property <string> page: "home";
+    // Phase 6.5 §5.7: which settings section the two-pane layout shows.
+    in-out property <string> settings_section: "location";
 
     // ---- home ----
     in property <string> location_name;
@@ -934,7 +994,6 @@ export component MainWindow inherits Window {
         in property <bool> legacy_iqamah_active: false;
     // ---- Phase 5 mosques (Prism §4, Quill §4.2) ----
     in property <[MosqueProfile]> mosques;
-    in-out property <string> editing_mosque;
     in property <bool> playback-visible: false;
     in property <string> playback-label: "";
     in property <string> playback-label-ar: "";
@@ -950,7 +1009,6 @@ export component MainWindow inherits Window {
     in-out property <string> mosque-editor-title: "";
     in-out property <string> mosque-editor-error: "";
     in property <string> mosque_remove_confirm;
-    in property <bool> mosque_name_hint;
     in property <string> mosque_remove_body;
     in property <bool> mosque_remove_active;
     in property <string> athkar_text;
@@ -1040,11 +1098,6 @@ export component MainWindow inherits Window {
         in property <[OptionRow]> time_format_options;
         in property <string> selected_time_format;
     in property <int> pre_alert_minutes;
-    in property <int> iqamah_fajr;
-    in property <int> iqamah_dhuhr;
-    in property <int> iqamah_asr;
-    in property <int> iqamah_maghrib;
-    in property <int> iqamah_isha;
     in property <string> status_message;
 
     // ---- notifications ----
@@ -1102,19 +1155,13 @@ export component MainWindow inherits Window {
     callback apply-coords(string, string, string, string);
     callback search-tz(string);
     callback pick-tz(string);
-    callback add-mosque();
     callback activate-mosque(string);
-    callback set-mosque-name(string, string);
-    callback set-mosque-name-ar(string, string);
-    callback set-mosque-offset(string, string, int);
     callback remove-mosque(string);
-    callback edit-mosque(string);
     callback open-mosque-editor(string);
         callback promote-default-mosque();
         callback save-mosque-editor(string, string, string, int, int, int, int, int);
     callback cancel-mosque-editor();
     callback cancel-mosque-remove();
-    callback done-editing();
     callback set-high-lat(string);
     callback set-fine-tune(string, int);
     callback show-explain();
@@ -1137,13 +1184,11 @@ export component MainWindow inherits Window {
     callback set-language(string);
     callback set-time-format(string);
     callback set-pre-alert(int);
-    callback set-iqamah(string, int);
     callback set-notif-kind(string, bool);
     callback set-quiet-enabled(bool);
     callback set-start-at-login(bool);
     callback set-quiet-from(string);
     callback set-quiet-to(string);
-    callback save-settings();
     callback import-pack-file();
     callback import-pack-folder();
     callback preview-pack(string);
@@ -1363,15 +1408,17 @@ export component MainWindow inherits Window {
                             text: next_iqamah_caption;
                             font-size: 11px;
                             color: Palette.ink-muted;
+                            wrap: word-wrap;
                         }
                         if (next_iqamah_caption_ar != "") : Text {
                                                     text: next_iqamah_caption_ar;
                                                     font-size: 11px;
                                                     color: Palette.ink-muted;
+                                                    wrap: word-wrap;
                                                     horizontal-alignment: end;
                                                 }
                                                 if (next_iqamah_empty) : Action {
-                                                    label: "+ " + AppI18n.phase5-mosque-add;
+                                                    label: AppI18n.rtl ? AppI18n.phase5-mosque-add + " +" : "+ " + AppI18n.phase5-mosque-add;
                                                     primary: true;
                                                     triggered => { open-mosque-editor(""); }
                                                 }
@@ -1674,16 +1721,18 @@ export component MainWindow inherits Window {
                             text: next_iqamah_caption_ar;
                             font-size: 11px;
                             color: Palette.ink-muted;
+                            wrap: word-wrap;
                             horizontal-alignment: right;
                         }
                         if (next_iqamah_caption_ar == "" && next_iqamah_caption != "") : Text {
                                                     text: next_iqamah_caption;
                                                     font-size: 11px;
                                                     color: Palette.ink-muted;
+                                                    wrap: word-wrap;
                                                     horizontal-alignment: right;
                                                 }
                                                 if (next_iqamah_empty) : Action {
-                                                    label: "+ " + AppI18n.phase5-mosque-add;
+                                                    label: AppI18n.rtl ? AppI18n.phase5-mosque-add + " +" : "+ " + AppI18n.phase5-mosque-add;
                                                     primary: true;
                                                     triggered => { open-mosque-editor(""); }
                                                 }
@@ -1733,1135 +1782,725 @@ export component MainWindow inherits Window {
 
         }
 
-        // ---- settings ----
-        // The settings page outgrew the window once notifications were added, so it
-        // scrolls rather than clipping the lower cards.
-        if (page == "settings") : Flickable {
-            VerticalLayout {
-            settings-columns := HorizontalLayout {            if (!AppI18n.rtl) : HorizontalLayout {
-            spacing: 20px;
-            VerticalLayout {
-                spacing: 14px;
-                width: 460px;
-                // Without this the cards stretch to fill whatever height the
-                // taller right column imposes, which pushes the ALERTS steppers
-                // out of view. `start` keeps each card at its own height.
-                alignment: start;
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-location-heading;
-                        HorizontalLayout {
-                            spacing: 6px;
-                            RowText {
-                                text: settings_location_name;
-                                font-size: 16px;
-                                font-weight: 600;
-                                color: Palette.accent;
-                            }
-                            RowText {
-                                text: settings_location_name_ar;
-                                font-size: 16px;
-                                font-weight: 600;
-                                color: Palette.accent;
-                            }
-                        }
-                        RowText {
-                            text: settings_location_tz;
-                            font-size: 12px;
-                            color: Palette.ink-muted;
-                        }
-                        Action {
-                            label: AppI18n.phase5-city-picker-title;
-                            primary: false;
-                            triggered => { open-city-picker(); }
-                        }
+        // ---- settings (Phase 6.5 §5.7: two-pane, one decision per screen) ----
+        // The sidebar is instantiated on the leading side (left in LTR, right
+        // in RTL). The selected section is the only one built, so the page
+        // never scrolls as one wall of bands. Auto-save is the single model:
+        // no Save button; the footer shows Saving… / Saved / Couldn't save and
+        // Done closes.
+        if (page == "settings") : VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+                if (!AppI18n.rtl) : SettingsNav {
+                    current: settings_section;
+                    picked(section) => {
+                        if (section == "credits") { show-attribution(""); }
+                        else { settings_section = section; }
                     }
                 }
+                settings-pane := Rectangle {
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    background: transparent;
+                    clip: true;
+                    Flickable {
+                        width: 100%;
+                        height: 100%;
+                        VerticalLayout {
+                            width: settings-pane.width - 10px;
+                            padding-right: 6px;
+                            spacing: 10px;
+                            alignment: start;
 
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-mosque-heading;
-                        if (mosques.length == 0) : VerticalLayout {
-                            spacing: 6px;
-                            Text { text: AppI18n.phase5-mosque-empty-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
-                            Text { text: AppI18n.phase5-mosque-empty-body; font-size: 12px; color: Palette.ink-muted; }
-                        }
-                        for m in mosques : Rectangle {
-                            background: m.is-active ? Palette.accent-soft : Palette.surface;
-                            border-color: m.is-active ? Palette.accent : Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius-small;
-                            VerticalLayout {
-                                padding: 10px;
-                                spacing: 6px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Text { text: m.name; font-size: 14px; font-weight: 600; color: Palette.ink; }
-                                    if (m.name-ar != "") : Text {
-                                        text: m.name-ar;
-                                        font-size: 13px;
+                            // ---- Location ----
+                            if (settings_section == "location") : Rectangle {
+                                background: Palette.surface;
+                                border-color: Palette.border;
+                                border-width: 1px;
+                                border-radius: Palette.radius;
+                                Section { title: AppI18n.phase5-settings-location-heading;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        RowText {
+                                            text: settings_location_name;
+                                            font-size: 18px;
+                                            font-weight: 600;
+                                            color: Palette.accent;
+                                        }
+                                        RowText {
+                                            text: settings_location_name_ar;
+                                            font-size: 18px;
+                                            font-weight: 600;
+                                            color: Palette.accent;
+                                        }
+                                    }
+                                    RowText {
+                                        text: settings_location_tz;
+                                        font-size: 12px;
                                         color: Palette.ink-muted;
-                                        horizontal-alignment: end;
                                     }
-                                    if (m.is-active) : Rectangle {
-                                        height: 20px;
-                                        width: active-badge.preferred-width + 12px;
-                                        border-radius: 10px;
-                                        background: Palette.accent;
-                                        active-badge := Text { text: AppI18n.phase5-mosque-active-badge; font-size: 10px; color: Palette.accent-ink; horizontal-alignment: center; vertical-alignment: center; }
+                                    Action {
+                                        label: AppI18n.phase5-city-picker-title;
+                                        primary: true;
+                                        triggered => { open-city-picker(); }
                                     }
                                 }
-                                Text {
-                                    text: m.offsets-summary == "" ? AppI18n.phase5-mosque-no-offsets : m.offsets-summary;
-                                    font-size: 11px;
-                                    color: Palette.ink-muted;
-                                }
-                                if (editing_mosque != m.id && mosque_remove_confirm != m.id) : HorizontalLayout {
-                                    spacing: 8px;
-                                    Action { label: AppI18n.phase5-mosque-edit; primary: false; triggered => { open-mosque-editor(m.id); } }
-                                    Action { label: AppI18n.audio-remove-pack; primary: false; triggered => { remove-mosque(m.id); } }
-                                }
-                                if (mosque_remove_confirm == m.id) : VerticalLayout {
-                                    spacing: 6px;
-                                    Text { text: AppI18n.phase5-mosque-remove-title; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                    Text { text: mosque_remove_body; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
-                                    if (mosque_remove_active) : Text {
-                                        text: AppI18n.phase5-mosque-remove-active-note;
+                            }
+
+                            // ---- Mosques: the only owner of iqamah offsets ----
+                            if (settings_section == "mosques") : Rectangle {
+                                background: Palette.surface;
+                                border-color: Palette.border;
+                                border-width: 1px;
+                                border-radius: Palette.radius;
+                                Section { title: AppI18n.phase5-mosque-heading;
+                                    Text {
+                                        text: AppI18n.phase5-mosque-intro;
+                                        font-size: 12px;
+                                        color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    if (legacy_iqamah_active) : Rectangle {
+                                        background: Palette.accent-soft;
+                                        border-color: Palette.accent;
+                                        border-width: 1px;
+                                        border-radius: Palette.radius-small;
+                                        VerticalLayout {
+                                            padding: 12px;
+                                            spacing: 6px;
+                                            Text {
+                                                text: AppI18n.phase5-mosque-migrate-title;
+                                                font-size: 14px;
+                                                font-weight: 600;
+                                                color: Palette.ink;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            Text {
+                                                text: AppI18n.phase5-mosque-migrate-body;
+                                                font-size: 12px;
+                                                color: Palette.ink;
+                                                wrap: word-wrap;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            Action {
+                                                label: AppI18n.phase5-mosque-default;
+                                                primary: true;
+                                                triggered => { promote-default-mosque(); }
+                                            }
+                                        }
+                                    }
+                                    if (mosques.length == 0 && !legacy_iqamah_active) : VerticalLayout {
+                                        spacing: 4px;
+                                        Text {
+                                            text: AppI18n.phase5-mosque-empty-title;
+                                            font-size: 14px;
+                                            font-weight: 600;
+                                            color: Palette.ink;
+                                            horizontal-alignment: AppI18n.rtl ? right : left;
+                                        }
+                                        Text {
+                                            text: AppI18n.phase5-mosque-empty-body;
+                                            font-size: 12px;
+                                            color: Palette.ink-muted;
+                                            wrap: word-wrap;
+                                            horizontal-alignment: AppI18n.rtl ? right : left;
+                                        }
+                                    }
+                                    if (mosques.length > 0) : Text {
+                                        text: AppI18n.phase5-mosque-offsets-heading;
                                         font-size: 11px;
                                         color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    for m in mosques : Rectangle {
+                                        background: m.is-active ? Palette.accent-soft : Palette.surface;
+                                        border-color: m.is-active ? Palette.accent : Palette.border;
+                                        border-width: 1px;
+                                        border-radius: Palette.radius-small;
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            spacing: 6px;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Text {
+                                                    text: m.name;
+                                                    font-size: 14px;
+                                                    font-weight: 600;
+                                                    color: Palette.ink;
+                                                }
+                                                if (m.name-ar != "") : Text {
+                                                    text: m.name-ar;
+                                                    font-size: 13px;
+                                                    color: Palette.ink-muted;
+                                                }
+                                                Rectangle { }
+                                                if (m.is-active) : Rectangle {
+                                                    height: 20px;
+                                                    width: active-badge.preferred-width + 12px;
+                                                    border-radius: 10px;
+                                                    background: Palette.accent;
+                                                    active-badge := Text {
+                                                        text: AppI18n.phase5-mosque-active-badge;
+                                                        font-size: 10px;
+                                                        color: Palette.accent-ink;
+                                                        horizontal-alignment: center;
+                                                        vertical-alignment: center;
+                                                    }
+                                                }
+                                            }
+                                            Text {
+                                                text: m.offsets-summary == "" ? AppI18n.phase5-mosque-no-offsets : m.offsets-summary;
+                                                font-size: 12px;
+                                                color: Palette.ink-muted;
+                                                wrap: word-wrap;
+                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                            }
+                                            if (mosque_remove_confirm != m.id) : HorizontalLayout {
+                                                spacing: 8px;
+                                                if (!m.is-active) : Action {
+                                                    label: AppI18n.phase5-mosque-default;
+                                                    primary: true;
+                                                    triggered => { activate-mosque(m.id); }
+                                                }
+                                                Action {
+                                                    label: AppI18n.phase5-mosque-edit;
+                                                    primary: false;
+                                                    triggered => { open-mosque-editor(m.id); }
+                                                }
+                                                Action {
+                                                    label: AppI18n.phase5-mosque-remove;
+                                                    primary: false;
+                                                    triggered => { remove-mosque(m.id); }
+                                                }
+                                            }
+                                            if (mosque_remove_confirm == m.id) : VerticalLayout {
+                                                spacing: 6px;
+                                                Text {
+                                                    text: AppI18n.phase5-mosque-remove-title;
+                                                    font-size: 13px;
+                                                    font-weight: 600;
+                                                    color: Palette.ink;
+                                                    horizontal-alignment: AppI18n.rtl ? right : left;
+                                                }
+                                                Text {
+                                                    text: mosque_remove_body;
+                                                    font-size: 12px;
+                                                    color: Palette.ink;
+                                                    wrap: word-wrap;
+                                                    horizontal-alignment: AppI18n.rtl ? right : left;
+                                                }
+                                                if (mosque_remove_active) : Text {
+                                                    text: AppI18n.phase5-mosque-remove-active-note;
+                                                    font-size: 11px;
+                                                    color: Palette.ink-muted;
+                                                    horizontal-alignment: AppI18n.rtl ? right : left;
+                                                }
+                                                HorizontalLayout {
+                                                    spacing: 8px;
+                                                    Action {
+                                                        label: AppI18n.phase5-mosque-remove;
+                                                        primary: true;
+                                                        triggered => { remove-mosque(m.id); }
+                                                    }
+                                                    Action {
+                                                        label: AppI18n.audio-cancel;
+                                                        primary: false;
+                                                        triggered => { cancel-mosque-remove(); }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Action {
+                                        label: AppI18n.rtl ? AppI18n.phase5-mosque-add + " +" : "+ " + AppI18n.phase5-mosque-add;
+                                        primary: mosques.length == 0 && !legacy_iqamah_active;
+                                        triggered => { open-mosque-editor(""); }
+                                    }
+                                }
+                            }
+
+                            // ---- Reminders: before adhan vs after adhan, explicit ----
+                            if (settings_section == "reminders") : Rectangle {
+                                background: Palette.surface;
+                                border-color: Palette.border;
+                                border-width: 1px;
+                                border-radius: Palette.radius;
+                                Section { title: AppI18n.phase5-settings-alerts-heading;
+                                    Toggle {
+                                        label: AppI18n.phase5-settings-pre-alert;
+                                        on: notif_pre_alert;
+                                        toggled(on) => { set-notif-kind("pre_alert", on); }
+                                    }
+                                    Stepper {
+                                        label: AppI18n.phase5-settings-pre-alert-minutes;
+                                        value: pre_alert_minutes;
+                                        min-value: 0;
+                                        max-value: 180;
+                                        changed(next) => { set-pre-alert(next); }
+                                    }
+                                    Text {
+                                        text: AppI18n.phase5-settings-pre-alert-helper;
+                                        font-size: 11px;
+                                        color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    Toggle {
+                                        label: AppI18n.audio-event-iqamah;
+                                        on: notif_iqamah;
+                                        toggled(on) => { set-notif-kind("iqamah", on); }
+                                    }
+                                    Text {
+                                        text: iqamah_helper;
+                                        font-size: 11px;
+                                        color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    if (mosques.length == 0) : Action {
+                                        label: AppI18n.rtl ? AppI18n.phase5-mosque-add + " +" : "+ " + AppI18n.phase5-mosque-add;
+                                        primary: false;
+                                        triggered => { open-mosque-editor(""); }
+                                    }
+                                    Text {
+                                        text: AppI18n.phase5-reminder-preview;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: Palette.ink;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    if (reminder_preview != "") : Text {
+                                        text: reminder_preview;
+                                        font-size: 12px;
+                                        color: Palette.ink;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    if (reminder_preview == "") : Text {
+                                        text: AppI18n.phase5-reminder-none;
+                                        font-size: 11px;
+                                        color: Palette.ink-muted;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                }
+                            }
+
+                            // ---- Notifications: the other channels + quiet hours ----
+                            if (settings_section == "notifications") : Rectangle {
+                                background: Palette.surface;
+                                border-color: Palette.border;
+                                border-width: 1px;
+                                border-radius: Palette.radius;
+                                Section { title: AppI18n.phase5-settings-notifications-heading;
+                                    Toggle {
+                                        label: AppI18n.phase5-settings-athan;
+                                        on: notif_athan;
+                                        toggled(on) => { set-notif-kind("athan", on); }
+                                    }
+                                    Toggle {
+                                        label: AppI18n.athkar-heading;
+                                        on: notif_athkar;
+                                        toggled(on) => { set-notif-kind("athkar", on); }
+                                    }
+                                    Toggle {
+                                        label: AppI18n.phase5-settings-system;
+                                        on: notif_system;
+                                        toggled(on) => { set-notif-kind("system", on); }
+                                    }
+                                    Toggle {
+                                        label: AppI18n.phase5-settings-quiet-hours;
+                                        on: quiet_hours_enabled;
+                                        toggled(on) => { set-quiet-enabled(on); }
                                     }
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Action { label: AppI18n.audio-remove-pack; primary: true; triggered => { remove-mosque(m.id); } }
-                                        Action { label: AppI18n.audio-cancel; primary: false; triggered => { cancel-mosque-remove(); } }
-                                    }
-                                }
-                                if (editing_mosque == m.id) : VerticalLayout {
-                                    spacing: 6px;
-                                    Text { text: AppI18n.phase5-mosque-name; font-size: 12px; color: Palette.ink-muted; }
-                                    TextInput {
-                                        width: 240px;
-                                        height: 30px;
-                                        text: m.name;
-                                        font-size: 13px;
-                                        color: Palette.ink;
-                                        edited => { set-mosque-name(m.id, self.text); }
-                                    }
-                                    if (m.name-empty) : Text {
-                                        text: AppI18n.phase5-mosque-name-required;
-                                        font-size: 11px;
-                                        color: Palette.danger;
-                                    }
-                                    Text { text: AppI18n.phase5-mosque-name-ar; font-size: 12px; color: Palette.ink-muted; }
-                                    TextInput {
-                                        width: 240px;
-                                        height: 30px;
-                                        text: m.name-ar;
-                                        font-size: 13px;
-                                        color: Palette.ink;
-                                        edited => { set-mosque-name-ar(m.id, self.text); }
-                                    }
-                                    Text { text: AppI18n.phase5-mosque-offsets-heading; font-size: 12px; color: Palette.ink-muted; wrap: word-wrap; }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-fajr; value: m.fajr; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "fajr", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-dhuhr; value: m.dhuhr; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "dhuhr", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-asr; value: m.asr; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "asr", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-maghrib; value: m.maghrib; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "maghrib", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-isha; value: m.isha; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "isha", v); } }
-                                    Action { label: AppI18n.phase5-mosque-done; primary: true; triggered => { done-editing(); } }
-                                }
-                            }
-                            TouchArea {
-                                clicked => {
-                                    if (!m.is-active && editing_mosque != m.id) {
-                                        activate-mosque(m.id);
-                                    }
-                                }
-                            }
-                        }
-                        Action { label: "+ " + AppI18n.phase5-mosque-add; primary: true; triggered => { open-mosque-editor(""); } }
-                    }
-                }
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-alerts-heading;
-                                            Toggle {
-                                                label: AppI18n.phase5-settings-pre-alert;
-                                                on: notif_pre_alert;
-                                                toggled(on) => { set-notif-kind("pre_alert", on); }
-                                            }
-                                            Stepper {
-                                                label: AppI18n.phase5-settings-pre-alert-minutes;
-                                                value: pre_alert_minutes;
-                                                changed(next) => { set-pre-alert(next); }
-                                            }
-                                            Text {
-                                                text: AppI18n.phase5-settings-pre-alert-helper;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                wrap: word-wrap;
-                                            }
-                                            Toggle {
-                                                label: AppI18n.audio-event-iqamah;
-                                                on: notif_iqamah;
-                                                toggled(on) => { set-notif-kind("iqamah", on); }
-                                            }
-                                            Text {
-                                                text: iqamah_helper;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                wrap: word-wrap;
-                                                horizontal-alignment: AppI18n.rtl ? right : left;
-                                            }
-                                            Text {
-                                                text: AppI18n.phase5-reminder-preview;
-                                                font-size: 12px;
-                                                font-weight: 600;
-                                                color: Palette.ink;
-                                            }
-                                            if (reminder_preview != "") : Text {
-                                                text: reminder_preview;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                wrap: word-wrap;
-                                                horizontal-alignment: AppI18n.rtl ? right : left;
-                                            }
-                                            if (reminder_preview == "") : Text {
-                                                text: AppI18n.phase5-reminder-none;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                horizontal-alignment: AppI18n.rtl ? right : left;
-                                            }
+                                        TextInput {
+                                            width: 90px;
+                                            height: 28px;
+                                            text: quiet_from;
+                                            font-size: 13px;
+                                            color: Palette.ink;
+                                            edited => { set-quiet-from(self.text); }
                                         }
-                }
-            }
-            VerticalLayout {
-                spacing: 14px;
-                width: 420px;
-                alignment: start;
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-calculation-heading;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            VerticalLayout {
-                                spacing: 2px;
-                                for method in methods_left : Rectangle {
-                                    height: 24px;
-                                    background: selected_method == method.key ? Palette.accent-soft : Palette.surface-secondary;
-                                    border-radius: Palette.radius-small;
-                                    HorizontalLayout {
-                                        padding-left: 8px;
-                                        spacing: 6px;
-                                        RowText {
-                                            text: method.label;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink;
-                                        }
-                                        RowText {
-                                            text: method.label_ar;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink-muted;
+                                        TextInput {
+                                            width: 90px;
+                                            height: 28px;
+                                            text: quiet_to;
+                                            font-size: 13px;
+                                            color: Palette.ink;
+                                            edited => { set-quiet-to(self.text); }
                                         }
                                     }
-                                    TouchArea {
-                                        clicked => { set-method(method.key); }
-                                    }
                                 }
                             }
-                            VerticalLayout {
-                                spacing: 2px;
-                                for method in methods_right : Rectangle {
-                                    height: 24px;
-                                    background: selected_method == method.key ? Palette.accent-soft : Palette.surface-secondary;
-                                    border-radius: Palette.radius-small;
-                                    HorizontalLayout {
-                                        padding-left: 8px;
-                                        spacing: 6px;
-                                        RowText {
-                                            text: method.label;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink;
-                                        }
-                                        RowText {
-                                            text: method.label_ar;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink-muted;
-                                        }
-                                    }
-                                    TouchArea {
-                                        clicked => { set-method(method.key); }
-                                    }
-                                }
-                            }
-                        }
-                        Segmented {
-                            label: AppI18n.phase5-settings-madhab;
-                            options: madhab_options;
-                            selected: selected_madhab;
-                            picked(value) => { set-madhab(value); }
-                        }
-                        Text { text: AppI18n.phase5-highlat-heading; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                        for rule in high_lat_rules : Rectangle {
-                            background: rule.key == selected_high_lat_rule ? Palette.accent-soft : Palette.surface;
-                            border-color: rule.key == selected_high_lat_rule ? Palette.accent : Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius-small;
-                            VerticalLayout {
-                                padding: 10px;
-                                spacing: 4px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Text { text: rule.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                    Text { text: rule.label-ar; font-size: 12px; color: Palette.ink-muted; horizontal-alignment: end; }
-                                }
-                                if (AppI18n.rtl) : Text { text: rule.desc-ar; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
-                                if (!AppI18n.rtl) : Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
-                            }
-                            TouchArea { clicked => { set-high-lat(rule.key); } }
-                        }
-                        Text {
-                            text: AppI18n.phase5-highlat-selector-caption;
-                            font-size: 11px;
-                            color: Palette.ink-muted;
-                            wrap: word-wrap;
-                        }
-                        Segmented {
-                            label: AppI18n.phase5-settings-rounding;
-                            options: rounding_options;
-                            selected: selected_rounding;
-                            picked(value) => { set-rounding(value); }
-                        }
-                        Action {
-                            label: fine_tune_open ? AppI18n.phase5-highlat-hide-finetune : (fine_tune_summary == "" ? AppI18n.phase5-highlat-finetune : AppI18n.phase5-highlat-finetune + " · " + fine_tune_summary);
-                            primary: false;
-                            triggered => { fine_tune_open = !fine_tune_open; }
-                        }
-                        if (fine_tune_open) : VerticalLayout {
-                            spacing: 4px;
-                            Stepper { label: AppI18n.phase5-mosque-offset-fajr; value: fine_tune[0]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("fajr", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-dhuhr; value: fine_tune[1]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("dhuhr", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-asr; value: fine_tune[2]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("asr", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-maghrib; value: fine_tune[3]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("maghrib", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-isha; value: fine_tune[4]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("isha", v); } }
-                        }
-                    }
-                }
 
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-appearance-heading;
-                        // N7: the row lives here only while the mode is on or
-                        // the calendar is in Ramadan (Prism §2/§6.3); the
-                        // calendar header keeps a manual enable path.
-                        if (ramadan_mode || ramadan_month) : Toggle {
-                            label: AppI18n.phase5-ramadan-mode;
-                            on: ramadan_mode;
-                            toggled(on) => { request-ramadan-mode(on); }
-                        }
-                        if (ramadan_mode) : Text {
-                            text: AppI18n.phase5-ramadan-mode-desc;
-                            font-size: 11px;
-                            color: Palette.ink-muted;
-                            wrap: word-wrap;
-                        }
-                        if (ramadan_confirm != 0) : RamadanConfirm {
-                            kind: ramadan_confirm;
-                            apply(on) => { set-ramadan-mode(on); }
-                            cancel => { cancel-ramadan-confirm(); }
-                        }
-                        Segmented {
-                            label: AppI18n.phase5-settings-theme;
-                            options: theme_options;
-                            selected: selected_theme;
-                            picked(value) => { set-theme(value); }
-                        }
-                        Segmented {
-                                                    label: AppI18n.phase5-settings-language;
-                                                    options: language_options;
-                                                    selected: selected_language;
-                                                    picked(value) => { set-language(value); }
-                                                }
-                                                Segmented {
-                                                    label: AppI18n.phase5-time-format;
-                                                    options: time_format_options;
-                                                    selected: selected_time_format;
-                                                    picked(value) => { set-time-format(value); }
-                                                }
-                        Toggle {
-                            label: AppI18n.phase5-settings-start-at-login;
-                            on: start_at_login;
-                            toggled(on) => { set-start-at-login(on); }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-notifications-heading;
-                        Toggle {
-                            label: AppI18n.phase5-settings-pre-alert;
-                            on: notif_pre_alert;
-                            toggled(on) => { set-notif-kind("pre_alert", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.phase5-settings-athan;
-                            on: notif_athan;
-                            toggled(on) => { set-notif-kind("athan", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.audio-event-iqamah;
-                            on: notif_iqamah;
-                            toggled(on) => { set-notif-kind("iqamah", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.athkar-heading;
-                            on: notif_athkar;
-                            toggled(on) => { set-notif-kind("athkar", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.phase5-settings-system;
-                            on: notif_system;
-                            toggled(on) => { set-notif-kind("system", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.phase5-settings-quiet-hours;
-                            on: quiet_hours_enabled;
-                            toggled(on) => { set-quiet-enabled(on); }
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            TextInput {
-                                width: 70px;
-                                height: 28px;
-                                text: quiet_from;
-                                font-size: 13px;
-                                color: Palette.ink;
-                                edited => { set-quiet-from(self.text); }
-                            }
-                            TextInput {
-                                width: 70px;
-                                height: 28px;
-                                text: quiet_to;
-                                font-size: 13px;
-                                color: Palette.ink;
-                                edited => { set-quiet-to(self.text); }
-                            }
-                        }
-                    }
-                }
-
-            }
-                }
-                if (AppI18n.rtl) : HorizontalLayout {            spacing: 20px;
-            VerticalLayout {
-                spacing: 14px;
-                width: 420px;
-                alignment: start;
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-calculation-heading;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            VerticalLayout {
-                                spacing: 2px;
-                                for method in methods_left : Rectangle {
-                                    height: 24px;
-                                    background: selected_method == method.key ? Palette.accent-soft : Palette.surface-secondary;
-                                    border-radius: Palette.radius-small;
-                                    HorizontalLayout {
-                                        padding-left: 8px;
-                                        spacing: 6px;
-                                        RowText {
-                                            text: method.label;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink;
-                                        }
-                                        RowText {
-                                            text: method.label_ar;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink-muted;
-                                        }
-                                    }
-                                    TouchArea {
-                                        clicked => { set-method(method.key); }
-                                    }
-                                }
-                            }
-                            VerticalLayout {
-                                spacing: 2px;
-                                for method in methods_right : Rectangle {
-                                    height: 24px;
-                                    background: selected_method == method.key ? Palette.accent-soft : Palette.surface-secondary;
-                                    border-radius: Palette.radius-small;
-                                    HorizontalLayout {
-                                        padding-left: 8px;
-                                        spacing: 6px;
-                                        RowText {
-                                            text: method.label;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink;
-                                        }
-                                        RowText {
-                                            text: method.label_ar;
-                                            font-size: 12px;
-                                            color: selected_method == method.key ? Palette.accent : Palette.ink-muted;
-                                        }
-                                    }
-                                    TouchArea {
-                                        clicked => { set-method(method.key); }
-                                    }
-                                }
-                            }
-                        }
-                        Segmented {
-                            label: AppI18n.phase5-settings-madhab;
-                            options: madhab_options;
-                            selected: selected_madhab;
-                            picked(value) => { set-madhab(value); }
-                        }
-                        Text { text: AppI18n.phase5-highlat-heading; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                        for rule in high_lat_rules : Rectangle {
-                            background: rule.key == selected_high_lat_rule ? Palette.accent-soft : Palette.surface;
-                            border-color: rule.key == selected_high_lat_rule ? Palette.accent : Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius-small;
-                            VerticalLayout {
-                                padding: 10px;
-                                spacing: 4px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Text { text: rule.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                    Text { text: rule.label-ar; font-size: 12px; color: Palette.ink-muted; horizontal-alignment: end; }
-                                }
-                                if (AppI18n.rtl) : Text { text: rule.desc-ar; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
-                                if (!AppI18n.rtl) : Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
-                            }
-                            TouchArea { clicked => { set-high-lat(rule.key); } }
-                        }
-                        Text {
-                            text: AppI18n.phase5-highlat-selector-caption;
-                            font-size: 11px;
-                            color: Palette.ink-muted;
-                            wrap: word-wrap;
-                        }
-                        Segmented {
-                            label: AppI18n.phase5-settings-rounding;
-                            options: rounding_options;
-                            selected: selected_rounding;
-                            picked(value) => { set-rounding(value); }
-                        }
-                        Action {
-                            label: fine_tune_open ? AppI18n.phase5-highlat-hide-finetune : (fine_tune_summary == "" ? AppI18n.phase5-highlat-finetune : AppI18n.phase5-highlat-finetune + " · " + fine_tune_summary);
-                            primary: false;
-                            triggered => { fine_tune_open = !fine_tune_open; }
-                        }
-                        if (fine_tune_open) : VerticalLayout {
-                            spacing: 4px;
-                            Stepper { label: AppI18n.phase5-mosque-offset-fajr; value: fine_tune[0]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("fajr", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-dhuhr; value: fine_tune[1]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("dhuhr", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-asr; value: fine_tune[2]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("asr", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-maghrib; value: fine_tune[3]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("maghrib", v); } }
-                            Stepper { label: AppI18n.phase5-mosque-offset-isha; value: fine_tune[4]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("isha", v); } }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-appearance-heading;
-                        // N7: the row lives here only while the mode is on or
-                        // the calendar is in Ramadan (Prism §2/§6.3); the
-                        // calendar header keeps a manual enable path.
-                        if (ramadan_mode || ramadan_month) : Toggle {
-                            label: AppI18n.phase5-ramadan-mode;
-                            on: ramadan_mode;
-                            toggled(on) => { request-ramadan-mode(on); }
-                        }
-                        if (ramadan_mode) : Text {
-                            text: AppI18n.phase5-ramadan-mode-desc;
-                            font-size: 11px;
-                            color: Palette.ink-muted;
-                            wrap: word-wrap;
-                        }
-                        if (ramadan_confirm != 0) : RamadanConfirm {
-                            kind: ramadan_confirm;
-                            apply(on) => { set-ramadan-mode(on); }
-                            cancel => { cancel-ramadan-confirm(); }
-                        }
-                        Segmented {
-                            label: AppI18n.phase5-settings-theme;
-                            options: theme_options;
-                            selected: selected_theme;
-                            picked(value) => { set-theme(value); }
-                        }
-                        Segmented {
-                                                    label: AppI18n.phase5-settings-language;
-                                                    options: language_options;
-                                                    selected: selected_language;
-                                                    picked(value) => { set-language(value); }
-                                                }
-                                                Segmented {
-                                                    label: AppI18n.phase5-time-format;
-                                                    options: time_format_options;
-                                                    selected: selected_time_format;
-                                                    picked(value) => { set-time-format(value); }
-                                                }
-                        Toggle {
-                            label: AppI18n.phase5-settings-start-at-login;
-                            on: start_at_login;
-                            toggled(on) => { set-start-at-login(on); }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-notifications-heading;
-                        Toggle {
-                            label: AppI18n.phase5-settings-pre-alert;
-                            on: notif_pre_alert;
-                            toggled(on) => { set-notif-kind("pre_alert", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.phase5-settings-athan;
-                            on: notif_athan;
-                            toggled(on) => { set-notif-kind("athan", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.audio-event-iqamah;
-                            on: notif_iqamah;
-                            toggled(on) => { set-notif-kind("iqamah", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.athkar-heading;
-                            on: notif_athkar;
-                            toggled(on) => { set-notif-kind("athkar", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.phase5-settings-system;
-                            on: notif_system;
-                            toggled(on) => { set-notif-kind("system", on); }
-                        }
-                        Toggle {
-                            label: AppI18n.phase5-settings-quiet-hours;
-                            on: quiet_hours_enabled;
-                            toggled(on) => { set-quiet-enabled(on); }
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            TextInput {
-                                width: 70px;
-                                height: 28px;
-                                text: quiet_from;
-                                font-size: 13px;
-                                color: Palette.ink;
-                                edited => { set-quiet-from(self.text); }
-                            }
-                            TextInput {
-                                width: 70px;
-                                height: 28px;
-                                text: quiet_to;
-                                font-size: 13px;
-                                color: Palette.ink;
-                                edited => { set-quiet-to(self.text); }
-                            }
-                        }
-                    }
-                }
-
-            }
-            VerticalLayout {
-                spacing: 14px;
-                width: 460px;
-                // Without this the cards stretch to fill whatever height the
-                // taller right column imposes, which pushes the ALERTS steppers
-                // out of view. `start` keeps each card at its own height.
-                alignment: start;
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-location-heading;
-                        HorizontalLayout {
-                            spacing: 6px;
-                            RowText {
-                                text: settings_location_name;
-                                font-size: 16px;
-                                font-weight: 600;
-                                color: Palette.accent;
-                            }
-                            RowText {
-                                text: settings_location_name_ar;
-                                font-size: 16px;
-                                font-weight: 600;
-                                color: Palette.accent;
-                            }
-                        }
-                        RowText {
-                            text: settings_location_tz;
-                            font-size: 12px;
-                            color: Palette.ink-muted;
-                        }
-                        Action {
-                            label: AppI18n.phase5-city-picker-title;
-                            primary: false;
-                            triggered => { open-city-picker(); }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-mosque-heading;
-                        if (mosques.length == 0) : VerticalLayout {
-                            spacing: 6px;
-                            Text { text: AppI18n.phase5-mosque-empty-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
-                            Text { text: AppI18n.phase5-mosque-empty-body; font-size: 12px; color: Palette.ink-muted; }
-                        }
-                        for m in mosques : Rectangle {
-                            background: m.is-active ? Palette.accent-soft : Palette.surface;
-                            border-color: m.is-active ? Palette.accent : Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius-small;
-                            VerticalLayout {
-                                padding: 10px;
-                                spacing: 6px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Text { text: m.name; font-size: 14px; font-weight: 600; color: Palette.ink; }
-                                    if (m.name-ar != "") : Text {
-                                        text: m.name-ar;
-                                        font-size: 13px;
-                                        color: Palette.ink-muted;
-                                        horizontal-alignment: end;
-                                    }
-                                    if (m.is-active) : Rectangle {
-                                        height: 20px;
-                                        width: active-badge-rtl.preferred-width + 12px;
-                                        border-radius: 10px;
-                                        background: Palette.accent;
-                                        active-badge-rtl := Text { text: AppI18n.phase5-mosque-active-badge; font-size: 10px; color: Palette.accent-ink; horizontal-alignment: center; vertical-alignment: center; }
-                                    }
-                                }
-                                Text {
-                                    text: m.offsets-summary == "" ? AppI18n.phase5-mosque-no-offsets : m.offsets-summary;
-                                    font-size: 11px;
-                                    color: Palette.ink-muted;
-                                }
-                                if (editing_mosque != m.id && mosque_remove_confirm != m.id) : HorizontalLayout {
-                                    spacing: 8px;
-                                    Action { label: AppI18n.phase5-mosque-edit; primary: false; triggered => { open-mosque-editor(m.id); } }
-                                    Action { label: AppI18n.audio-remove-pack; primary: false; triggered => { remove-mosque(m.id); } }
-                                }
-                                if (mosque_remove_confirm == m.id) : VerticalLayout {
-                                    spacing: 6px;
-                                    Text { text: AppI18n.phase5-mosque-remove-title; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                    Text { text: mosque_remove_body; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
-                                    if (mosque_remove_active) : Text {
-                                        text: AppI18n.phase5-mosque-remove-active-note;
+                            // ---- Calculation ----
+                            if (settings_section == "calculation") : Rectangle {
+                                background: Palette.surface;
+                                border-color: Palette.border;
+                                border-width: 1px;
+                                border-radius: Palette.radius;
+                                Section { title: AppI18n.phase5-settings-calculation-heading;
+                                    Text {
+                                        text: computed_summary;
                                         font-size: 11px;
                                         color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
                                     }
                                     HorizontalLayout {
                                         spacing: 8px;
-                                        Action { label: AppI18n.audio-remove-pack; primary: true; triggered => { remove-mosque(m.id); } }
-                                        Action { label: AppI18n.audio-cancel; primary: false; triggered => { cancel-mosque-remove(); } }
-                                    }
-                                }
-                                if (editing_mosque == m.id) : VerticalLayout {
-                                    spacing: 6px;
-                                    Text { text: AppI18n.phase5-mosque-name; font-size: 12px; color: Palette.ink-muted; }
-                                    TextInput {
-                                        width: 240px;
-                                        height: 30px;
-                                        text: m.name;
-                                        font-size: 13px;
-                                        color: Palette.ink;
-                                        edited => { set-mosque-name(m.id, self.text); }
-                                    }
-                                    if (m.name-empty) : Text {
-                                        text: AppI18n.phase5-mosque-name-required;
-                                        font-size: 11px;
-                                        color: Palette.danger;
-                                    }
-                                    Text { text: AppI18n.phase5-mosque-name-ar; font-size: 12px; color: Palette.ink-muted; }
-                                    TextInput {
-                                        width: 240px;
-                                        height: 30px;
-                                        text: m.name-ar;
-                                        font-size: 13px;
-                                        color: Palette.ink;
-                                        edited => { set-mosque-name-ar(m.id, self.text); }
-                                    }
-                                    Text { text: AppI18n.phase5-mosque-offsets-heading; font-size: 12px; color: Palette.ink-muted; wrap: word-wrap; }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-fajr; value: m.fajr; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "fajr", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-dhuhr; value: m.dhuhr; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "dhuhr", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-asr; value: m.asr; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "asr", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-maghrib; value: m.maghrib; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "maghrib", v); } }
-                                    Stepper { label: AppI18n.phase5-mosque-offset-isha; value: m.isha; step: 1; min-value: 0; max-value: 60; changed(v) => { set-mosque-offset(m.id, "isha", v); } }
-                                    Action { label: AppI18n.phase5-mosque-done; primary: true; triggered => { done-editing(); } }
-                                }
-                            }
-                            TouchArea {
-                                clicked => {
-                                    if (!m.is-active && editing_mosque != m.id) {
-                                        activate-mosque(m.id);
-                                    }
-                                }
-                            }
-                        }
-                        Action { label: "+ " + AppI18n.phase5-mosque-add; primary: true; triggered => { open-mosque-editor(""); } }
-                    }
-                }
-
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    Section { title: AppI18n.phase5-settings-alerts-heading;
-                                            Toggle {
-                                                label: AppI18n.phase5-settings-pre-alert;
-                                                on: notif_pre_alert;
-                                                toggled(on) => { set-notif-kind("pre_alert", on); }
-                                            }
-                                            Stepper {
-                                                label: AppI18n.phase5-settings-pre-alert-minutes;
-                                                value: pre_alert_minutes;
-                                                changed(next) => { set-pre-alert(next); }
-                                            }
-                                            Text {
-                                                text: AppI18n.phase5-settings-pre-alert-helper;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                wrap: word-wrap;
-                                            }
-                                            Toggle {
-                                                label: AppI18n.audio-event-iqamah;
-                                                on: notif_iqamah;
-                                                toggled(on) => { set-notif-kind("iqamah", on); }
-                                            }
-                                            Text {
-                                                text: iqamah_helper;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                wrap: word-wrap;
-                                                horizontal-alignment: AppI18n.rtl ? right : left;
-                                            }
-                                            Text {
-                                                text: AppI18n.phase5-reminder-preview;
-                                                font-size: 12px;
-                                                font-weight: 600;
-                                                color: Palette.ink;
-                                            }
-                                            if (reminder_preview != "") : Text {
-                                                text: reminder_preview;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                wrap: word-wrap;
-                                                horizontal-alignment: AppI18n.rtl ? right : left;
-                                            }
-                                            if (reminder_preview == "") : Text {
-                                                text: AppI18n.phase5-reminder-none;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                                horizontal-alignment: AppI18n.rtl ? right : left;
+                                        VerticalLayout {
+                                            spacing: 2px;
+                                            for method in methods_left : Rectangle {
+                                                height: 24px;
+                                                background: selected_method == method.key ? Palette.accent-soft : Palette.surface-secondary;
+                                                border-radius: Palette.radius-small;
+                                                HorizontalLayout {
+                                                    padding-left: 8px;
+                                                    spacing: 6px;
+                                                    RowText {
+                                                        text: method.label;
+                                                        font-size: 12px;
+                                                        color: selected_method == method.key ? Palette.accent : Palette.ink;
+                                                    }
+                                                    RowText {
+                                                        text: method.label_ar;
+                                                        font-size: 12px;
+                                                        color: selected_method == method.key ? Palette.accent : Palette.ink-muted;
+                                                    }
+                                                }
+                                                TouchArea {
+                                                    clicked => { set-method(method.key); }
+                                                }
                                             }
                                         }
-                }
-            }
-                }
-
-            }
-
-            // ---- AUDIO band (Prism's proposal: full-width, below the
-            // columns, inside the same Flickable; save row stays last) ----
-            Rectangle {
-                background: Palette.surface;
-                border-color: Palette.border;
-                border-width: 1px;
-                border-radius: Palette.radius;
-                Section { title: AppI18n.phase5-settings-audio-heading;
-                    HorizontalLayout {
-                        spacing: 6px;
-                        RowText { text: AppI18n.audio-packs-heading; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                    }
-                    if (audio_packs.length == 0) : Rectangle {
-                        height: 130px;
-                        background: Palette.surface-secondary;
-                        border-radius: Palette.radius-small;
-                        VerticalLayout {
-                            padding: 14px;
-                            spacing: 4px;
-                            Text { text: AppI18n.audio-empty-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
-                            Text { text: AppI18n.audio-empty-body; font-size: 12px; color: Palette.ink-muted; }
-                            Action { label: AppI18n.audio-add-pack; primary: true; triggered => { import-pack-folder(); } }
-                        }
-                    }
-                    if (audio_packs.length > 0) : Flickable {
-                        height: 190px;
-                        content-width: (audio_packs.length + 1) * 220px;
-                        if (!AppI18n.rtl) : HorizontalLayout {                            spacing: 10px;
-                            for pack in audio_packs : PackCard {
-                                pack: pack;
-                                previewing: previewing_pack_id == pack.id;
-                                preview(id) => { preview-pack(id); }
-                                remove(id) => { remove-pack(id); }
-                                show-attribution(id) => { show-attribution(id); }
+                                        VerticalLayout {
+                                            spacing: 2px;
+                                            for method in methods_right : Rectangle {
+                                                height: 24px;
+                                                background: selected_method == method.key ? Palette.accent-soft : Palette.surface-secondary;
+                                                border-radius: Palette.radius-small;
+                                                HorizontalLayout {
+                                                    padding-left: 8px;
+                                                    spacing: 6px;
+                                                    RowText {
+                                                        text: method.label;
+                                                        font-size: 12px;
+                                                        color: selected_method == method.key ? Palette.accent : Palette.ink;
+                                                    }
+                                                    RowText {
+                                                        text: method.label_ar;
+                                                        font-size: 12px;
+                                                        color: selected_method == method.key ? Palette.accent : Palette.ink-muted;
+                                                    }
+                                                }
+                                                TouchArea {
+                                                    clicked => { set-method(method.key); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Segmented {
+                                        label: AppI18n.phase5-settings-madhab;
+                                        options: madhab_options;
+                                        selected: selected_madhab;
+                                        picked(value) => { set-madhab(value); }
+                                    }
+                                    Text {
+                                        text: AppI18n.phase5-highlat-heading;
+                                        font-size: 13px;
+                                        font-weight: 600;
+                                        color: Palette.ink;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    for rule in high_lat_rules : Rectangle {
+                                        background: rule.key == selected_high_lat_rule ? Palette.accent-soft : Palette.surface;
+                                        border-color: rule.key == selected_high_lat_rule ? Palette.accent : Palette.border;
+                                        border-width: 1px;
+                                        border-radius: Palette.radius-small;
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            spacing: 4px;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Text { text: rule.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
+                                                Text { text: rule.label-ar; font-size: 12px; color: Palette.ink-muted; horizontal-alignment: end; }
+                                            }
+                                            if (AppI18n.rtl) : Text { text: rule.desc-ar; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
+                                            if (!AppI18n.rtl) : Text { text: rule.desc; font-size: 11px; color: Palette.ink-muted; wrap: word-wrap; }
+                                        }
+                                        TouchArea { clicked => { set-high-lat(rule.key); } }
+                                    }
+                                    Text {
+                                        text: AppI18n.phase5-highlat-selector-caption;
+                                        font-size: 11px;
+                                        color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    Segmented {
+                                        label: AppI18n.phase5-settings-rounding;
+                                        options: rounding_options;
+                                        selected: selected_rounding;
+                                        picked(value) => { set-rounding(value); }
+                                    }
+                                    Action {
+                                        label: fine_tune_open ? AppI18n.phase5-highlat-hide-finetune : (fine_tune_summary == "" ? AppI18n.phase5-highlat-finetune : AppI18n.phase5-highlat-finetune + " · " + fine_tune_summary);
+                                        primary: false;
+                                        triggered => { fine_tune_open = !fine_tune_open; }
+                                    }
+                                    if (fine_tune_open) : VerticalLayout {
+                                        spacing: 4px;
+                                        Stepper { label: AppI18n.phase5-mosque-offset-fajr; value: fine_tune[0]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("fajr", v); } }
+                                        Stepper { label: AppI18n.phase5-mosque-offset-dhuhr; value: fine_tune[1]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("dhuhr", v); } }
+                                        Stepper { label: AppI18n.phase5-mosque-offset-asr; value: fine_tune[2]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("asr", v); } }
+                                        Stepper { label: AppI18n.phase5-mosque-offset-maghrib; value: fine_tune[3]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("maghrib", v); } }
+                                        Stepper { label: AppI18n.phase5-mosque-offset-isha; value: fine_tune[4]; step: 1; min-value: -30; max-value: 30; changed(v) => { set-fine-tune("isha", v); } }
+                                    }
+                                }
                             }
-                            Rectangle {
-                                width: 210px;
-                                height: 176px;
-                                background: Palette.surface-secondary;
+
+                            // ---- Appearance ----
+                            if (settings_section == "appearance") : Rectangle {
+                                background: Palette.surface;
                                 border-color: Palette.border;
                                 border-width: 1px;
-                                border-radius: Palette.radius-small;
-                                VerticalLayout {
-                                    padding: 10px;
-                                    spacing: 8px;
-                                    alignment: center;
-                                    Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
-                                    Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
-                                    Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
+                                border-radius: Palette.radius;
+                                Section { title: AppI18n.phase5-settings-appearance-heading;
+                                    // N7: the row lives here only while the mode is on or
+                                    // the calendar is in Ramadan (Prism §2/§6.3); the
+                                    // calendar header keeps a manual enable path.
+                                    if (ramadan_mode || ramadan_month) : Toggle {
+                                        label: AppI18n.phase5-ramadan-mode;
+                                        on: ramadan_mode;
+                                        toggled(on) => { request-ramadan-mode(on); }
+                                    }
+                                    if (ramadan_mode) : Text {
+                                        text: AppI18n.phase5-ramadan-mode-desc;
+                                        font-size: 11px;
+                                        color: Palette.ink-muted;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: AppI18n.rtl ? right : left;
+                                    }
+                                    if (ramadan_confirm != 0) : RamadanConfirm {
+                                        kind: ramadan_confirm;
+                                        apply(on) => { set-ramadan-mode(on); }
+                                        cancel => { cancel-ramadan-confirm(); }
+                                    }
+                                    Segmented {
+                                        label: AppI18n.phase5-settings-theme;
+                                        options: theme_options;
+                                        selected: selected_theme;
+                                        picked(value) => { set-theme(value); }
+                                    }
+                                    Segmented {
+                                        label: AppI18n.phase5-settings-language;
+                                        options: language_options;
+                                        selected: selected_language;
+                                        picked(value) => { set-language(value); }
+                                    }
+                                    Segmented {
+                                        label: AppI18n.phase5-time-format;
+                                        options: time_format_options;
+                                        selected: selected_time_format;
+                                        picked(value) => { set-time-format(value); }
+                                    }
+                                    Toggle {
+                                        label: AppI18n.phase5-settings-start-at-login;
+                                        on: start_at_login;
+                                        toggled(on) => { set-start-at-login(on); }
+                                    }
                                 }
                             }
 
-                        }                        if (AppI18n.rtl) : HorizontalLayout {                            spacing: 10px;
-                            Rectangle {
-                                width: 210px;
-                                height: 176px;
-                                background: Palette.surface-secondary;
-                                border-color: Palette.border;
-                                border-width: 1px;
-                                border-radius: Palette.radius-small;
-                                VerticalLayout {
-                                    padding: 10px;
-                                    spacing: 8px;
-                                    alignment: center;
-                                    Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
-                                    Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
-                                    Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
+                            // ---- Sound: own page (Phase 6.5; master-detail in Phase 4) ----
+                            if (settings_section == "sound") : VerticalLayout {
+                                spacing: 10px;
+                                Rectangle {
+                                    background: Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    border-radius: Palette.radius;
+                                    Section { title: AppI18n.phase5-settings-audio-heading;
+                                        RowText { text: AppI18n.audio-packs-heading; font-size: 13px; font-weight: 600; color: Palette.ink; }
+                                        if (audio_packs.length == 0) : Rectangle {
+                                            height: 130px;
+                                            background: Palette.surface-secondary;
+                                            border-radius: Palette.radius-small;
+                                            VerticalLayout {
+                                                padding: 14px;
+                                                spacing: 4px;
+                                                Text { text: AppI18n.audio-empty-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
+                                                Text { text: AppI18n.audio-empty-body; font-size: 12px; color: Palette.ink-muted; }
+                                                Action { label: AppI18n.audio-add-pack; primary: true; triggered => { import-pack-folder(); } }
+                                            }
+                                        }
+                                        if (audio_packs.length > 0) : Flickable {
+                                            height: 190px;
+                                            content-width: (audio_packs.length + 1) * 220px;
+                                            if (!AppI18n.rtl) : HorizontalLayout {
+                                                spacing: 10px;
+                                                for pack in audio_packs : PackCard {
+                                                    pack: pack;
+                                                    previewing: previewing_pack_id == pack.id;
+                                                    preview(id) => { preview-pack(id); }
+                                                    remove(id) => { remove-pack(id); }
+                                                    show-attribution(id) => { show-attribution(id); }
+                                                }
+                                                Rectangle {
+                                                    width: 210px;
+                                                    height: 176px;
+                                                    background: Palette.surface-secondary;
+                                                    border-color: Palette.border;
+                                                    border-width: 1px;
+                                                    border-radius: Palette.radius-small;
+                                                    VerticalLayout {
+                                                        padding: 10px;
+                                                        spacing: 8px;
+                                                        alignment: center;
+                                                        Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
+                                                        Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
+                                                        Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
+                                                    }
+                                                }
+                                            }
+                                            if (AppI18n.rtl) : HorizontalLayout {
+                                                spacing: 10px;
+                                                Rectangle {
+                                                    width: 210px;
+                                                    height: 176px;
+                                                    background: Palette.surface-secondary;
+                                                    border-color: Palette.border;
+                                                    border-width: 1px;
+                                                    border-radius: Palette.radius-small;
+                                                    VerticalLayout {
+                                                        padding: 10px;
+                                                        spacing: 8px;
+                                                        alignment: center;
+                                                        Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
+                                                        Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
+                                                        Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
+                                                    }
+                                                }
+                                                for pack in audio_packs : PackCard {
+                                                    pack: pack;
+                                                    previewing: previewing_pack_id == pack.id;
+                                                    preview(id) => { preview-pack(id); }
+                                                    remove(id) => { remove-pack(id); }
+                                                    show-attribution(id) => { show-attribution(id); }
+                                                }
+                                            }
+                                        }
+                                        if (audio_message != "") : Rectangle {
+                                            background: Palette.surface-secondary;
+                                            border-radius: Palette.radius-small;
+                                            VerticalLayout {
+                                                padding: 10px;
+                                                spacing: 4px;
+                                                // Show only the current UI language's message: the English body when
+                                                // LTR, or the pre-split Arabic runs (file name as its own bidi run) when RTL.
+                                                if (!AppI18n.rtl) : Text { text: audio_message; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
+                                                if (AppI18n.rtl) : HorizontalLayout {
+                                                    spacing: 0px;
+                                                    Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
+                                                    Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
+                                                    Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
+                                                }
+                                            }
+                                            TouchArea { clicked => { dismiss-audio-message(); } }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    background: Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    border-radius: Palette.radius;
+                                    Section { title: AppI18n.audio-events-heading;
+                                        for row in event_voices : VoiceRow {
+                                            event: row;
+                                            expanded: expanded_event == row.kind;
+                                            voices: (row.kind == "chime" || row.kind == "iqamah") ? chime_voices : audio_voices;
+                                            toggle-expanded(kind) => { toggle-event-expanded(kind); }
+                                            pick-voice(kind, id) => { pick-event-voice(kind, id); }
+                                            set-mode(kind, mode) => { set-event-mode(kind, mode); }
+                                            reset-mode(kind) => { reset-event-mode(kind); }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    background: Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    border-radius: Palette.radius;
+                                    Section { title: AppI18n.audio-playback-heading;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            RowText { text: AppI18n.audio-volume; font-size: 13px; color: Palette.ink; width: 60px; }
+                                            AudioSlider {
+                                                width: 200px;
+                                                value: audio_volume;
+                                                changed(v) => { set-audio-volume(v); }
+                                            }
+                                            RowText { text: audio_volume; font-size: 13px; font-weight: 600; color: Palette.ink; }
+                                            RowText { text: "%"; font-size: 13px; color: Palette.ink-muted; }
+                                        }
+                                        Stepper {
+                                            label: AppI18n.audio-trim;
+                                            value: athan_stop_after_s;
+                                            step: 5;
+                                            min-value: 0;
+                                            max-value: 300;
+                                            zero-label: AppI18n.audio-trim-none;
+                                            changed(v) => { set-athan-trim(v); }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            if ((AppI18n.rtl ? trim_unit_ar : trim_unit) != "") : RowText {
+                                                text: AppI18n.rtl ? trim_unit_ar : trim_unit;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            for pack in audio_packs : PackCard {
-                                pack: pack;
-                                previewing: previewing_pack_id == pack.id;
-                                preview(id) => { preview-pack(id); }
-                                remove(id) => { remove-pack(id); }
-                                show-attribution(id) => { show-attribution(id); }
-                            }
-
                         }
                     }
-                    if (audio_message != "") : Rectangle {
-                        background: Palette.surface-secondary;
-                        border-radius: Palette.radius-small;
-                        VerticalLayout {
-                            padding: 10px;
-                            spacing: 4px;
-                            // Show only the current UI language's message: the English body when
-                            // LTR, or the pre-split Arabic runs (file name as its own bidi run) when RTL.
-                            // Arabic runs are ordered after, file, before so the visual
-                            // left-to-right order reads correctly right-to-left.
-                            if (!AppI18n.rtl) : Text { text: audio_message; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
-                            if (AppI18n.rtl) : HorizontalLayout { spacing: 0px;
-                                Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
-                                Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
-                                Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
-
-                            }                            if (AppI18n.rtl) : HorizontalLayout {                                spacing: 0px;
-                                Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
-                                Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
-                                Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
-
-                            }
-                        }
-                        TouchArea { clicked => { dismiss-audio-message(); } }
-                    }
-                    if (!AppI18n.rtl) : HorizontalLayout {                        spacing: 20px;
-                        alignment: start;
-                        Rectangle {
-                            width: 460px;
-                            background: Palette.surface;
-                            border-color: Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius;
-                            Section { title: AppI18n.audio-events-heading;
-                                for row in event_voices : VoiceRow {
-                                    event: row;
-                                    expanded: expanded_event == row.kind;
-                                    voices: (row.kind == "chime" || row.kind == "iqamah") ? chime_voices : audio_voices;
-                                    toggle-expanded(kind) => { toggle-event-expanded(kind); }
-                                    pick-voice(kind, id) => { pick-event-voice(kind, id); }
-                                    set-mode(kind, mode) => { set-event-mode(kind, mode); }
-                                    reset-mode(kind) => { reset-event-mode(kind); }
-                                }
-                            }
-                        }
-                        Rectangle {
-                            width: 420px;
-                            background: Palette.surface;
-                            border-color: Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius;
-                            Section { title: AppI18n.audio-playback-heading;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    RowText { text: AppI18n.audio-volume; font-size: 13px; color: Palette.ink; width: 60px; }
-                                    AudioSlider {
-                                        width: 200px;
-                                        value: audio_volume;
-                                        changed(v) => { set-audio-volume(v); }
-                                    }
-                                    RowText { text: audio_volume; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                    RowText { text: "%"; font-size: 13px; color: Palette.ink-muted; }
-                                }
-                                Stepper {
-                                    label: AppI18n.audio-trim;
-                                    value: athan_stop_after_s;
-                                    step: 5;
-                                    min-value: 0;
-                                    max-value: 300;
-                                    zero-label: AppI18n.audio-trim-none;
-                                    changed(v) => { set-athan-trim(v); }
-                                }
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    if (trim_unit != "") : RowText { text: trim_unit; font-size: 11px; color: Palette.ink-muted; }
-                                }
-                            }
-                        }
-
-                    }                    if (AppI18n.rtl) : HorizontalLayout {                        spacing: 20px;
-                        alignment: start;
-                        Rectangle {
-                            width: 420px;
-                            background: Palette.surface;
-                            border-color: Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius;
-                            Section { title: AppI18n.audio-playback-heading;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    RowText { text: AppI18n.audio-volume; font-size: 13px; color: Palette.ink; width: 60px; }
-                                    AudioSlider {
-                                        width: 200px;
-                                        value: audio_volume;
-                                        changed(v) => { set-audio-volume(v); }
-                                    }
-                                    RowText { text: audio_volume; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                    RowText { text: "%"; font-size: 13px; color: Palette.ink-muted; }
-                                }
-                                Stepper {
-                                    label: AppI18n.audio-trim;
-                                    value: athan_stop_after_s;
-                                    step: 5;
-                                    min-value: 0;
-                                    max-value: 300;
-                                    zero-label: AppI18n.audio-trim-none;
-                                    changed(v) => { set-athan-trim(v); }
-                                }
-                                HorizontalLayout {
-                                    spacing: 6px;
-                                    if (trim_unit_ar != "") : RowText { text: trim_unit_ar; font-size: 11px; color: Palette.ink-muted; }
-                                }
-                            }
-                        }
-                        Rectangle {
-                            width: 460px;
-                            background: Palette.surface;
-                            border-color: Palette.border;
-                            border-width: 1px;
-                            border-radius: Palette.radius;
-                            Section { title: AppI18n.audio-events-heading;
-                                for row in event_voices : VoiceRow {
-                                    event: row;
-                                    expanded: expanded_event == row.kind;
-                                    voices: (row.kind == "chime" || row.kind == "iqamah") ? chime_voices : audio_voices;
-                                    toggle-expanded(kind) => { toggle-event-expanded(kind); }
-                                    pick-voice(kind, id) => { pick-event-voice(kind, id); }
-                                    set-mode(kind, mode) => { set-event-mode(kind, mode); }
-                                    reset-mode(kind) => { reset-event-mode(kind); }
-                                }
-                            }
-                        }
-
+                }
+                if (AppI18n.rtl) : SettingsNav {
+                    current: settings_section;
+                    picked(section) => {
+                        if (section == "credits") { show-attribution(""); }
+                        else { settings_section = section; }
                     }
                 }
             }
-
-            Text {
-                text: status_message;
-                font-size: 12px;
-                color: Palette.accent;
-            }
-
-            if (!AppI18n.rtl) : HorizontalLayout {                spacing: 10px;
-                Action {
-                    label: AppI18n.phase5-settings-save;
-                    primary: true;
-                    triggered => { save-settings(); }
+            // One save model: auto-save with explicit status; Done closes.
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: status_message;
+                    font-size: 12px;
+                    color: Palette.ink-muted;
+                    vertical-alignment: center;
                 }
+                Rectangle { }
                 Action {
                     label: AppI18n.phase5-settings-close;
-                    primary: false;
-                    triggered => { close-settings(); }
-                }
-
-
-            }
-            if (AppI18n.rtl) : HorizontalLayout {                spacing: 10px;
-                Action {
-                    label: AppI18n.phase5-settings-close;
-                    primary: false;
-                    triggered => { close-settings(); }
-                }
-                Action {
-                    label: AppI18n.phase5-settings-save;
                     primary: true;
-                    triggered => { save-settings(); }
+                    triggered => { close-settings(); }
                 }
-
-
-            }
             }
         }
+
+
 
         // ---- Phase 5 calendar (Prism §6, Quill §4.4) ----
         if (page == "calendar") : Flickable {
@@ -4009,7 +3648,7 @@ export component MainWindow inherits Window {
                         triggered => { cancel-mosque-editor(); }
                     }
                     Action {
-                        label: AppI18n.phase5-settings-save;
+                        label: AppI18n.phase5-mosque-done;
                         primary: true;
                         triggered => {
                             save-mosque-editor(
@@ -4028,7 +3667,7 @@ export component MainWindow inherits Window {
                 if (AppI18n.rtl) : HorizontalLayout {
                     spacing: 8px;
                     Action {
-                        label: AppI18n.phase5-settings-save;
+                        label: AppI18n.phase5-mosque-done;
                         primary: true;
                         triggered => {
                             save-mosque-editor(

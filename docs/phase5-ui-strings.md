@@ -151,8 +151,12 @@ tokens arrive as `{ $… }` placeholders.
 | Key | English | Arabic | Notes |
 |---|---|---|---|
 | `phase5-mosque-heading` | Mosques | المساجد | band title |
-| `phase5-mosque-add` | Add mosque | إضافة مسجد | ghost row |
-| `phase5-mosque-default` | Use as default mosque | استخدم كافتراضي | legacy-iqamah migration action |
+| `phase5-mosque-intro` | Iqamah is when prayer begins. Set it for the place you pray at. | الإقامة هي بدء الصلاة. اضبطها للمكان الذي تصلي فيه. | Mosques section helper (Phase 6.5 §5.1) |
+| `phase5-mosque-add` | Add mosque | إضافة مسجد | ghost row; always visible with zero or more profiles |
+| `phase5-mosque-default` | Use as default mosque | استخدم كافتراضي | legacy-iqamah migration action; also the explicit per-row activation action |
+| `phase5-mosque-migrate-title` | Iqamah times without a mosque | أوقات إقامة بدون مسجد | migration card title |
+| `phase5-mosque-migrate-body` | You have iqamah times saved, but no mosque yet. Use them as your default mosque, or add the place you pray at. | لديك أوقات إقامة محفوظة، لكن لا يوجد مسجد بعد. استخدمها كمسجدك الافتراضي، أو أضف المكان الذي تصلي فيه. | migration card body |
+| `phase5-mosque-legacy-label` | Default iqamah (saved before mosques) | إقامة افتراضية (محفوظة قبل المساجد) | reminders helper when the legacy offsets are what's in use |
 | `phase5-mosque-name` | Mosque name | اسم المسجد | required |
 | `phase5-mosque-name-ar` | Arabic name (optional) | الاسم بالعربية (اختياري) | separate field, separate run |
 | `phase5-mosque-name-required` | Enter a name to save. | أدخل اسماً للحفظ. | inline hint, never "Mosque 2" |
@@ -163,6 +167,7 @@ tokens arrive as `{ $… }` placeholders.
 | `phase5-mosque-offset-asr` | Asr | العصر | |
 | `phase5-mosque-offset-maghrib` | Maghrib | المغرب | |
 | `phase5-mosque-offset-isha` | Isha | العشاء | |
+| `phase5-mosque-offset-summary` | { $prayer }: { $amount } after adhan | { $prayer }: { $amount } بعد الأذان | readable mosque summary; `{ $amount }` is the rendered `phase5-mosque-minutes-unit` plural |
 | `phase5-mosque-minutes-unit` | see plural below | see plural below | "{ $n } min" |
 | `phase5-mosque-no-offsets` | No offsets set | لم تُضبط فروق الإقامة | all-zero summary |
 | `phase5-mosque-active-badge` | Active | مُفعّل | badge on the active row |
@@ -310,9 +315,9 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | `phase5-settings-appearance-heading` | Appearance | المظهر | settings band header |
 | `phase5-settings-notifications-heading` | Notifications | الإشعارات | settings band header |
 | `phase5-settings-audio-heading` | Audio | الصوت | settings band header |
-| `phase5-settings-pre-alert` | Pre-alert | التنبيه المسبق | minutes before the athan |
-| `phase5-settings-pre-alert-minutes` | Pre-alert (minutes) | التنبيه المسبق (دقائق) | pre-adhan offset |
-| `phase5-settings-pre-alert-helper` | Sent before the call to prayer. 0 turns it off. | يُرسل قبل الأذان. الصفر يوقف التنبيه. | pre-alert helper |
+| `phase5-settings-pre-alert` | Remind me before adhan | ذكّرني قبل الأذان | reminders toggle; anchor stated explicitly |
+| `phase5-settings-pre-alert-minutes` | Before adhan | قبل الأذان | stepper unit label and preview label |
+| `phase5-settings-pre-alert-helper` | In minutes, before the call to prayer. 0 turns it off. | بالدقائق، قبل الأذان. الصفر يوقف التنبيه. | pre-alert helper |
 | `phase5-reminder-preview` | Next reminders | التنبيهات القادمة | derived preview header |
 | `phase5-reminder-none` | No upcoming reminders | لا توجد تنبيهات قادمة | empty preview |
 | `phase5-reminder-iqamah-helper` | At the start of prayer, after the adhan. | عند بداية الصلاة، بعد الأذان. | iqamah helper |
@@ -328,8 +333,7 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | `phase5-settings-athan` | Athan | الأذان | athan playback toggle |
 | `phase5-settings-system` | System | النظام | system alert toggle |
 | `phase5-settings-quiet-hours` | Quiet hours | الساعات الهادئة | do-not-disturb window |
-| `phase5-settings-save` | Save | حفظ | settings footer save |
-| `phase5-settings-close` | Close | إغلاق | settings / athkar / credits close |
+| `phase5-settings-close` | Close | إغلاق | settings / athkar / credits close; the settings footer's Done button reuses it |
 | `phase5-cal-back` | Back | رجوع | calendar back action |
 | `phase5-mosque-edit` | Edit | تعديل | mosque row edit action |
 | `phase5-settings-sunrise` | Sunrise | الشروق | sunrise row label |
@@ -366,8 +370,9 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | `phase5-home-added-pack` | Added pack: { $name } | تمت إضافة الحزمة: { $name } | import success status |
 | `phase5-home-removed-failed` | Could not remove: { $error } | تعذّرت الإزالة: { $error } | import failure status |
 | `phase5-home-location-set` | Location set to { $label }. | تم ضبط الموقع على { $label }. | location-apply status |
-| `phase5-settings-warn-corrupt` | Your saved settings could not be read — using defaults. Press Save to reset. | تعذّرت قراءة إعداداتك المحفوظة — جارٍ استخدام القيم الافتراضية. اضغط حفظ لإعادة الضبط. | startup warning, unreadable blob |
-| `phase5-settings-warn-failed` | Could not read your saved settings ({ $message }). Using defaults — press Save to retry. | تعذّرت قراءة إعداداتك المحفوظة ({ $message }). جارٍ استخدام القيم الافتراضية — اضغط حفظ لإعادة المحاولة. | startup warning, read failure |
+| `phase5-settings-warn-corrupt` | Your saved settings could not be read — using defaults. | تعذّرت قراءة إعداداتك المحفوظة — جارٍ استخدام القيم الافتراضية. | startup warning, unreadable blob (auto-save model: no Save button) |
+| `phase5-settings-warn-failed` | Could not read your saved settings ({ $message }). Using defaults. | تعذّرت قراءة إعداداتك المحفوظة ({ $message }). جارٍ استخدام القيم الافتراضية. | startup warning, read failure (auto-save model: no Save button) |
+| `phase5-settings-saving` | Saving… | جارٍ الحفظ… | settings footer status while a debounced write is pending |
 
 ---
 
@@ -517,24 +522,23 @@ changes — the label stays.
 
 | Group | Keys |
 |---|---|
-| 4.1 City search & selection | 33 |
-| 4.2 Mosque profiles | 24 |
+| 4.1 City search & selection | 34 |
+| 4.2 Mosque profiles | 31 |
 | 4.3 High-latitude honesty | 33 |
 | 4.4 Calendar & Ramadan mode | 33 |
 | 4.5 Shared actions & errors | 6 |
 | 4.6 Notification titles | 10 |
 | 4.7 Home screen | 5 |
-| 4.8 Settings chrome | 38 |
-| **Total** | **182** |
+| 4.8 Settings chrome | 46 |
+| 4.9 Status messages and startup warnings | 10 |
+| **Total** | **208** |
 
-182 catalogue keys = 182 English strings + 182 Arabic strings (three of which
-are Fluent plural blocks). The N6 pass added 14 keys on 2026-11-20 (112 → 126);
-the N7 adjudication added 3 (126 → 129); the 6B RTL pass (2026-12-03) added 7
-(129 → 136): the primary-numbering label, the mosque-started banner body, and
-the five home-screen strings; the 6B gate sweep (2026-12-03) added 46
-(136 → 182): the settings band headers, row labels, shared footer actions,
-notification bodies, option labels, and computation summary labels that the L6
-no-stale-script check surfaced.
+208 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
+row is excluded) plus the audio, athkar and credits tables = **321 keys per
+locale** (642 total in `locales/manifest.json`), full en/ar parity. Phase 6.5
+added the new mosque/reminder/settings strings (mosque intro, migration card,
+legacy label, saving status, readable offset summary) and redefined the
+pre-alert keys without renaming them.
 
 **AR-run coverage (N6).** 18 of the 111 pre-N6 catalog values are rendered in
 Arabic in the shipped app — the EN-primary-until-Phase-6 convention. Prism §5.2

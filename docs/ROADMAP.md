@@ -24,7 +24,7 @@ it beautiful and widely available.
   en/ar Fluent with RTL, live tick, persisted settings.
 - **CI** — fmt, clippy `-D warnings` and tests on ubuntu / windows / macOS.
 - **Brand** — logo, style guide, themes, banners (`design/`).
-- **321 tests** (132 core + 108 audio + 81 app incl. tray lifecycle), including a
+- **330 tests** (133 core + 108 audio + 89 app incl. tray lifecycle), including a
   polar-day case, a far-east
   UTC-anchoring case, a sleep/wake sweep proving the athan is not dropped, and
   proof that a corrupt settings blob is *not* mistaken for a fresh install.
@@ -38,7 +38,7 @@ it beautiful and widely available.
 | 3 | Iqamah offsets default to `0` | No iqamah events are ever scheduled |
 | ~~4~~ | ~~Tray~~ **Done** — PR #1 merged (3f0b578); autostart done (opt-in, reconciled at startup) | Close-to-tray verified: all three alerts fire while hidden, CI ×3 green |
 | ~~5~~ | ~~`tawadu-audio` is an empty skeleton~~ | **Done** — Phase 3 engine (3.3k LOC: packs, import, trim/fade/sequence, routing); no bundled voice packs yet, so audio stays silent until a pack is imported |
-| ~~6~~ | ~~Strings are hardcoded in `.slint`~~ | **Done** — Phase 6B: Fluent en/ar (618 keys: 309 per language) + RTL; Windows visual gate pass, macOS/Linux shaping flagged (T6) |
+| ~~6~~ | ~~Strings are hardcoded in `.slint`~~ | **Done** — Phase 6B: Fluent en/ar (642 keys: 321 per language) + RTL; Windows visual gate pass, macOS/Linux shaping flagged (T6) |
 | 7 | 28 bundled cities; full GeoNames set still to come | Search and GPS are in; the bundled list is still small |
 | ~~8~~ | ~~Storage errors swallowed with `.ok()`~~ | **Done** — `LoadOutcome` separates fresh / corrupt / failed, and the UI says so |
 | 9 | Performance budgets unmeasured | We cannot claim the numbers in the plan — **partly closed:** the two UI-thread budgets (city search, mosque writes) are measured with targets in [`phase6-performance-budgets.md`](phase6-performance-budgets.md); idle CPU, memory, cold start and athan latency remain open |
@@ -183,12 +183,18 @@ the Arabic UI is verified on real machines.
 
 ### Phase 6.5 — Clarity and flow (in progress)
 
-**Status: P0 + Phase 1 landed (`ff4f757`, 2026-12-09).** Immediate playback stop
-(in-app + tray), mosque editor with a default-mosque action, reminder preview,
-12/24-hour time format (`TimeFormat`, serde default 24h); en/ar regenerated
-(309 keys each, full parity). **Next:** Phase 2 — settings IA + one save model +
-iqamah migration; Phase 3 — athkar session; Phase 4 — sound master-detail;
-Phase 5 — polish + v0.2.0.
+**Status: P0 + Phase 1 landed (`ff4f757`, 2026-12-09); Phase 2 landed
+(2026-12-17).** Phase 2 delivers the two-pane settings IA (Location, Mosques,
+Reminders, Notifications, Calculation, Appearance, Audio, Credits), one
+auto-save model (no Save button; footer shows Saving… / Saved / Couldn't save,
+Done flushes), Mosques as the only owner of iqamah offsets, a dedicated modal
+mosque editor with name required + always-visible Add, a persistent migration
+card for legacy iqamah (explicit "Use as default mosque"; legacy blob kept as
+fallback), localized readable offset summaries, and a scheduler-derived
+reminders preview. en/ar regenerated (321 keys each, full parity). Visual
+checks captured in en/ar for Mosques and Reminders; the three-task usability
+session is still a manual gate. **Next:** Phase 3 — athkar session; Phase 4 —
+sound master-detail; Phase 5 — polish + v0.2.0.
 
 A focused desktop UX pass before mobile: stop the athan immediately with one
 action, make Add Mosque actually work and be visible, remove duplicate iqamah

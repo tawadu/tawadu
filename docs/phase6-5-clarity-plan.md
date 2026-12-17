@@ -1,7 +1,8 @@
 # Tawadu — Phase 6.5: clarity, calm athkar, and one source of truth
 
-**Status:** proposal for the next upgrade — revision 2, including the
-follow-up user test (U1–U3).
+**Status:** revision 2 proposal — P0 + Phase 1 landed (`ff4f757`, 2026-12-09);
+Phase 2 landed (2026-12-17, see §5.8). Phases 3–5 (athkar session, sound
+master-detail, polish/release) are next.
 **Scope:** desktop (Windows first; macOS/Linux inherit). No new runtime dependencies,
 no account, no network, no schema-breaking migration.
 **Goal:** make the app explain itself. The user should not have to guess what an
@@ -848,6 +849,58 @@ status, no Save button.
 - Settings usability test: three tasks (add mosque, change pre-adhan, change
   time format) completed without help; record time/clicks and confusion.
 
+### 5.8 Phase 2 implementation notes (as landed, 2026-12-17)
+
+Decisions and deviations from §5.1, §5.2 and §5.7:
+
+- **Dedicated modal editor, not inline.** `mosque-editor-open` /
+  `save-mosque-editor` / `cancel-mosque-editor` own the only edit path; the
+  legacy inline editor and its callbacks were removed. Name is required
+  inline; offsets clamp to 0–60; a failed write rolls back the in-memory
+  profile (add persists before pushing; edit restores the original).
+- **Add is always visible** with zero and with N mosques. The first profile
+  added when `active_mosque` is `None` becomes active (nothing is reassigned);
+  later adds never steal activation.
+- **Editor save flushes immediately** so Done persists the row and the active
+  pointer before the 800 ms debounce, and the footer shows the committed
+  status rather than the "Saving…" state.
+- **Migration card has no dismiss action.** It stays until the user chooses
+  "Use as default mosque" or adds/activates a mosque; the legacy blob is never
+  mutated by the card itself (`promote_legacy_iqamah_in_state` is the only
+  write). "Use as default mosque" is also the explicit per-row activation
+  action.
+- **Reminder preview follows the effective source.** When no mosque is active
+  but legacy `settings.iqamah` has non-zero offsets, the preview still shows
+  iqamah rows: §5.1's legacy fallback rule wins over §5.2's "no mosque →
+  iqamah omitted". If neither source has offsets, iqamah rows are omitted.
+- **Pre-alert keys redefined in place** (no rename): `phase5-settings-pre-alert`
+  is now the "Remind me before adhan" toggle, `phase5-settings-pre-alert-minutes`
+  is the "Before adhan" stepper label and preview label, and its helper reads
+  "In minutes, before the call to prayer. 0 turns it off."
+- **Legacy label lives in the helper.** `iqamah_helper()` names the active
+  mosque, or the legacy default ("Default iqamah (saved before mosques)"), or
+  says offsets are not set; the migration card is driven by
+  `legacy_iqamah_active()`.
+- **Readable offset summaries.** Rows and the home caption use
+  `phase5-mosque-offset-summary` + the localized `phase5-mosque-minutes-unit`
+  plural ("Fajr: 15 min after adhan · Dhuhr: 10 min after adhan"); all-zero
+  keeps "No offsets set". No Latin leaks in Arabic.
+- **One save model.** Save button and `on_save_settings` are gone. The footer
+  shows `Saving…` while `SaveDebounce::is_pending()`, then the committed
+  status (`Saved` / `Couldn't save: …`); Done calls `flush_save()` before
+  returning home. Opening Settings is read-only (no debounce touched).
+- **Settings sections:** Location, Mosques, Reminders, Notifications,
+  Calculation, Appearance, Sound, plus Credits (opens the credits page).
+  Nav sits before the content pane in LTR and after it in RTL.
+- **Deviation from the proposed sidebar wording:** "Sound" keeps the existing
+  audio band's contents for now; the master-detail split is Phase 4.
+- **QA knob:** `TAWADU_DEBUG_SETTINGS_SECTION` opens a named section when
+  `TAWADU_DEBUG_VIEW=settings` (used by screenshot captures).
+- **Still manual:** the three-task usability session (§5.7 acceptance) and
+  restart-persistence confirmation were not run as a facilitated user test;
+  persistence is covered by unit tests (`flush_save`, migration, editor
+  upsert) and en/ar captures of Mosques and Reminders at 980×620.
+
 ---
 
 ## 6. Design system decisions
@@ -893,7 +946,7 @@ status, no Save button.
 | P0 — Reliability hotfixes | Immediate playback stop (app/tray/hotkey; trim relabeled as a maximum) and the mosque Add/edit defects (always-visible Add, visible editor, name-required, Done flushes/refreshes) | `main.rs`, `tray.rs`, audio engine/session, `ui/main.slint`, locales | 30s athan stops on one click; tray stop works with window hidden; Add works with 0 and N mosques; Done survives restart; no dead controls |
 | 0 — Decide | Confirm defaults: 24h default, 0 = off, keep "Mosques" name, dedicated Sound page, no per-prayer offsets in v1, auto-save vs explicit save | — | Written decisions; no code |
 | 1 — Time format | `TimeFormat` setting, formatter, Appearance control, quiet-hours input, apply to all clock surfaces | `tawadu-core/settings.rs`, new `time.rs`/formatter, `ui/main.slint`, locales | Formatter table; old JSON loads; all times consistent; CI |
-| 2 — Places, Reminders & settings IA | Remove iqamah steppers from Alerts; add Reminders helper/preview; two-pane settings IA; one save model; mosque editor clarity; migration/default mosque; home empty state | `main.rs`, `ui/main.slint`, `mosques.rs`, `scheduler.rs` copy, locales | No duplicate editable iqamah; migration tests; preview correct; settings tasks pass without help; visual gate |
+| 2 — Places, Reminders & settings IA — **landed 2026-12-17** (see §5.8) | Remove iqamah steppers from Alerts; add Reminders helper/preview; two-pane settings IA; one save model; mosque editor clarity; migration/default mosque; home empty state | `main.rs`, `ui/main.slint`, `mosques.rs`, `scheduler.rs` copy, locales | No duplicate editable iqamah; migration tests; preview correct; settings tasks pass without help; visual gate — **automated + en/ar visual gate done; facilitated three-task session still open** |
 | 3 — Athkar session | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `main.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate |
 | 4 — Sound master-detail | Dedicated Sound page, event list + detail, voice list, Default/chime semantics, event preview, fixed layout | `main.rs` audio callbacks, `ui/main.slint`, `types.slint`, locales | Selecting Default does not resize; preview matches event; iqamah chime label; athkar warning |
 | 5 — Polish & release | RTL/a11y pass, copy review, performance checks, screenshots, README/roadmap update, v0.2.0 | docs, locales, packaging | Full gate; manual checklist; release notes |

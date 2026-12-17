@@ -98,6 +98,11 @@ impl SaveDebounce {
         self.pending_since = None;
     }
 
+    /// True while a debounced write is waiting for its window to elapse.
+    fn is_pending(&self) -> bool {
+        self.pending_since.is_some()
+    }
+
     /// Force the pending write out (quit / hide / exit): true when a save
     /// was pending. Survives abrupt exit before the debounce timer fires.
     fn flush(&mut self) -> bool {
@@ -601,6 +606,18 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-mosque-heading", None) {
         g.set_phase5_mosque_heading(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-mosque-intro", None) {
+        g.set_phase5_mosque_intro(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-legacy-label", None) {
+        g.set_phase5_mosque_legacy_label(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-migrate-body", None) {
+        g.set_phase5_mosque_migrate_body(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-migrate-title", None) {
+        g.set_phase5_mosque_migrate_title(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-mosque-active-badge", None) {
         g.set_phase5_mosque_active_badge(s.into());
     }
@@ -645,6 +662,9 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     }
     if let Some(s) = state.i18n.tr("phase5-mosque-offset-zero", None) {
         g.set_phase5_mosque_offset_zero(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-mosque-remove", None) {
+        g.set_phase5_mosque_remove(s.into());
     }
     if let Some(s) = state.i18n.tr("phase5-mosque-remove-active-note", None) {
         g.set_phase5_mosque_remove_active_note(s.into());
@@ -716,8 +736,8 @@ fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-settings-rounding", None) {
         g.set_phase5_settings_rounding(s.into());
     }
-    if let Some(s) = state.i18n.tr("phase5-settings-save", None) {
-        g.set_phase5_settings_save(s.into());
+    if let Some(s) = state.i18n.tr("phase5-settings-saving", None) {
+        g.set_phase5_settings_saving(s.into());
     }
     if let Some(s) = state.i18n.tr("phase5-settings-start-at-login", None) {
         g.set_phase5_settings_start_at_login(s.into());
@@ -960,8 +980,8 @@ fn reminder_preview(
         .tr("phase5-settings-athan", None)
         .unwrap_or_else(|| "Athan".to_string());
     let pre_label = i18n
-        .tr("phase5-settings-pre-alert", None)
-        .unwrap_or_else(|| "Pre-alert".to_string());
+        .tr("phase5-settings-pre-alert-minutes", None)
+        .unwrap_or_else(|| "Before adhan".to_string());
     let iq_label = i18n
         .tr("audio-event-iqamah", None)
         .unwrap_or_else(|| "Iqamah".to_string());
@@ -1034,7 +1054,7 @@ fn reminder_preview(
                 }
             }
             format!(
-                "{}{}{}",
+                "{}{} · {}",
                 prefix,
                 prayer_name_for_label(i18n, label),
                 bits.join(" · ")
@@ -1065,26 +1085,32 @@ fn iqamah_helper(
             .tr("phase5-mosque-no-offsets", None)
             .unwrap_or_else(|| "No offsets set".to_string());
     }
-    let Some(active) = mosques
-        .iter()
-        .find(|m| Some(m.id.as_str()) == settings.active_mosque.as_deref())
-    else {
-        return i18n
-            .tr("phase5-mosque-empty-body", None)
-            .unwrap_or_else(|| "Add your mosque to get iqamah times.".to_string());
-    };
     let today = prayer::compute(
         location.local(now).date_naive(),
         location.coordinates,
         &settings.config,
     );
     let next = next_iqamah_text(location, settings, mosques, now, i18n, &today);
-    let uses = i18n
-        .tr("phase5-reminder-iqamah-uses", None)
-        .unwrap_or_else(|| "Uses the active mosque".to_string());
+    if let Some(active) = mosques
+        .iter()
+        .find(|m| Some(m.id.as_str()) == settings.active_mosque.as_deref())
+    {
+        let uses = i18n
+            .tr("phase5-reminder-iqamah-uses", None)
+            .unwrap_or_else(|| "Uses the active mosque".to_string());
+        return match next {
+            Some(next) => format!("{helper} {uses} · {} · {next}", active.name),
+            None => format!("{helper} {uses} · {}", active.name),
+        };
+    }
+    // No active profile, but the legacy saved iqamah has offsets: say so
+    // explicitly (never silently present the legacy values as a mosque).
+    let legacy = i18n
+        .tr("phase5-mosque-legacy-label", None)
+        .unwrap_or_else(|| "Default iqamah (saved before mosques)".to_string());
     match next {
-        Some(next) => format!("{helper} {uses} · {} · {next}", active.name),
-        None => format!("{helper} {uses} · {}", active.name),
+        Some(next) => format!("{helper} {legacy} · {next}"),
+        None => format!("{helper} {legacy}"),
     }
 }
 
@@ -1155,7 +1181,7 @@ fn apply_home(ui: &MainWindow, state: &AppState) {
             .tr("phase5-mosque-home-empty", None)
             .unwrap_or_else(|| "Set your mosque's iqamah offsets".to_string())
     });
-    let has_iqamah = effective_iqamah(&state.settings, &state.mosques).has_any();
+    let has_iqamah = tawadu_core::mosques::has_any_iqamah(&state.settings, &state.mosques);
     ui.set_next_iqamah_empty(!has_iqamah);
     ui.set_reminder_preview(
         reminder_preview(&location, &state.settings, &state.mosques, now, &state.i18n).into(),
@@ -1165,26 +1191,7 @@ fn apply_home(ui: &MainWindow, state: &AppState) {
     );
     ui.set_next_iqamah(iqamah_text.into());
     // Phase 5: active-mosque caption (Quill home-caption, Rust-composed).
-    let active = state
-        .settings
-        .active_mosque
-        .as_ref()
-        .and_then(|id| state.mosques.iter().find(|m| &m.id == id));
-    let (caption, caption_ar) = match active {
-        Some(m) => {
-            // F4: activation is name-gated — the active profile always has
-            // a real user-given name; no fabricated fallback.
-            let name = m.name.as_str();
-            let summary = m.offsets_summary();
-            let cap = if summary.is_empty() {
-                name.to_string()
-            } else {
-                format!("{name} · {summary}")
-            };
-            (cap, m.name_ar.clone())
-        }
-        None => (String::new(), String::new()),
-    };
+    let (caption, caption_ar) = home_iqamah_caption(&state.i18n, &state.settings, &state.mosques);
     ui.set_next_iqamah_caption(caption.into());
     ui.set_next_iqamah_caption_ar(caption_ar.into());
 
@@ -1749,8 +1756,10 @@ fn apply_location(ui: &MainWindow, state: &mut AppState, loc: tawadu_core::locat
 }
 
 /// F4: Add creates an in-memory DRAFT only — nothing touches storage until
-/// the user gives a name (create-on-first-name). Dismissing an unnamed
-/// draft discards it; a named profile is never discarded by this path.
+/// the user gives a name (create-on-first-name). The dedicated editor now
+/// validates the name before persisting; these draft helpers remain the
+/// model-level gate exercised by the unit tests.
+#[cfg(test)]
 fn add_mosque_draft(state: &mut AppState) -> String {
     let id = format!("m{}", now().timestamp_millis());
     state
@@ -1759,6 +1768,7 @@ fn add_mosque_draft(state: &mut AppState) -> String {
     id
 }
 
+#[cfg(test)]
 fn discard_unnamed_mosque(state: &mut AppState, id: &str) {
     let unnamed = state
         .mosques
@@ -1782,11 +1792,13 @@ fn discard_unnamed_mosque(state: &mut AppState, id: &str) {
     }
 }
 
-/// F4 (Sentinel delta): the SOLE persistence gate for mosque edits —
-/// EN name, AR name, per-prayer offsets. Named → save (create-on-first-
+/// F4 (Sentinel delta): the persistence gate for the legacy inline editor
+/// tests — EN name, AR name, per-prayer offsets. Named → save (create-on-first-
 /// name); unnamed → never persisted, and any row a previous keystroke or
-/// an older build left behind is deleted. Invariant: no `save_mosque`
-/// call site exists outside this gate.
+/// an older build left behind is deleted. The live UI now commits through the
+/// dedicated editor (`on_save_mosque_editor`), which validates the name first;
+/// the migration action (`promote_legacy_iqamah_in_state`) also writes a named
+/// profile directly.
 fn persist_mosque_edit(state: &mut AppState, id: &str) {
     let named = state
         .mosques
@@ -1808,6 +1820,7 @@ fn persist_mosque_edit(state: &mut AppState, id: &str) {
 }
 
 /// F4 (Sentinel delta): EN-name edit, funneled through the single gate.
+#[cfg(test)]
 fn set_mosque_name(state: &mut AppState, id: &str, name: &str) -> bool {
     if let Some(m) = state.mosques.iter_mut().find(|m| m.id == id) {
         m.name = name.to_string();
@@ -1821,6 +1834,7 @@ fn set_mosque_name(state: &mut AppState, id: &str, name: &str) -> bool {
 /// F4 (Sentinel delta): AR-name edit — same gate as the EN name. An
 /// Arabic name alone does not name a profile (activation keys on the
 /// EN name), so it must not persist one either.
+#[cfg(test)]
 fn set_mosque_name_ar(state: &mut AppState, id: &str, name: &str) -> bool {
     if let Some(m) = state.mosques.iter_mut().find(|m| m.id == id) {
         m.name_ar = name.to_string();
@@ -1833,6 +1847,7 @@ fn set_mosque_name_ar(state: &mut AppState, id: &str, name: &str) -> bool {
 
 /// F4 (Sentinel delta): per-prayer offset edit — same gate; the stepper
 /// never persists an unnamed draft.
+#[cfg(test)]
 fn set_mosque_offset(state: &mut AppState, id: &str, prayer: &str, value: i64) -> bool {
     if let Some(m) = state.mosques.iter_mut().find(|m| m.id == id) {
         match prayer {
@@ -1854,6 +1869,7 @@ fn set_mosque_offset(state: &mut AppState, id: &str, prayer: &str, value: i64) -
 /// Only the timing moves; `persist_mosque_edit` still decides named-vs-unnamed
 /// at flush time, so a draft whose name was typed and then emptied within one
 /// pause is never created.
+#[cfg(test)]
 fn schedule_mosque_write(state: &mut AppState, id: &str) {
     state.mosque_debounce.borrow_mut().touch(Instant::now());
     let mut pending = state.mosque_write_pending.borrow_mut();
@@ -1886,6 +1902,7 @@ fn flush_mosque_writes_if_due(state: &mut AppState) {
 /// F4 (Sentinel delta): starting a new draft first discards any previous
 /// UNNAMED draft — Add never orphans an in-flight draft. Named profiles
 /// are untouched (they already persisted).
+#[cfg(test)]
 fn begin_mosque_draft(state: &mut AppState, current_editing: &str) -> String {
     // N11: an edit on the profile we are leaving must not be lost to the
     // write pause — flush before the switch.
@@ -1920,6 +1937,79 @@ fn prune_unnamed_mosques(
     (keep, active_mosque)
 }
 
+/// Readable, localized offset summary for the mosque row and home caption:
+/// "Fajr: 15 min after adhan · Dhuhr: 10 min after adhan". Empty when every
+/// offset is zero (the UI shows "No offsets set" instead).
+fn offsets_summary_localized(
+    catalog: &i18n::I18n,
+    m: &tawadu_core::mosques::MosqueProfile,
+) -> String {
+    let ar = catalog.locale() == i18n::Locale::Arabic;
+    let parts: Vec<String> = [
+        (Prayer::Fajr, m.offsets.fajr),
+        (Prayer::Dhuhr, m.offsets.dhuhr),
+        (Prayer::Asr, m.offsets.asr),
+        (Prayer::Maghrib, m.offsets.maghrib),
+        (Prayer::Isha, m.offsets.isha),
+    ]
+    .into_iter()
+    .filter(|(_, minutes)| *minutes > 0)
+    .filter_map(|(prayer, minutes)| {
+        let name = if ar {
+            prayer.name_ar()
+        } else {
+            prayer.name_en()
+        };
+        let mut unit_args = fluent::FluentArgs::new();
+        unit_args.set("n", i18n::number_value(minutes));
+        let amount = catalog
+            .tr("phase5-mosque-minutes-unit", Some(&unit_args))
+            .unwrap_or_else(|| format!("{minutes} min"));
+        let mut args = fluent::FluentArgs::new();
+        args.set("prayer", name);
+        args.set("amount", amount.as_str());
+        catalog.tr("phase5-mosque-offset-summary", Some(&args))
+    })
+    .collect();
+    parts.join(" · ")
+}
+
+/// Home next-iqamah caption: the active mosque's name + readable offsets, or
+/// the legacy label when no active mosque exists but the saved-before-mosques
+/// offsets are what drive the card. Empty when there is no iqamah at all
+/// (the card then shows the Add action instead).
+fn home_iqamah_caption(
+    catalog: &i18n::I18n,
+    settings: &Settings,
+    mosques: &[tawadu_core::mosques::MosqueProfile],
+) -> (String, String) {
+    let active = settings
+        .active_mosque
+        .as_ref()
+        .and_then(|id| mosques.iter().find(|m| &m.id == id));
+    match active {
+        Some(m) => {
+            // F4: activation is name-gated — the active profile always has
+            // a real user-given name; no fabricated fallback.
+            let name = m.name.as_str();
+            let summary = offsets_summary_localized(catalog, m);
+            let cap = if summary.is_empty() {
+                name.to_string()
+            } else {
+                format!("{name} · {summary}")
+            };
+            (cap, m.name_ar.clone())
+        }
+        None if settings.iqamah.has_any() => (
+            catalog
+                .tr("phase5-mosque-legacy-label", None)
+                .unwrap_or_else(|| "Default iqamah (saved before mosques)".to_string()),
+            String::new(),
+        ),
+        None => (String::new(), String::new()),
+    }
+}
+
 fn mosques_model(state: &AppState) -> ModelRc<MosqueProfile> {
     let rows: Vec<MosqueProfile> = state
         .mosques
@@ -1928,37 +2018,35 @@ fn mosques_model(state: &AppState) -> ModelRc<MosqueProfile> {
             id: m.id.clone().into(),
             name: m.name.clone().into(),
             name_ar: m.name_ar.clone().into(),
-            offsets_summary: m.offsets_summary().into(),
+            offsets_summary: offsets_summary_localized(&state.i18n, m).into(),
             is_active: state.settings.active_mosque.as_deref() == Some(m.id.as_str()),
-            name_empty: !m.is_named(),
-            fajr: m.offsets.fajr as i32,
-            dhuhr: m.offsets.dhuhr as i32,
-            asr: m.offsets.asr as i32,
-            maghrib: m.offsets.maghrib as i32,
-            isha: m.offsets.isha as i32,
         })
         .collect();
     ModelRc::new(VecModel::from(rows))
 }
 
+/// The legacy migration offer: saved global iqamah, no mosque at all, and no
+/// active pointer. Derived, never stored — showing the card does not mutate
+/// the settings blob.
+fn legacy_iqamah_active(state: &AppState) -> bool {
+    state.mosques.is_empty()
+        && state.settings.active_mosque.is_none()
+        && state.settings.iqamah.has_any()
+}
+
 fn refresh_mosques_ui(ui: &MainWindow, state: &AppState) {
     ui.set_mosques(mosques_model(state));
     ui.set_mosque_remove_confirm(state.mosque_confirm.borrow().clone().into());
-    let legacy = state.mosques.is_empty()
-        && state.settings.active_mosque.is_none()
-        && state.settings.iqamah.has_any();
-    ui.set_legacy_iqamah_active(legacy);
+    ui.set_legacy_iqamah_active(legacy_iqamah_active(state));
 }
 
-/// Migration: with no mosque at all and non-zero legacy iqamah, save the
-/// legacy values as a named default profile and activate it. Never runs when
-/// any mosque exists or an active one is already set — no silent reassignment.
-fn promote_legacy_iqamah(state: &mut AppState, ui: &MainWindow) {
-    if !state.mosques.is_empty()
-        || state.settings.active_mosque.is_some()
-        || !state.settings.iqamah.has_any()
-    {
-        return;
+/// Pure state half of the migration: with no mosque at all and non-zero
+/// legacy iqamah, save the legacy values as a named default profile and
+/// activate it. Never runs when any mosque exists or an active one is already
+/// set — no silent reassignment. Returns true when a profile was created.
+fn promote_legacy_iqamah_in_state(state: &mut AppState) -> bool {
+    if !legacy_iqamah_active(state) {
+        return false;
     }
     let id = format!("legacy-{}", now().timestamp_millis());
     let mut profile = tawadu_core::mosques::MosqueProfile::new(id.clone());
@@ -1967,15 +2055,23 @@ fn promote_legacy_iqamah(state: &mut AppState, ui: &MainWindow) {
     profile.offsets = state.settings.iqamah;
     if let Some(storage) = &state.storage {
         if storage.save_mosque(&profile).is_err() {
-            return;
+            return false;
         }
     }
     state.mosques.push(profile);
     state.settings.active_mosque = Some(id);
-    refresh_mosques_ui(ui, state);
-    apply_settings(ui, state);
-    apply_home(ui, state);
     state.changed();
+    true
+}
+
+/// Migration: the explicit user decision ("Use as default mosque"). The
+/// legacy `settings.iqamah` blob is kept untouched as a fallback.
+fn promote_legacy_iqamah(state: &mut AppState, ui: &MainWindow) {
+    if promote_legacy_iqamah_in_state(state) {
+        refresh_mosques_ui(ui, state);
+        apply_settings(ui, state);
+        apply_home(ui, state);
+    }
 }
 
 /// Hard-stop whatever the engine is playing (event, preview or a stale
@@ -2444,11 +2540,6 @@ fn apply_settings(ui: &MainWindow, state: &AppState) {
     );
 
     ui.set_pre_alert_minutes(settings.pre_alert_minutes as i32);
-    ui.set_iqamah_fajr(settings.iqamah.fajr as i32);
-    ui.set_iqamah_dhuhr(settings.iqamah.dhuhr as i32);
-    ui.set_iqamah_asr(settings.iqamah.asr as i32);
-    ui.set_iqamah_maghrib(settings.iqamah.maghrib as i32);
-    ui.set_iqamah_isha(settings.iqamah.isha as i32);
 
     ui.set_status_message(state.status.clone().into());
     apply_audio(ui, state);
@@ -3796,6 +3887,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "settings" => {
                 apply_settings(&ui, &guard);
                 ui.set_page("settings".into());
+                // Screenshot/QA helper: open a named settings section
+                // (location/mosques/reminders/notifications/calculation/
+                // appearance/sound). Unknown values are ignored.
+                if let Ok(section) = std::env::var("TAWADU_DEBUG_SETTINGS_SECTION") {
+                    let section = section.trim();
+                    if [
+                        "location",
+                        "mosques",
+                        "reminders",
+                        "notifications",
+                        "calculation",
+                        "appearance",
+                        "sound",
+                    ]
+                    .contains(&section)
+                    {
+                        ui.set_settings_section(section.into());
+                    }
+                }
             }
             "calendar" => {
                 let today = location.local(now()).date_naive();
@@ -3969,16 +4079,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ui.on_open_settings(move || {
             let state = state.lock().unwrap();
             if let Some(ui) = weak.upgrade() {
+                // Opening Settings is read-only: no debounce, so the footer
+                // does not flash "Saving…" unless the user edits something.
                 apply_settings(&ui, &state);
-                state.changed();
                 ui.set_page("settings".into());
             }
         });
     }
     {
         let weak = ui.as_weak();
+        let state = Arc::clone(&state);
         ui.on_close_settings(move || {
             if let Some(ui) = weak.upgrade() {
+                // Leaving Settings commits any write still inside its debounce
+                // window; the status is already persisted for the next open.
+                state.lock().unwrap().flush_save();
                 ui.set_page("home".into());
             }
         });
@@ -4542,46 +4657,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let weak = ui.as_weak();
         let state = Arc::clone(&state);
-        ui.on_add_mosque(move || {
-            if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
-                // F4 delta (Sentinel): the new draft replaces any previous
-                // UNNAMED draft — nothing is orphaned; named profiles are
-                // untouched (already persisted).
-                let current = ui.get_editing_mosque().to_string();
-                let id = begin_mosque_draft(&mut s, &current);
-                *s.mosque_confirm.borrow_mut() = String::new();
-                ui.set_editing_mosque(id.into());
-                ui.set_mosque_name_hint(false);
-                refresh_mosques_ui(&ui, &s);
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
         ui.on_promote_default_mosque(move || {
             if let Some(ui) = weak.upgrade() {
                 let mut s = state.lock().unwrap();
                 promote_legacy_iqamah(&mut s, &ui);
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
-        ui.on_edit_mosque(move |id| {
-            if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
-                // F4: switching away from an unnamed draft discards it.
-                let current = ui.get_editing_mosque().to_string();
-                if !current.is_empty() && current != id.as_str() {
-                    discard_unnamed_mosque(&mut s, &current);
-                    s.changed();
-                }
-                ui.set_editing_mosque(id.clone());
-                ui.set_mosque_name_hint(false);
-                refresh_mosques_ui(&ui, &s);
             }
         });
     }
@@ -4639,8 +4718,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_mosque_editor_title(title.into());
                 ui.set_mosque_editor_error(SharedString::new());
                 ui.set_mosque_editor_open(true);
-                ui.set_editing_mosque(SharedString::new());
-                ui.set_mosque_name_hint(false);
                 *s.mosque_confirm.borrow_mut() = String::new();
                 refresh_mosques_ui(&ui, &s);
             }
@@ -4680,14 +4757,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         return;
                     };
                     let result = if id.is_empty() {
-                        let id = format!(
+                        let new_id = format!(
                             "m{}.{}",
                             now()
                                 .timestamp_nanos_opt()
                                 .unwrap_or_else(|| now().timestamp_millis()),
                             s.mosques.len()
                         );
-                        let mut profile = tawadu_core::mosques::MosqueProfile::new(id);
+                        let mut profile = tawadu_core::mosques::MosqueProfile::new(new_id.clone());
                         profile.name = name.clone();
                         profile.name_ar = name_ar.trim().to_string();
                         profile.offsets.fajr = fajr;
@@ -4695,50 +4772,56 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         profile.offsets.asr = asr;
                         profile.offsets.maghrib = maghrib;
                         profile.offsets.isha = isha;
-                        s.mosques.push(profile);
-                        storage
-                            .save_mosque(s.mosques.last().unwrap())
-                            .map_err(|error| error.to_string())
+                        // Persist first: a failed write must not leave a
+                        // phantom profile in memory. The first profile added
+                        // becomes the active one (there is nothing to reassign).
+                        match storage.save_mosque(&profile) {
+                            Ok(()) => {
+                                s.mosques.push(profile);
+                                if s.settings.active_mosque.is_none() {
+                                    s.settings.active_mosque = Some(new_id);
+                                }
+                                Ok(())
+                            }
+                            Err(error) => Err(error.to_string()),
+                        }
                     } else {
-                        let mut found = false;
-                        if let Some(profile) = s
+                        let Some(index) = s
                             .mosques
-                            .iter_mut()
-                            .find(|profile| profile.id == id.as_str())
-                        {
-                            profile.name = name.clone();
-                            profile.name_ar = name_ar.trim().to_string();
-                            profile.offsets.fajr = fajr;
-                            profile.offsets.dhuhr = dhuhr;
-                            profile.offsets.asr = asr;
-                            profile.offsets.maghrib = maghrib;
-                            profile.offsets.isha = isha;
-                            found = true;
-                        }
-                        if !found {
+                            .iter()
+                            .position(|profile| profile.id == id.as_str())
+                        else {
                             return;
+                        };
+                        let original = s.mosques[index].clone();
+                        s.mosques[index].name = name.clone();
+                        s.mosques[index].name_ar = name_ar.trim().to_string();
+                        s.mosques[index].offsets.fajr = fajr;
+                        s.mosques[index].offsets.dhuhr = dhuhr;
+                        s.mosques[index].offsets.asr = asr;
+                        s.mosques[index].offsets.maghrib = maghrib;
+                        s.mosques[index].offsets.isha = isha;
+                        // Roll the in-memory edit back if the write fails.
+                        match storage.save_mosque(&s.mosques[index]) {
+                            Ok(()) => Ok(()),
+                            Err(error) => {
+                                s.mosques[index] = original;
+                                Err(error.to_string())
+                            }
                         }
-                        storage
-                            .save_mosque(
-                                s.mosques
-                                    .iter()
-                                    .find(|profile| profile.id == id.as_str())
-                                    .unwrap(),
-                            )
-                            .map_err(|error| error.to_string())
                     };
                     match result {
                         Ok(()) => {
                             ui.set_mosque_editor_open(false);
                             ui.set_mosque_editor_error(SharedString::new());
+                            // Done flushes immediately: mosque row written
+                            // above, settings pointer written here, so the
+                            // profile survives a restart right away.
                             s.changed();
+                            s.flush_save();
                             apply_home(&ui, s);
                             refresh_mosques_ui(&ui, s);
-                            let saved = s
-                                .i18n
-                                .tr("phase5-home-saved", None)
-                                .unwrap_or_else(|| "Saved".to_string());
-                            ui.set_status_message(saved.into());
+                            ui.set_status_message(s.status.clone().into());
                         }
                         Err(error) => {
                             let mut args = fluent::FluentArgs::new();
@@ -4807,72 +4890,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         let weak = ui.as_weak();
         let state = Arc::clone(&state);
-        ui.on_set_mosque_name(move |id, name| {
-            if let Some(ui) = weak.upgrade() {
-                let mut guard = state.lock().unwrap();
-                // Plain &mut AppState: MutexGuard deref would defeat the
-                // field-disjoint borrows (mosques mut + storage imm).
-                let s = &mut *guard;
-                // F4 delta (Sentinel): the edit funnels through the single
-                // persistence gate — unnamed never persists.
-                let updated = set_mosque_name(s, id.as_str(), name.as_str());
-                if updated {
-                    s.changed();
-                    ui.set_mosque_name_hint(false);
-                    apply_home(&ui, s);
-                    refresh_mosques_ui(&ui, s);
-                }
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
-        ui.on_set_mosque_name_ar(move |id, name| {
-            if let Some(ui) = weak.upgrade() {
-                let mut guard = state.lock().unwrap();
-                // Plain &mut AppState: MutexGuard deref would defeat the
-                // field-disjoint borrows (mosques mut + storage imm).
-                let s = &mut *guard;
-                // F4 delta (Sentinel): same gate as the EN name — an Arabic
-                // name alone must not persist an unnamed draft.
-                let updated = set_mosque_name_ar(s, id.as_str(), name.as_str());
-                if updated {
-                    s.changed();
-                    apply_home(&ui, s);
-                    refresh_mosques_ui(&ui, s);
-                }
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
-        ui.on_set_mosque_offset(move |id, prayer, value| {
-            if let Some(ui) = weak.upgrade() {
-                let mut guard = state.lock().unwrap();
-                // Plain &mut AppState: MutexGuard deref would defeat the
-                // field-disjoint borrows (mosques mut + storage imm).
-                let s = &mut *guard;
-                // F4 delta (Sentinel): same gate — the stepper never
-                // persists an unnamed draft.
-                let updated = set_mosque_offset(s, id.as_str(), prayer.as_str(), value as i64);
-                if updated {
-                    s.changed();
-                    // The iqaamah times moved, so the day timeline did:
-                    // recompute now rather than at the end of the slice.
-                    if let Some(wake) = &s.wake {
-                        let _ = wake.send(());
-                    }
-                    apply_home(&ui, s);
-                    refresh_mosques_ui(&ui, s);
-                }
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
         ui.on_remove_mosque(move |id| {
             if let Some(ui) = weak.upgrade() {
                 let mut s = state.lock().unwrap();
@@ -4888,8 +4905,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .find(|m| m.id == id.as_str())
                         .map(|m| m.name.clone())
                         .unwrap_or_default();
+                    let mut args = fluent::FluentArgs::new();
+                    args.set("name", name.as_str());
                     ui.set_mosque_remove_body(
-                        format!("\u{201C}{name}\u{201D} will be removed. The app will use no active mosque.").into(),
+                        s.i18n
+                            .tr("phase5-mosque-remove-body", Some(&args))
+                            .unwrap_or_else(|| {
+                                format!(
+                                    "\u{201C}{name}\u{201D} will be removed. The app will use no active mosque."
+                                )
+                            })
+                            .into(),
                     );
                     ui.set_mosque_remove_active(
                         s.settings.active_mosque.as_deref() == Some(id.as_str()),
@@ -4917,9 +4943,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         .unwrap_or_else(|| "Mosque removed — no active mosque.".to_string());
                 }
                 *s.mosque_confirm.borrow_mut() = String::new();
-                if ui.get_editing_mosque().as_str() == id.as_str() {
-                    ui.set_editing_mosque("".into());
-                }
                 s.changed();
                 if let Some(wake) = &s.wake {
                     let _ = wake.send(());
@@ -4927,37 +4950,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 apply_home(&ui, &s);
                 apply_settings(&ui, &s);
                 refresh_mosques_ui(&ui, &s);
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
-        ui.on_done_editing(move || {
-            if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
-                let editing = ui.get_editing_mosque().to_string();
-                let unnamed = s
-                    .mosques
-                    .iter()
-                    .find(|m| m.id == editing)
-                    .map(|m| m.name.trim().is_empty())
-                    .unwrap_or(false);
-                if unnamed {
-                    // Name required (Prism §4): Done on an unnamed draft
-                    // DISCARDS it — nothing unnamed persists, no fabricated
-                    // "Mosque" name (F4). The hint flashes via the row.
-                    drop(s);
-                    let mut s = state.lock().unwrap();
-                    discard_unnamed_mosque(&mut s, &editing);
-                    s.changed();
-                    ui.set_editing_mosque("".into());
-                    ui.set_mosque_name_hint(false);
-                    refresh_mosques_ui(&ui, &s);
-                } else {
-                    ui.set_editing_mosque("".into());
-                    ui.set_mosque_name_hint(false);
-                }
             }
         });
     }
@@ -5135,46 +5127,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         });
     }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
-        ui.on_set_iqamah(move |prayer: SharedString, minutes: i32| {
-            let mut state = state.lock().unwrap();
-            let minutes = minutes.clamp(0, 240) as i64;
-            match prayer.as_str() {
-                "fajr" => state.settings.iqamah.fajr = minutes,
-                "dhuhr" => state.settings.iqamah.dhuhr = minutes,
-                "asr" => state.settings.iqamah.asr = minutes,
-                "maghrib" => state.settings.iqamah.maghrib = minutes,
-                "isha" => state.settings.iqamah.isha = minutes,
-                _ => {}
-            }
-            if let Some(ui) = weak.upgrade() {
-                apply_home(&ui, &state);
-                state.changed();
-                apply_settings(&ui, &state);
-                state.changed();
-            }
-        });
-    }
-    {
-        let weak = ui.as_weak();
-        let state = Arc::clone(&state);
-        ui.on_save_settings(move || {
-            let mut state = state.lock().unwrap();
-            state.save();
-            if let Some(ui) = weak.upgrade() {
-                apply_settings(&ui, &state);
-                state.changed();
-            }
-            // The immediate save supersedes any pending debounce write.
-            state.debounce.borrow_mut().cancel();
-        });
-    }
-
     // Debounced save-on-change: every settings mutation marks the window via
     // state.changed(); this short tick drains it once 800 ms of quiet have
-    // passed (worst-case latency 800 ms + one tick). حفظ stays immediate.
+    // passed (worst-case latency 800 ms + one tick). The settings footer shows
+    // "Saving…" while a write is pending and the result once it lands.
     // Main scope: dropping a Slint Timer stops it, so it must outlive ui.run().
     let save_timer = Timer::default();
     let save_state = Arc::clone(&state);
@@ -5186,11 +5142,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut state = save_state.lock().unwrap();
         // N11: deferred mosque writes ride the same tick.
         flush_mosque_writes_if_due(&mut state);
-        if state.debounce.borrow_mut().take_if_due(Instant::now()) {
+        let due = state.debounce.borrow_mut().take_if_due(Instant::now());
+        if due {
             state.save();
             // Status feedback ONLY: a full apply_settings here could clobber
             // a location_query typed during the debounce window (Sentinel).
             ui.set_status_message(state.status.clone().into());
+        } else if state.debounce.borrow().is_pending() {
+            let saving = state
+                .i18n
+                .tr("phase5-settings-saving", None)
+                .unwrap_or_else(|| "Saving…".to_string());
+            if ui.get_status_message().as_str() != saving {
+                ui.set_status_message(saving.into());
+            }
         }
     });
 
@@ -6374,6 +6339,19 @@ mod tests {
         assert!(!d.take_if_due(Instant::now() + Duration::from_secs(60)));
     }
 
+    #[test]
+    fn debounce_pending_flag_tracks_changes_until_due() {
+        let mut d = SaveDebounce::new(Duration::from_millis(800));
+        let t0 = Instant::now();
+        assert!(!d.is_pending());
+        d.touch(t0);
+        assert!(d.is_pending(), "the footer can show Saving…");
+        assert!(!d.take_if_due(t0 + Duration::from_millis(100)));
+        assert!(d.is_pending(), "still inside the quiet window");
+        assert!(d.take_if_due(t0 + Duration::from_millis(900)));
+        assert!(!d.is_pending(), "the write landed");
+    }
+
     // ---- athkar tick refresh (Sentinel F1: idle boundary-cross + day rollover) ----
 
     // ---- F4 (Sentinel): unnamed mosque drafts never persist ----
@@ -6851,5 +6829,292 @@ mod tests {
         assert_eq!(a.day, "2026-11-19");
         assert_eq!(a.done.get(&(27, 3)), Some(&1));
         assert!(!a.dirty, "an unchanged tick never rebuilds the view");
+    }
+
+    // ---- Phase 6.5: legacy iqamah migration, reminder preview, iqamah helper ----
+
+    fn riyadh_noon_local() -> (Location, DateTime<Utc>) {
+        use chrono::TimeZone;
+        let location = riyadh();
+        let now = location
+            .timezone
+            .with_ymd_and_hms(2026, 11, 19, 0, 0, 5)
+            .unwrap()
+            .with_timezone(&Utc);
+        (location, now)
+    }
+
+    #[test]
+    fn legacy_iqamah_offers_migration_without_mutating_the_blob() {
+        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
+        s.settings.iqamah.fajr = 15;
+        s.settings.iqamah.isha = 20;
+        let legacy = s.settings.iqamah;
+
+        // Showing the card is derived: nothing is written and no profile exists.
+        assert!(legacy_iqamah_active(&s), "the migration card is offered");
+        assert_eq!(s.settings.iqamah, legacy, "offer never mutates the blob");
+        assert!(s.mosques.is_empty());
+        assert_eq!(s.settings.active_mosque, None);
+        assert!(s
+            .storage
+            .as_ref()
+            .unwrap()
+            .load_mosques()
+            .unwrap()
+            .is_empty());
+
+        // Only the explicit choice commits the legacy values as a profile.
+        assert!(promote_legacy_iqamah_in_state(&mut s));
+        assert!(!legacy_iqamah_active(&s), "card disappears once migrated");
+        assert_eq!(s.mosques.len(), 1);
+        let profile = &s.mosques[0];
+        assert_eq!(profile.name, s.settings.location.name);
+        assert_eq!(profile.name_ar, s.settings.location.name_ar);
+        assert_eq!(profile.offsets, legacy);
+        assert_eq!(
+            s.settings.active_mosque.as_deref(),
+            Some(profile.id.as_str())
+        );
+        assert_eq!(
+            s.settings.iqamah, legacy,
+            "legacy blob is preserved untouched as fallback"
+        );
+        let stored = s.storage.as_ref().unwrap().load_mosques().unwrap();
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].id, profile.id);
+        assert_eq!(stored[0].offsets, legacy);
+
+        // A second activation never duplicates the profile.
+        assert!(!promote_legacy_iqamah_in_state(&mut s));
+        assert_eq!(s.mosques.len(), 1);
+    }
+
+    #[test]
+    fn legacy_migration_is_not_offered_when_a_mosque_exists() {
+        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
+        s.settings.iqamah.fajr = 15;
+        let mut existing = tawadu_core::mosques::MosqueProfile::new("m1".into());
+        existing.name = "Existing".into();
+        s.mosques.push(existing);
+
+        assert!(!legacy_iqamah_active(&s));
+        assert!(!promote_legacy_iqamah_in_state(&mut s));
+        assert_eq!(s.mosques.len(), 1);
+        assert_eq!(
+            s.settings.active_mosque, None,
+            "never silently activates an existing profile"
+        );
+    }
+
+    #[test]
+    fn reminder_preview_lists_anchor_then_pre_adhan_then_iqamah() {
+        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
+        s.settings.iqamah.fajr = 15;
+        s.settings.pre_alert_minutes = 10;
+        s.settings.notifications.pre_alert = true;
+        s.settings.notifications.iqamah = true;
+        s.settings.language = Language::English;
+        s.settings.time_format = TimeFormat::Hour24;
+        let (location, now) = riyadh_noon_local();
+        let fajr = prayer::compute(
+            chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap(),
+            location.coordinates,
+            &s.settings.config,
+        )
+        .fajr
+        .expect("Fajr");
+
+        let preview = reminder_preview(&location, &s.settings, &s.mosques, now, en());
+        let first = preview.lines().next().expect("a upcoming row");
+        let expected = format!(
+            "{} · Athan {} · Before adhan {} · Iqamah {}",
+            Prayer::Fajr.name_en(),
+            hhmm(&location, fajr, TimeFormat::Hour24, false),
+            hhmm(
+                &location,
+                fajr - chrono::Duration::minutes(10),
+                TimeFormat::Hour24,
+                false
+            ),
+            hhmm(
+                &location,
+                fajr + chrono::Duration::minutes(15),
+                TimeFormat::Hour24,
+                false
+            ),
+        );
+        assert_eq!(first, expected, "same timeline as the scheduler");
+    }
+
+    #[test]
+    fn reminder_preview_follows_format_language_and_channel_toggles() {
+        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
+        s.settings.iqamah.fajr = 15;
+        s.settings.pre_alert_minutes = 10;
+        s.settings.language = Language::English;
+        let (location, now) = riyadh_noon_local();
+
+        // 12-hour format reaches the preview.
+        s.settings.time_format = TimeFormat::Hour12;
+        let twelve = reminder_preview(&location, &s.settings, &s.mosques, now, en());
+        let first = twelve.lines().next().expect("a row");
+        assert!(first.contains(" AM"), "12h marker missing: {first}");
+
+        // Arabic locale uses Arabic labels and prayer names, not Latin ones.
+        s.settings.language = Language::Arabic;
+        let arabic = reminder_preview(&location, &s.settings, &s.mosques, now, ar());
+        let first_ar = arabic.lines().next().expect("a row");
+        assert!(
+            first_ar.starts_with(Prayer::Fajr.name_ar()),
+            "Arabic prayer name missing: {first_ar}"
+        );
+        assert!(
+            !first_ar.contains("Athan"),
+            "Latin label leaked: {first_ar}"
+        );
+        assert!(
+            !first_ar.contains("Before adhan"),
+            "Latin label leaked: {first_ar}"
+        );
+
+        // Turning iqamah off drops its time; turning pre-alert off too hides
+        // the whole preview (nothing will fire).
+        s.settings.language = Language::English;
+        s.settings.notifications.iqamah = false;
+        let no_iqamah = reminder_preview(&location, &s.settings, &s.mosques, now, en());
+        assert!(!no_iqamah.contains("Iqamah"), "got {no_iqamah}");
+        assert!(no_iqamah.contains("Before adhan"), "got {no_iqamah}");
+
+        s.settings.notifications.pre_alert = false;
+        assert_eq!(
+            reminder_preview(&location, &s.settings, &s.mosques, now, en()),
+            ""
+        );
+
+        // Pre-alert minutes = 0 also hides the pre-adhan bit.
+        s.settings.notifications.pre_alert = true;
+        s.settings.pre_alert_minutes = 0;
+        let no_pre = reminder_preview(&location, &s.settings, &s.mosques, now, en());
+        assert!(!no_pre.contains("Before adhan"), "got {no_pre}");
+    }
+
+    #[test]
+    fn iqamah_helper_names_no_offsets_legacy_or_the_active_mosque() {
+        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
+        s.settings.language = Language::English;
+        s.settings.notifications.iqamah = true;
+        let (location, now) = riyadh_noon_local();
+
+        // Nothing set anywhere: honest empty state.
+        assert_eq!(
+            iqamah_helper(&location, &s.settings, &s.mosques, now, en()),
+            "No offsets set"
+        );
+
+        // Legacy offsets with no mosque: say they are the legacy values and
+        // show the next iqamah — never claim there is no mosque to add.
+        s.settings.iqamah.fajr = 15;
+        let legacy = iqamah_helper(&location, &s.settings, &s.mosques, now, en());
+        assert!(
+            legacy.contains("Default iqamah (saved before mosques)"),
+            "got {legacy}"
+        );
+        assert!(legacy.contains("Fajr"), "next iqamah missing: {legacy}");
+        assert!(!legacy.contains("Add your mosque"), "got {legacy}");
+
+        // Active mosque with offsets: name it and show its next iqamah.
+        let mut mosque = tawadu_core::mosques::MosqueProfile::new("m1".into());
+        mosque.name = "Al-Noor".into();
+        mosque.offsets.fajr = 20;
+        s.mosques.push(mosque);
+        s.settings.active_mosque = Some("m1".into());
+        let active = iqamah_helper(&location, &s.settings, &s.mosques, now, en());
+        assert!(active.contains("Uses the active mosque"), "got {active}");
+        assert!(active.contains("Al-Noor"), "got {active}");
+        assert!(
+            !active.contains("saved before mosques"),
+            "legacy label must not appear once a mosque is active: {active}"
+        );
+        let expected_next = next_iqamah_text(
+            &location,
+            &s.settings,
+            &s.mosques,
+            now,
+            en(),
+            &prayer::compute(
+                chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap(),
+                location.coordinates,
+                &s.settings.config,
+            ),
+        )
+        .expect("a future iqamah");
+        assert!(active.contains(&expected_next), "got {active}");
+
+        // Channel off: just the explanation, no computed state.
+        s.settings.notifications.iqamah = false;
+        assert_eq!(
+            iqamah_helper(&location, &s.settings, &s.mosques, now, en()),
+            "At the start of prayer, after the adhan."
+        );
+    }
+
+    #[test]
+    fn offsets_summary_is_readable_and_localized() {
+        let mut mosque = tawadu_core::mosques::MosqueProfile::new("m1".into());
+        mosque.name = "Al-Noor".into();
+        assert_eq!(
+            offsets_summary_localized(en(), &mosque),
+            "",
+            "all-zero summary stays empty so the UI can show No offsets set"
+        );
+        mosque.offsets.fajr = 15;
+        mosque.offsets.dhuhr = 10;
+        assert_eq!(
+            offsets_summary_localized(en(), &mosque),
+            "Fajr: 15 min after adhan · Dhuhr: 10 min after adhan"
+        );
+        let arabic = offsets_summary_localized(ar(), &mosque);
+        assert!(
+            arabic.starts_with(Prayer::Fajr.name_ar()),
+            "Arabic prayer name missing: {arabic}"
+        );
+        assert!(
+            !arabic.contains("Fajr") && !arabic.contains("after adhan"),
+            "Latin summary leaked into Arabic: {arabic}"
+        );
+        assert!(arabic.contains("15"), "minutes missing: {arabic}");
+    }
+
+    #[test]
+    fn home_caption_names_active_mosque_legacy_or_nothing() {
+        let mut settings = Settings {
+            language: Language::English,
+            ..Settings::default()
+        };
+        let (caption, caption_ar) = home_iqamah_caption(en(), &settings, &[]);
+        assert_eq!(caption, "", "no iqamah → no caption, Add action shows");
+        assert_eq!(caption_ar, "");
+
+        // Legacy offsets only: labeled, never silently reassigned.
+        settings.iqamah.fajr = 15;
+        let (caption, caption_ar) = home_iqamah_caption(en(), &settings, &[]);
+        assert_eq!(caption, "Default iqamah (saved before mosques)");
+        assert_eq!(caption_ar, "");
+        let (arabic, _) = home_iqamah_caption(ar(), &settings, &[]);
+        assert!(
+            !arabic.contains("Default") && !arabic.is_empty(),
+            "legacy caption must be Arabic, got: {arabic}"
+        );
+
+        // Active mosque wins over the legacy offsets and carries its AR run.
+        let mut mosque = tawadu_core::mosques::MosqueProfile::new("m1".into());
+        mosque.name = "Al-Noor".into();
+        mosque.name_ar = "مسجد النور".into();
+        mosque.offsets.fajr = 15;
+        settings.active_mosque = Some("m1".into());
+        let (caption, caption_ar) = home_iqamah_caption(en(), &settings, &[mosque]);
+        assert_eq!(caption, "Al-Noor · Fajr: 15 min after adhan");
+        assert_eq!(caption_ar, "مسجد النور");
     }
 }

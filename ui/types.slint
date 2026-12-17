@@ -129,22 +129,15 @@ export struct ContextChip {
 // ---- Phase 5 city picker (Prism §8; region-line is Rust-composed per the
 // "never compose factual strings in Slint" gotcha — admin1 code · IANA tz) ----
 
-// Phase 5 mosque profiles (Prism §8; offsets-summary Rust-composed).
+// Phase 5 mosque profiles (Prism §8; offsets-summary Rust-composed and
+// localized). The dedicated editor carries its own draft fields; rows only
+// display what is already saved.
 export struct MosqueProfile {
     id: string,
     name: string,
     name-ar: string,
     offsets-summary: string,
     is-active: bool,
-    /// n-b: true when the profile has no real name (empty OR whitespace) —
-    /// the same predicate that gates persistence and activation (`is_named`),
-    /// so the "Enter a name to save" hint can never disagree with the gate.
-    name-empty: bool,
-    fajr: int,
-    dhuhr: int,
-    asr: int,
-    maghrib: int,
-    isha: int,
 }
 
 export struct CityResult {
