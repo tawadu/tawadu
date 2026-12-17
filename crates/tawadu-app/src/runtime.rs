@@ -530,10 +530,13 @@ pub(crate) fn init_logging() {
 /// Stderr errors are ignored — a console-less launch has an invalid stderr
 /// handle and writing to it must not panic — and the writer never returns
 /// `Err`, so the logger can't propagate a write failure.
+/// Windows-only: the other platforms use the plain stderr logger.
+#[cfg(windows)]
 pub(crate) struct Fanout {
     file: Option<std::io::LineWriter<std::fs::File>>,
 }
 
+#[cfg(windows)]
 impl Fanout {
     fn new(file: Option<std::fs::File>) -> Self {
         Self {
@@ -542,6 +545,7 @@ impl Fanout {
     }
 }
 
+#[cfg(windows)]
 impl std::io::Write for Fanout {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         if let Some(ref mut file) = self.file {
