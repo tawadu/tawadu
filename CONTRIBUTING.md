@@ -12,6 +12,9 @@ Thanks for helping. Tawadu is a calm tool for worship — keep the code and the 
 
 ## Development setup
 
+> Coding agents (local or cloud): read [`docs/agent-guide.md`](docs/agent-guide.md)
+> first — repo map, the gate command, and the hard rules.
+
 ```bash
 git clone https://github.com/tawadu/tawadu.git
 cd tawadu

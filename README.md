@@ -92,6 +92,8 @@ cargo run -p tawadu-app -- cities
 
 On Linux, Slint needs `libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev libx11-dev libxdo-dev` (the CI workflow lists the same set). Release build: `cargo build --release --bin tawadu-app`.
 
+Working on the code — human or AI agent? Start with [`docs/agent-guide.md`](docs/agent-guide.md) (repo map, the gate command, hard rules); the architecture reference is [`docs/architecture.md`](docs/architecture.md).
+
 ---
 
 ## Licence

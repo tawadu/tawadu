@@ -4,6 +4,10 @@ Tawadu is three crates plus a Slint interface. The rule that shapes everything:
 **the core is pure logic — no UI, no platform types — so it can be shared with a
 future mobile shell.**
 
+> New here (human or AI agent)? Start with [`agent-guide.md`](agent-guide.md):
+> where the plan lives, the one gate command, and the hard rules. This file is
+> the architecture reference behind it.
+
 ```
 crates/tawadu-core     pure logic        (prayer, scheduler, locations, hijri, qibla, athkar, settings, storage)
 crates/tawadu-audio    audio engine      (mixer, fades, voice-pack editor)
@@ -29,6 +33,33 @@ design/                brand & visual style (tokens are the source of truth)
   entirely offline. See [voice-pack-format.md](voice-pack-format.md).
 - **Persistence** — SQLite for settings, history, athkar progress, pack metadata
   and mosque profiles; JSON export for portability.
+
+## Desktop shell module map (`tawadu-app`)
+
+`main.rs` is the boot sequence only (CLI, settings/storage load, `AppState`,
+window, timers, event loop). Everything else lives in one module per concern:
+
+| Module | Owns |
+|---|---|
+| `state.rs` | `AppState`, `SaveDebounce`, `PlaybackSession`, UI substates (`AthkarUi`, `PickerUi`, `CalendarUi`) |
+| `callbacks.rs` | Every Slint callback handler: `wire` (pages/settings/mosques/picker/athkar/calendar) and `wire_audio` |
+| `debug_hooks.rs` | `TAWADU_DEBUG_*` startup view override + timed QA knobs |
+| `runtime.rs` | Controlled clock (`now()`), scheduler thread, notifications, fonts, logging, single instance |
+| `home.rs` | Home render + pure helpers (`hhmm`, `day`, `next_iqamah_text`, `reminder_preview`, `iqamah_helper`) |
+| `settings_ui.rs` | Settings/audio/credits renderers, pack/voice rows, import worker, removed-pack fallback |
+| `athkar_ui.rs` | Athkar tick/refresh + view model builder + localized context labels |
+| `calendar_ui.rs` | Hijri/Gregorian calendar view model |
+| `mosque.rs` | Mosque drafts, debounced writes, activation, legacy-iqamah migration |
+| `picker.rs` | City-search worker, results, `apply_location` |
+| `playback.rs` | Shared playback session helpers (`begin_playback`, `stop_playback`, labels) |
+| `theme.rs` | Theme tokens → `Palette` global + `TAWADU_DEBUG_THEME` override |
+| `i18n.rs` / `i18n_apply.rs` | Fluent service / pushing every `AppI18n` string |
+| `tray.rs`, `autostart.rs`, `gps.rs`, `restore.rs`, `cli.rs`, `util.rs` | Platform integrations and small helpers |
+| `tests.rs` | Unit tests for the shell (`#[cfg(test)] mod tests`) |
+
+Rules for new code: pure helpers that can be tested headlessly go in the
+module that owns the concern (not in `callbacks.rs`); state lives in `state.rs`;
+a renderer never persists; `main.rs` never grows a feature.
 
 ## Calculation backend
 

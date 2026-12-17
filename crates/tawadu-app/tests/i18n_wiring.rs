@@ -3,12 +3,32 @@
 //! A string can be catalogued, exposed as an `AppI18n` property, and read by
 //! the UI while `apply_i18n` never calls its setter — it then silently stays
 //! on the English default in the other locale. Check the wiring statically:
-//! every property the UI actually reads must have a `set_*` call in main.rs.
+//! every property the UI actually reads must have a `set_*` call somewhere in
+//! the app crate's `src/` tree (the apply code lives in `i18n_apply.rs`, not
+//! necessarily next to the entry point — scan every module, not just main.rs).
 
 use std::collections::BTreeSet;
 
 const SLINT: &str = include_str!("../../../ui/main.slint");
-const MAIN_RS: &str = include_str!("../src/main.rs");
+
+/// Every `.rs` file under `src/`, concatenated — the setter may live in any module.
+fn app_sources() -> String {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut out = String::new();
+    let mut stack = vec![dir];
+    while let Some(d) = stack.pop() {
+        for entry in std::fs::read_dir(&d).expect("src dir readable") {
+            let path = entry.expect("dir entry").path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().and_then(|e| e.to_str()) == Some("rs") {
+                out.push_str(&std::fs::read_to_string(&path).expect("read source"));
+                out.push('\n');
+            }
+        }
+    }
+    out
+}
 
 fn app_i18n_block(src: &str) -> &str {
     const OPEN: &str = "export global AppI18n {";
@@ -84,7 +104,7 @@ fn snake(key: &str) -> String {
 fn every_ui_bound_i18n_property_has_an_apply_setter() {
     let props = string_properties(SLINT);
     let read = ui_reads(SLINT, &props);
-    let set = setters(MAIN_RS);
+    let set = setters(&app_sources());
 
     let missing: Vec<&str> = read
         .iter()
