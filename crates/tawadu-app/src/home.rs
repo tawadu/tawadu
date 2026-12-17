@@ -346,6 +346,7 @@ pub(crate) fn apply_home(ui: &MainWindow, state: &AppState) {
 
     // Phase 4: the real athkar engine — context-aware card, honest progress.
     apply_athkar(ui, state, &location, &times);
+    apply_athkar_summary(ui, state);
 
     let order = [
         Prayer::Fajr,

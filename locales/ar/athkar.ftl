@@ -62,3 +62,4 @@ athkar-back = رجوع
 athkar-done-action = تم
 athkar-item-position = المجموعة {$done} من {$total}
 athkar-complete-heading = اكتملت {$context}
+athkar-summary-title = {$done} من {$total} مجموعات مكتملة

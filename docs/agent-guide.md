@@ -110,7 +110,7 @@ cargo test --workspace
   (`.github/workflows/ci.yml`); the tray lifecycle test launches the real GUI
   binary, so on Linux it runs under xvfb with a stub SNI watcher.
 - Baseline (kept in sync with the count printed by `cargo test --workspace`):
-  **339 tests** (138 core + 108 audio + 93 app incl. 1 tray lifecycle + i18n wiring).
+  **340 tests** (138 core + 108 audio + 94 app incl. 1 tray lifecycle + i18n wiring).
 
 **Windows pitfalls**
 
@@ -121,6 +121,11 @@ cargo test --workspace
   before closing a window the user may be running).
 - Pass native programs forward-slash paths (`C:/Users/...`), not `/c/...`.
 - Write scratch probes to `$TMPDIR`, not `/tmp`.
+- **Blank window in a screenshot capture** is usually the GPU renderer on this
+  desktop, not your change: verify against the committed build before
+  debugging, and launch the app with `SLINT_BACKEND=winit-software` for QA
+  captures (pixel-identical for static screens). `scratch/capture_athkar.py`
+  does this and supports `--view athkar --screen start|session|complete|review`.
 
 ---
 

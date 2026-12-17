@@ -74,7 +74,7 @@ A quiet, warm, spacious identity — the mark abstracts the mihrab niche and the
 | i18n + RTL (Fluent en/ar, 321 keys per locale — full parity, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
 | Phase 6.5 clarity (immediate stop ✓, time format ✓, mosque editor ✓, reminder preview ✓, settings IA + one save model ✓, legacy iqamah migration ✓, athkar session ✓; sound master-detail next) | **in progress** — see [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md) |
 | Packaging (Windows installer + portable) | **released v0.1.2** — installer + portable zip in [Releases](../../releases/latest) |
-| Tests | 339 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green |
+| Tests | 340 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green |
 
 The plan of record — phases, pitfalls, known debt and open decisions — is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

@@ -942,10 +942,16 @@ Decisions and deviations from §5.4:
   (start/session/complete/review) under `TAWADU_DEBUG_VIEW=athkar`; the
   Complete capture fills an in-memory-only done map so it reads honestly
   (never persisted). Captures: `screenshots/phase6-5/athkar-*.png`.
-- **Still open from §5.4:** the home card is still the single current-context
-  card (the 2×2 "Today" summary was not built); a played-through manual session
-  with real clicks/audio is still a human check (the state transitions are
-  covered by unit tests, the layout by the captures).
+- **Home "Today" summary (landed 2026-12-17):** the home athkar card is now
+  the compact summary from §5.4 — header `Athkar · N of 4 sets complete` and
+  four context rows (label + `items · reps`, complete rows accent-soft),
+  tapping a row opens that set straight into the session
+  (`athkar-open-set`), tapping the header opens the start screen. Shared
+  `athkar_context_cards` feeds both the start screen and the summary so they
+  cannot disagree. Captures: `screenshots/phase6-5/home-athkar-summary-*.png`.
+- **Still open from §5.4:** a played-through manual session with real
+  clicks/audio is still a human check (the state transitions are covered by
+  unit tests, the layout by the captures).
 
 ## 6. Design system decisions
 
@@ -991,7 +997,7 @@ Decisions and deviations from §5.4:
 | 0 — Decide | Confirm defaults: 24h default, 0 = off, keep "Mosques" name, dedicated Sound page, no per-prayer offsets in v1, auto-save vs explicit save | — | Written decisions; no code |
 | 1 — Time format | `TimeFormat` setting, formatter, Appearance control, quiet-hours input, apply to all clock surfaces | `tawadu-core/settings.rs`, new `time.rs`/formatter, `ui/main.slint`, locales | Formatter table; old JSON loads; all times consistent; CI |
 | 2 — Places, Reminders & settings IA — **landed 2026-12-17** (see §5.8) | Remove iqamah steppers from Alerts; add Reminders helper/preview; two-pane settings IA; one save model; mosque editor clarity; migration/default mosque; home empty state | `main.rs`, `ui/main.slint`, `mosques.rs`, `scheduler.rs` copy, locales | No duplicate editable iqamah; migration tests; preview correct; settings tasks pass without help; visual gate — **automated + en/ar visual gate done; facilitated three-task session still open** |
-| 3 — Athkar session — **landed 2026-12-17** (see §5.9) | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `athkar_ui.rs`, `callbacks.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate — **automated + en/ar visual gate done; home 2×2 summary still open** |
+| 3 — Athkar session — **landed 2026-12-17** (see §5.9) | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `athkar_ui.rs`, `callbacks.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate — **automated + en/ar visual gate done (incl. home Today summary)** |
 | 4 — Sound master-detail | Dedicated Sound page, event list + detail, voice list, Default/chime semantics, event preview, fixed layout | `main.rs` audio callbacks, `ui/main.slint`, `types.slint`, locales | Selecting Default does not resize; preview matches event; iqamah chime label; athkar warning |
 | 5 — Polish & release | RTL/a11y pass, copy review, performance checks, screenshots, README/roadmap update, v0.2.0 | docs, locales, packaging | Full gate; manual checklist; release notes |
 

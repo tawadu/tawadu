@@ -435,6 +435,58 @@ component Stepper inherits HorizontalLayout {
 }
 
 // A button.
+component AthkarSummaryCard inherits Rectangle {
+    // Home "Today" summary: four context rows with honest progress; tapping a
+    // row opens that set, tapping the header opens the athkar start screen.
+    in property <[ContextChip]> summary;
+    in property <string> title;
+    callback open();
+    callback open-set(string);
+    background: Palette.surface;
+    border-color: Palette.border;
+    border-width: 1px;
+    border-radius: Palette.radius;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 4px;
+        Rectangle {
+            height: 18px;
+            Text {
+                text: root.title;
+                font-size: 11px;
+                letter-spacing: AppI18n.rtl ? 0px : 1px;
+                color: Palette.ink-muted;
+                vertical-alignment: center;
+            }
+            TouchArea { clicked => { root.open(); } }
+        }
+        for chip in root.summary : Rectangle {
+            height: 28px;
+            border-radius: Palette.radius-small;
+            background: chip.complete ? Palette.accent-soft : Palette.surface-secondary;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                Text {
+                    text: chip.label;
+                    font-size: 12px;
+                    color: Palette.ink;
+                    vertical-alignment: center;
+                }
+                Rectangle { }
+                Text {
+                    text: chip.progress;
+                    font-size: 11px;
+                    color: chip.complete ? Palette.accent : Palette.ink-muted;
+                    vertical-alignment: center;
+                }
+            }
+            TouchArea { clicked => { root.open-set(chip.key); } }
+        }
+    }
+}
+
 component AutoChip inherits Rectangle {
     // "Auto" follows the prayer window again (un-pins the chosen set).
     in property <bool> on: false;
@@ -1055,6 +1107,8 @@ export component MainWindow inherits Window {
     in property <string> athkar_context_key;
     in property <[AthkarItemView]> athkar_items;
     in property <[ContextChip]> athkar_contexts;
+    in property <[ContextChip]> athkar_summary;
+    in property <string> athkar_summary_title;
     // ---- Phase 6.5 phase 3: athkar session ----
     in property <string> athkar_screen;          // "start" | "session" | "complete" | "review"
     in property <AthkarItemView> athkar_current; // the one dhikr shown in the session
@@ -1264,6 +1318,7 @@ export component MainWindow inherits Window {
     callback athkar-done();
     callback athkar-reset-yes();
     callback athkar-reset-no();
+    callback athkar-open-set(string);
 
     VerticalLayout {
         padding: 24px;
@@ -1480,42 +1535,11 @@ export component MainWindow inherits Window {
                                             }
                                         }
 
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    // Phase 4: tap-through to the real athkar view.
-                    TouchArea {
-                        clicked => { open-athkar(); }
-                    }
-                    VerticalLayout {
-                        padding: 16px;
-                        spacing: 8px;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Text {
-                                text: athkar_label;
-                                font-size: 11px;
-                                letter-spacing: 1px;
-                                color: Palette.ink-muted;
-                            }
-                            Text {
-                                text: athkar_progress;
-                                font-size: 11px;
-                                color: Palette.accent;
-                                horizontal-alignment: end;
-                            }
-                        }
-                        Text {
-                            text: athkar_text;
-                            font-family: "Amiri";
-                            font-size: 18px;
-                            color: Palette.ink;
-                            horizontal-alignment: end;
-                            wrap: word-wrap;
-                        }
-                    }
+                AthkarSummaryCard {
+                    summary: athkar_summary;
+                    title: athkar_summary_title;
+                    open => { open-athkar(); }
+                    open-set(key) => { athkar-open-set(key); }
                 }
             }
             Rectangle {
@@ -1794,43 +1818,11 @@ export component MainWindow inherits Window {
                                             }
                                         }
 
-                Rectangle {
-                    background: Palette.surface;
-                    border-color: Palette.border;
-                    border-width: 1px;
-                    border-radius: Palette.radius;
-                    // Phase 4: tap-through to the real athkar view.
-                    TouchArea {
-                        clicked => { open-athkar(); }
-                    }
-                    VerticalLayout {
-                        padding: 16px;
-                        spacing: 8px;
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Text {
-                                text: athkar_progress;
-                                font-size: 11px;
-                                color: Palette.accent;
-                                horizontal-alignment: start;
-                            }
-                            Text {
-                                text: athkar_label;
-                                font-size: 11px;
-                                letter-spacing: 0px;
-                                color: Palette.ink-muted;
-                                horizontal-alignment: right;
-                            }
-                        }
-                        Text {
-                            text: athkar_text;
-                            font-family: "Amiri";
-                            font-size: 18px;
-                            color: Palette.ink;
-                            horizontal-alignment: end;
-                            wrap: word-wrap;
-                        }
-                    }
+                AthkarSummaryCard {
+                    summary: athkar_summary;
+                    title: athkar_summary_title;
+                    open => { open-athkar(); }
+                    open-set(key) => { athkar-open-set(key); }
                 }
             }
             }

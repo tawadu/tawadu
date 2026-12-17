@@ -24,7 +24,7 @@ it beautiful and widely available.
   en/ar Fluent with RTL, live tick, persisted settings.
 - **CI** — fmt, clippy `-D warnings` and tests on ubuntu / windows / macOS.
 - **Brand** — logo, style guide, themes, banners (`design/`).
-- **339 tests** (138 core + 108 audio + 93 app incl. tray lifecycle and i18n wiring), including a
+- **340 tests** (138 core + 108 audio + 94 app incl. tray lifecycle and i18n wiring), including a
   polar-day case, a far-east
   UTC-anchoring case, a sleep/wake sweep proving the athan is not dropped, and
   proof that a corrupt settings blob is *not* mistaken for a fresh install.
@@ -199,8 +199,9 @@ screen with four context cards and honest progress, one dhikr at a time derived
 from `next_incomplete`, a brief Done state with auto-advance (rapid taps are
 ignored), a calm completion state, a two-step reset confirm, and the old list
 as a Review view; core gained `ordered_items` / `next_incomplete` /
-`context_progress`; en/ar captures in `screenshots/phase6-5/`. Still open from
-Phase 3: the home 2×2 "Today" summary. **Next:** Phase 4 — sound master-detail;
+`context_progress`; the home card is now the "Today" summary (four context
+rows + `N of 4 sets complete`); en/ar captures in `screenshots/phase6-5/`.
+**Next:** Phase 4 — sound master-detail;
 Phase 5 — polish + v0.2.0.
 
 A focused desktop UX pass before mobile: stop the athan immediately with one
@@ -282,7 +283,7 @@ Phase 6B (i18n/RTL) passed the Windows visual gate. Packaging released v0.1.2.
    editor, legacy-iqamah migration).
 3. ~~**Phase 6.5 Phase 3**~~ — **landed** (athkar session: start screen,
    auto-advance, completion, reset confirm, review; core session helpers;
-   en/ar captures). Open follow-up: home "Today" 2×2 summary.
+   home "Today" summary; en/ar captures).
 4. **Phase 6.5 Phase 4** — sound master-detail (layout-stability is the point).
 5. **Phase 6.5 Phase 5** — RTL/a11y pass, copy review, screenshots, v0.2.0.
 5. **T4 first-run + about/licences page** (Phase 6 task 6) — still open.

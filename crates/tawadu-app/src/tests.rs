@@ -1424,4 +1424,42 @@ mod behaviour_tests {
         assert!(!athkar_record_repeat(&no_storage, cat, id));
         assert!(no_storage.athkar.borrow().done.is_empty());
     }
+
+    #[test]
+    fn summary_cards_report_independent_context_progress() {
+        let state = athkar_fixture("2026-11-19", Context::Morning, false);
+        let corpus = state.corpus.as_ref().unwrap();
+        let cards = {
+            let a = state.athkar.borrow();
+            athkar_context_cards(&state, corpus, a.ctx, &a.done, &a.day)
+        };
+        assert_eq!(cards.len(), 4);
+        assert!(cards.iter().all(|c| !c.complete && !c.has_progress));
+        assert_eq!(
+            cards.iter().filter(|c| c.active).count(),
+            1,
+            "exactly the current context is marked active"
+        );
+
+        // Complete the Sleep set in today's storage; only Sleep moves.
+        for (cat, item) in athkar::ordered_items(corpus, Context::Sleep) {
+            for _ in 0..item.count {
+                state
+                    .storage
+                    .as_ref()
+                    .unwrap()
+                    .record_athkar_repeat("sleep", cat, item.id, "2026-11-19", item.count)
+                    .unwrap();
+            }
+        }
+        let cards = {
+            let a = state.athkar.borrow();
+            athkar_context_cards(&state, corpus, a.ctx, &a.done, &a.day)
+        };
+        let sleep = cards.iter().find(|c| c.key.as_str() == "sleep").unwrap();
+        assert!(sleep.complete && sleep.has_progress);
+        let morning = cards.iter().find(|c| c.key.as_str() == "morning").unwrap();
+        assert!(!morning.complete && !morning.has_progress);
+        assert_eq!(cards.iter().filter(|c| c.complete).count(), 1);
+    }
 }

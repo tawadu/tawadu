@@ -59,3 +59,4 @@ athkar-back = Back
 athkar-done-action = Done
 athkar-item-position = Item {$done} of {$total}
 athkar-complete-heading = {$context} complete
+athkar-summary-title = {$done} of {$total} sets complete

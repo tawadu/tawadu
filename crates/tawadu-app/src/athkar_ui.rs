@@ -198,6 +198,74 @@ fn item_view(cat: &athkar::Category, item: &athkar::Item, done: u32) -> AthkarIt
     }
 }
 
+/// The four context cards (label, timing, items · reps, percent, complete,
+/// has-progress) for the current day. Each context's progress is day-scoped
+/// and independent: the current context reuses the in-memory map, the others
+/// read their own progress from storage. Shared by the start screen and the
+/// home "Today" summary so the two can never disagree.
+pub(crate) fn athkar_context_cards(
+    state: &AppState,
+    corpus: &Corpus,
+    current: Context,
+    current_done: &std::collections::HashMap<(u32, u32), u32>,
+    day: &str,
+) -> Vec<ContextChip> {
+    Context::ALL
+        .iter()
+        .map(|c| {
+            let done = if *c == current {
+                current_done.clone()
+            } else {
+                state
+                    .storage
+                    .as_ref()
+                    .and_then(|s| s.athkar_progress(c.key(), day).ok())
+                    .unwrap_or_default()
+            };
+            let p = athkar::context_progress(corpus, *c, &done);
+            ContextChip {
+                key: c.key().into(),
+                label: localized_context_label(&state.i18n, *c).into(),
+                active: *c == current,
+                timing: localized_context_timing(&state.i18n, *c).into(),
+                progress: format!(
+                    "{}/{} · {}/{}",
+                    p.items_done, p.items_total, p.reps_done, p.reps_total
+                )
+                .into(),
+                percent: p.fraction(),
+                complete: p.complete,
+                has_progress: p.reps_done > 0,
+            }
+        })
+        .collect()
+}
+
+/// Push the home "Today" summary: header "Athkar · N of 4 sets complete" and
+/// the four context rows. Called from `apply_home` after `apply_athkar` (which
+/// keeps the current context's day/progress fresh).
+pub(crate) fn apply_athkar_summary(ui: &MainWindow, state: &AppState) {
+    let Some(corpus) = &state.corpus else {
+        return;
+    };
+    let a = state.athkar.borrow();
+    let cards = athkar_context_cards(state, corpus, a.ctx, &a.done, &a.day);
+    let complete = cards.iter().filter(|c| c.complete).count();
+    let mut args = fluent::FluentArgs::new();
+    args.set("done", complete.to_string());
+    args.set("total", cards.len().to_string());
+    let heading = state
+        .i18n
+        .tr("athkar-heading", None)
+        .unwrap_or_else(|| "Athkar".to_string());
+    let sets = state
+        .i18n
+        .tr("athkar-summary-title", Some(&args))
+        .unwrap_or_else(|| format!("{complete} of {} sets complete", cards.len()));
+    ui.set_athkar_summary_title(format!("{heading} · {sets}").into());
+    ui.set_athkar_summary(ModelRc::new(VecModel::from(cards)));
+}
+
 /// Context-aware athkar card + view refresh. Driven by the 1 s home tick
 /// (Sentinel F1) AND every user callback: Auto re-follows window boundaries
 /// while idle, the day rollover reloads honest counts, and a tray-restored
@@ -274,37 +342,7 @@ pub(crate) fn build_athkar_view(ui: &MainWindow, state: &AppState, corpus: &Corp
     ui.set_athkar_items(ModelRc::new(VecModel::from(items)));
 
     // ---- start screen: four context cards with today's honest progress ----
-    let chips: Vec<ContextChip> = Context::ALL
-        .iter()
-        .map(|c| {
-            // Progress for each context is day-scoped and independent (morning
-            // and evening share category 27 but not counters).
-            let ctx_done = if *c == a.ctx {
-                a.done.clone()
-            } else {
-                state
-                    .storage
-                    .as_ref()
-                    .and_then(|s| s.athkar_progress(c.key(), &a.day).ok())
-                    .unwrap_or_default()
-            };
-            let p = athkar::context_progress(corpus, *c, &ctx_done);
-            ContextChip {
-                key: c.key().into(),
-                label: localized_context_label(&state.i18n, *c).into(),
-                active: *c == a.ctx,
-                timing: localized_context_timing(&state.i18n, *c).into(),
-                progress: format!(
-                    "{}/{} · {}/{}",
-                    p.items_done, p.items_total, p.reps_done, p.reps_total
-                )
-                .into(),
-                percent: p.fraction(),
-                complete: p.complete,
-                has_progress: p.reps_done > 0,
-            }
-        })
-        .collect();
+    let chips = athkar_context_cards(state, corpus, a.ctx, &a.done, &a.day);
     ui.set_athkar_contexts(ModelRc::new(VecModel::from(chips)));
     ui.set_athkar_context_key(a.ctx.key().into());
 

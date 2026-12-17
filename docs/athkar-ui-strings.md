@@ -229,6 +229,7 @@ The calm one-item session: start screen, auto-advance, completion, review.
 | `athkar-done-action` | Done | تم | completion screen → home |
 | `athkar-item-position` | Item { $done } of { $total } | المجموعة { $done } من { $total } | session header position |
 | `athkar-complete-heading` | { $context } complete | اكتملت { $context } | completion heading; $context is the localized context label |
+| `athkar-summary-title` | { $done } of { $total } sets complete | {$done} من {$total} مجموعات مكتملة | home card header; composed after the localized "Athkar" heading |
 
 ## 5. Placeholder reference
 

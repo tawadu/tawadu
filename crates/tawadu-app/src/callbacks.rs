@@ -995,6 +995,31 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 ui.set_page("home".into());
             }
         });
+        {
+            let weak = ui.as_weak();
+            let state = Arc::clone(state);
+            // Home summary row: open the athkar page straight into that set.
+            ui.on_athkar_open_set(move |key: SharedString| {
+                if let Some(ui) = weak.upgrade() {
+                    let s = state.lock().unwrap();
+                    if let Some(ctx) = Context::from_key(&key) {
+                        {
+                            let mut a = s.athkar.borrow_mut();
+                            a.manual = true;
+                            a.ctx = ctx;
+                            a.loaded_ctx = None;
+                            a.screen = AthkarScreen::Session;
+                            a.just_completed = None;
+                            a.advance_at = None;
+                            a.reset_confirm = false;
+                            a.dirty = true;
+                        }
+                        ui.set_page("athkar".into());
+                        apply_home(&ui, &s);
+                    }
+                }
+            });
+        }
     }
     {
         let weak = ui.as_weak();
