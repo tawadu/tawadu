@@ -61,7 +61,7 @@ crates/tawadu-app/      desktop shell — the binary
     debug_hooks.rs      TAWADU_DEBUG_* startup overrides + timed QA knobs (off by default)
     runtime.rs          controlled clock, scheduler thread, notifications, logging, fonts
     home.rs             home render + pure helpers (hhmm, day, next_iqamah, reminder preview)
-    settings_ui.rs      settings/audio/credits renderers, pack & voice row builders, import worker
+    settings_ui.rs      settings / Sound page / credits renderers, pack & voice builders, import worker
     athkar_ui.rs        athkar state refresh (tick), view model builder
     calendar_ui.rs      Hijri/Gregorian calendar view model
     mosque.rs           mosque drafts, debounced writes, legacy-iqamah migration
@@ -110,7 +110,7 @@ cargo test --workspace
   (`.github/workflows/ci.yml`); the tray lifecycle test launches the real GUI
   binary, so on Linux it runs under xvfb with a stub SNI watcher.
 - Baseline (kept in sync with the count printed by `cargo test --workspace`):
-  **340 tests** (138 core + 108 audio + 94 app incl. 1 tray lifecycle + i18n wiring).
+  **345 tests** (138 core + 108 audio + 99 app incl. 1 tray lifecycle + i18n wiring).
 
 **Windows pitfalls**
 
@@ -132,9 +132,8 @@ cargo test --workspace
 ## 4. How a change is done here
 
 1. **Pick the task from the plan**, not from your imagination. Current work is
-   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1): Phases 1–3 are landed,
-   the queue is **Phase 4 — sound master-detail**, then Phase 5 — polish &
-   release (v0.2.0).
+   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1): Phases 1–4 are landed,
+   the queue is **Phase 5 — polish & release (v0.2.0)**.
 2. **Write the pure logic in core first with tests** (RED → GREEN). Each plan
    phase lists its required tests in §8.1 and the acceptance in §5.x.
 3. **Then the app wiring**: state (`state.rs`) → callback(s) (`callbacks.rs`)
@@ -190,7 +189,9 @@ from a real bug. The short list:
 `TAWADU_DEBUG_BANNER_MS`, `TAWADU_DEBUG_MAX_SLICE_MS`,
 `TAWADU_DEBUG_AUTOCLOSE_MS`, `TAWADU_DEBUG_AUTOQUIT_MS`,
 `TAWADU_DEBUG_TOUCH_SETTING_MS`, `TAWADU_DEBUG_RAMADAN_REQUEST_MS`,
-`TAWADU_DEBUG_RAMADAN_ON_MS`, `TAWADU_DEBUG_HOW_COMPUTED_MS`.
+`TAWADU_DEBUG_RAMADAN_ON_MS`, `TAWADU_DEBUG_HOW_COMPUTED_MS`, `TAWADU_DEBUG_SOUND_EVENT`,
+`TAWADU_DEBUG_SOUND_PACKS` (with `TAWADU_DEBUG_VIEW=sound`), `TAWADU_DEBUG_ATHKAR_SCREEN`,
+`TAWADU_DEBUG_ATHKAR_CTX` (with `TAWADU_DEBUG_VIEW=athkar`).
 They live in `runtime.rs` / `debug_hooks.rs`; `docs/architecture.md` has the table.
 
 ---

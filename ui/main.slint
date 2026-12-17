@@ -9,7 +9,7 @@
 //  - Arabic and Latin never share one `text:` string. The bidi algorithm then
 //    reorders the runs and the words come out of line. Each run gets its own Text.
 
-import { AthkarItemView, CalendarDay, CityResult, CityRow, ContextChip, CreditPack, CreditRow, DayTime, EventVoiceRow, MethodRow, MosqueProfile, OptionRow, PackRow, Row, RuleOption, VoiceOption } from "types.slint";
+import { AthkarItemView, CalendarDay, CityResult, CityRow, ContextChip, CreditPack, CreditRow, DayTime, EventVoiceRow, MethodRow, MosqueProfile, OptionRow, PackRow, Row, RuleOption, SoundEventRow, SoundVoiceOption, VoiceOption } from "types.slint";
 
 // Design tokens — Plaster theme. Declared here (not in an imported file) so the
 // Rust side can reach the global and switch themes at runtime.
@@ -60,6 +60,17 @@ export global AppI18n {
     in property <string> athkar-heading: "Athkar";
     in property <string> athkar-reset: "Reset";
     in property <string> audio-add-pack: "Add pack";
+    in property <string> sound-title: "Sound";
+    in property <string> sound-back: "Back";
+    in property <string> sound-event-heading: "Event";
+    in property <string> sound-voice: "Voice";
+    in property <string> sound-voice-default: "Default — pack default";
+    in property <string> sound-built-in-chime: "Built-in chime";
+    in property <string> sound-no-athkar-clips: "This pack has no athkar clips. Choose a pack that does.";
+    in property <string> sound-help: "Default uses the pack's default for this event. The built-in chime is always available for Iqamah.";
+    in property <string> sound-what-plays: "What plays";
+    in property <string> sound-silent: "No pack set — this event will be silent";
+    in property <string> sound-reset-mode: "Reset to pack default";
     in property <string> audio-cancel: "Cancel";
     in property <string> audio-empty-body: "Add a voice pack to play the adhan and athkar.";
     in property <string> audio-empty-title: "No voice packs yet";
@@ -317,13 +328,14 @@ component Stepper inherits HorizontalLayout {
     in property <int> min-value: 0;
     in property <int> max-value: 1000000;
     in property <string> zero-label: "";
+    in property <length> label-width: 84px;
     callback changed(int);
     spacing: 8px;
     if (!AppI18n.rtl) : Text {
         text: label;
         font-size: 13px;
         color: Palette.ink;
-        width: 84px;
+        width: label-width;
         vertical-alignment: center;
     }
     if (AppI18n.rtl) : Rectangle {
@@ -662,221 +674,6 @@ component PackCard inherits Rectangle {
     }
 }
 
-// One event's voice row: pill + mode chip, inline-expanding voice list
-// (in flow, banner pattern — never an overlay inside the Flickable).
-component VoiceRow inherits Rectangle {
-    in property <EventVoiceRow> event;
-    in property <bool> expanded;
-    in property <[VoiceOption]> voices;
-    callback toggle-expanded(string);
-    callback pick-voice(string, string);
-    callback set-mode(string, string);
-    callback reset-mode(string);
-    background: Palette.surface-secondary;
-    border-radius: Palette.radius-small;
-    VerticalLayout {
-        padding: 8px;
-        spacing: 6px;
-        if (!AppI18n.rtl) : HorizontalLayout {
-            spacing: 8px;
-            // Gold's one job in the audio band: the athkar marker.
-            if (event.kind == "athkar") : Rectangle {
-                width: 8px;
-                height: 8px;
-                y: 9px;
-                border-radius: 4px;
-                background: Palette.gold-is-accent ? Palette.accent : Palette.gold;
-            }
-            RowText {
-                text: event.label;
-                font-size: 13px;
-                font-weight: 600;
-                color: Palette.ink;
-            }
-            RowText {
-                text: event.label-ar;
-                font-size: 13px;
-                color: event.kind == "athkar" ? (Palette.gold-is-accent ? Palette.accent : Palette.gold) : Palette.ink-muted;
-            }
-            Rectangle { }
-            Rectangle {
-                height: 26px;
-                width: Math.min(180px, voice-pill.preferred-width + 18px);
-                background: Palette.surface;
-                border-color: Palette.border;
-                border-width: 1px;
-                border-radius: 13px;
-                voice-pill := Text {
-                    text: event.has-voice ? event.voice-label : AppI18n.audio-voice-unset;
-                    font-size: 12px;
-                    color: Palette.ink;
-                    width: parent.width;
-                    height: parent.height;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                TouchArea { clicked => { toggle-expanded(event.kind); } }
-            }
-            Rectangle {
-                height: 26px;
-                width: mode-chip.preferred-width + 18px;
-                background: Palette.accent-soft;
-                border-radius: 13px;
-                mode-chip := Text {
-                    text: event.mode == "shuffle" ? AppI18n.audio-mode-shuffle : AppI18n.audio-mode-sequential;
-                    font-size: 12px;
-                    color: Palette.accent;
-                    width: parent.width;
-                    height: parent.height;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-                TouchArea {
-                    clicked => { set-mode(event.kind, event.mode == "shuffle" ? "sequential" : "shuffle"); }
-                }
-            }
-        }
-        if (AppI18n.rtl) : HorizontalLayout {
-            spacing: 8px;
-            Rectangle {
-                height: 26px;
-                width: mode-chip-rtl.preferred-width + 18px;
-                background: Palette.accent-soft;
-                border-radius: 13px;
-                mode-chip-rtl := Text {
-                    text: event.mode == "shuffle" ? AppI18n.audio-mode-shuffle : AppI18n.audio-mode-sequential;
-                    font-size: 12px;
-                    color: Palette.accent;
-                    width: parent.width;
-                    height: parent.height;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-                TouchArea {
-                    clicked => { set-mode(event.kind, event.mode == "shuffle" ? "sequential" : "shuffle"); }
-                }
-            }
-            Rectangle {
-                height: 26px;
-                width: Math.min(180px, voice-pill-rtl.preferred-width + 18px);
-                background: Palette.surface;
-                border-color: Palette.border;
-                border-width: 1px;
-                border-radius: 13px;
-                voice-pill-rtl := Text {
-                    text: event.has-voice ? (event.voice-label-ar != "" ? event.voice-label-ar : event.voice-label) : AppI18n.audio-voice-unset;
-                    font-size: 12px;
-                    color: Palette.ink;
-                    width: parent.width;
-                    height: parent.height;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                TouchArea { clicked => { toggle-expanded(event.kind); } }
-            }
-            Rectangle { }
-            RowText {
-                text: event.label-ar;
-                font-size: 13px;
-                font-weight: 600;
-                color: event.kind == "athkar" ? (Palette.gold-is-accent ? Palette.accent : Palette.gold) : Palette.ink;
-            }
-            if (event.kind == "athkar") : Rectangle {
-                width: 8px;
-                height: 8px;
-                y: 9px;
-                border-radius: 4px;
-                background: Palette.gold-is-accent ? Palette.accent : Palette.gold;
-            }
-        }
-        if (expanded) : VerticalLayout {
-            spacing: 4px;
-            if (!event.has-voice) : VerticalLayout {
-                spacing: 2px;
-                Text { text: AppI18n.audio-voice-empty-title; font-size: 12px; font-weight: 600; color: Palette.ink; horizontal-alignment: AppI18n.rtl ? right : left; }
-                Text { text: AppI18n.audio-voice-empty-body; font-size: 11px; color: Palette.ink-muted; horizontal-alignment: AppI18n.rtl ? right : left; }
-            }
-            for option in voices : Rectangle {
-                height: 28px;
-                background: event.voice-id == option.id ? Palette.accent-soft : Palette.surface;
-                border-color: event.voice-id == option.id ? Palette.accent : Palette.border;
-                border-width: 1px;
-                border-radius: Palette.radius-small;
-                if (!AppI18n.rtl) : HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 6px;
-                    RowText {
-                        text: option.label;
-                        font-size: 12px;
-                        color: event.voice-id == option.id ? Palette.accent : Palette.ink;
-                    }
-                    RowText {
-                        text: option.label-ar;
-                        font-size: 12px;
-                        color: event.voice-id == option.id ? Palette.accent : Palette.ink-muted;
-                    }
-                    Rectangle { }
-                    RowText {
-                        text: option.pack-name;
-                        font-size: 11px;
-                        color: Palette.ink-muted;
-                        overflow: elide;
-                    }
-                }
-                if (AppI18n.rtl) : HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 6px;
-                    RowText {
-                        text: option.pack-name;
-                        font-size: 11px;
-                        color: Palette.ink-muted;
-                        overflow: elide;
-                    }
-                    Rectangle { }
-                    RowText {
-                        text: option.label-ar != "" ? option.label-ar : option.label;
-                        font-size: 12px;
-                        color: event.voice-id == option.id ? Palette.accent : Palette.ink;
-                    }
-                }
-                TouchArea { clicked => { pick-voice(event.kind, option.id); } }
-            }
-            // "Reset to pack default" exists ONLY while an override exists
-            // (decision 7); it reuses Quill's audio-voice-default copy.
-            if (event.has-override) : Rectangle {
-                height: 26px;
-                background: Palette.surface;
-                border-color: Palette.border;
-                border-width: 1px;
-                border-radius: Palette.radius-small;
-                HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
-                    spacing: 6px;
-                    if (AppI18n.rtl) : Rectangle { }
-                    RowText { text: AppI18n.audio-voice-default; font-size: 11px; color: Palette.ink; }
-                }
-                TouchArea { clicked => { reset-mode(event.kind); } }
-            }
-        }
-    }
-}
-
-// The master volume slider with a FILLED track (Prism's polish note: the
-// fill is the value affordance). Thumb 16 px, track 4 px, drag math in the
-// TouchArea; 0–100.
-//
-// GEOMETRY CONTRACT (D1 fix — do not regress): fill end == knob center ==
-// pointer position, for EVERY value. Knob travel is (W − 16px), knob center
-// is (W − 16px)·r + 8px; the fill must span exactly that far, and pointer→
-// value must map over the same travel (offset 8px), not the full width.
-// Slint 1.19's default_geometry pass CENTERS any non-layout element whose
-// x/y is unbound and size ≠ 100% (x = (parent − self)/2) — the fill needs
-// explicit x: 0px; y: 0px or it anchors to the track center, not the left.
 component AudioSlider inherits Rectangle {
     in property <int> value;
     in property <int> min-value: 0;
@@ -1220,6 +1017,19 @@ export component MainWindow inherits Window {
 
     // ---- audio (Phase 3) ----
     in property <[PackRow]> audio_packs;
+    // ---- Phase 6.5 phase 4: Sound page master-detail ----
+    in property <[SoundEventRow]> sound_events;
+    in property <string> sound_event;
+    in property <string> sound_detail_title;
+    in property <string> sound_mode;
+    in property <bool> sound_has_override;
+    in property <string> sound_warning;
+    in property <string> sound_voice_label;
+    in property <string> sound_voice_label_ar;
+    in property <bool> sound_silent;
+    in property <[SoundVoiceOption]> sound_voices;
+    in property <bool> sound_previewing;
+    in-out property <bool> sound_show_packs: false;
     in property <[VoiceOption]> audio_voices;
     in property <[VoiceOption]> chime_voices;
     in property <[EventVoiceRow]> event_voices;
@@ -1301,6 +1111,11 @@ export component MainWindow inherits Window {
     callback set-event-mode(string, string);
     callback reset-event-mode(string);
     callback toggle-event-expanded(string);
+    callback open-sound();
+    callback sound-back();
+    callback sound-select-event(string);
+    callback sound-preview();
+    callback sound-stop();
     callback set-audio-volume(int);
     callback set-athan-trim(int);
     callback dismiss-audio-message();
@@ -1845,6 +1660,7 @@ export component MainWindow inherits Window {
                     current: settings_section;
                     picked(section) => {
                         if (section == "credits") { show-attribution(""); }
+                        else if (section == "sound") { open-sound(); }
                         else { settings_section = section; }
                     }
                 }
@@ -2366,158 +2182,6 @@ export component MainWindow inherits Window {
                                 }
                             }
 
-                            // ---- Sound: own page (Phase 6.5; master-detail in Phase 4) ----
-                            if (settings_section == "sound") : VerticalLayout {
-                                spacing: 10px;
-                                Rectangle {
-                                    background: Palette.surface;
-                                    border-color: Palette.border;
-                                    border-width: 1px;
-                                    border-radius: Palette.radius;
-                                    Section { title: AppI18n.phase5-settings-audio-heading;
-                                        RowText { text: AppI18n.audio-packs-heading; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                        if (audio_packs.length == 0) : Rectangle {
-                                            height: 130px;
-                                            background: Palette.surface-secondary;
-                                            border-radius: Palette.radius-small;
-                                            VerticalLayout {
-                                                padding: 14px;
-                                                spacing: 4px;
-                                                Text { text: AppI18n.audio-empty-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
-                                                Text { text: AppI18n.audio-empty-body; font-size: 12px; color: Palette.ink-muted; }
-                                                Action { label: AppI18n.audio-add-pack; primary: true; triggered => { import-pack-folder(); } }
-                                            }
-                                        }
-                                        if (audio_packs.length > 0) : Flickable {
-                                            height: 190px;
-                                            content-width: (audio_packs.length + 1) * 220px;
-                                            if (!AppI18n.rtl) : HorizontalLayout {
-                                                spacing: 10px;
-                                                for pack in audio_packs : PackCard {
-                                                    pack: pack;
-                                                    previewing: previewing_pack_id == pack.id;
-                                                    preview(id) => { preview-pack(id); }
-                                                    remove(id) => { remove-pack(id); }
-                                                    show-attribution(id) => { show-attribution(id); }
-                                                }
-                                                Rectangle {
-                                                    width: 210px;
-                                                    height: 176px;
-                                                    background: Palette.surface-secondary;
-                                                    border-color: Palette.border;
-                                                    border-width: 1px;
-                                                    border-radius: Palette.radius-small;
-                                                    VerticalLayout {
-                                                        padding: 10px;
-                                                        spacing: 8px;
-                                                        alignment: center;
-                                                        Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
-                                                        Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
-                                                        Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
-                                                    }
-                                                }
-                                            }
-                                            if (AppI18n.rtl) : HorizontalLayout {
-                                                spacing: 10px;
-                                                Rectangle {
-                                                    width: 210px;
-                                                    height: 176px;
-                                                    background: Palette.surface-secondary;
-                                                    border-color: Palette.border;
-                                                    border-width: 1px;
-                                                    border-radius: Palette.radius-small;
-                                                    VerticalLayout {
-                                                        padding: 10px;
-                                                        spacing: 8px;
-                                                        alignment: center;
-                                                        Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
-                                                        Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
-                                                        Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
-                                                    }
-                                                }
-                                                for pack in audio_packs : PackCard {
-                                                    pack: pack;
-                                                    previewing: previewing_pack_id == pack.id;
-                                                    preview(id) => { preview-pack(id); }
-                                                    remove(id) => { remove-pack(id); }
-                                                    show-attribution(id) => { show-attribution(id); }
-                                                }
-                                            }
-                                        }
-                                        if (audio_message != "") : Rectangle {
-                                            background: Palette.surface-secondary;
-                                            border-radius: Palette.radius-small;
-                                            VerticalLayout {
-                                                padding: 10px;
-                                                spacing: 4px;
-                                                // Show only the current UI language's message: the English body when
-                                                // LTR, or the pre-split Arabic runs (file name as its own bidi run) when RTL.
-                                                if (!AppI18n.rtl) : Text { text: audio_message; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
-                                                if (AppI18n.rtl) : HorizontalLayout {
-                                                    spacing: 0px;
-                                                    Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
-                                                    Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
-                                                    Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
-                                                }
-                                            }
-                                            TouchArea { clicked => { dismiss-audio-message(); } }
-                                        }
-                                    }
-                                }
-                                Rectangle {
-                                    background: Palette.surface;
-                                    border-color: Palette.border;
-                                    border-width: 1px;
-                                    border-radius: Palette.radius;
-                                    Section { title: AppI18n.audio-events-heading;
-                                        for row in event_voices : VoiceRow {
-                                            event: row;
-                                            expanded: expanded_event == row.kind;
-                                            voices: (row.kind == "chime" || row.kind == "iqamah") ? chime_voices : audio_voices;
-                                            toggle-expanded(kind) => { toggle-event-expanded(kind); }
-                                            pick-voice(kind, id) => { pick-event-voice(kind, id); }
-                                            set-mode(kind, mode) => { set-event-mode(kind, mode); }
-                                            reset-mode(kind) => { reset-event-mode(kind); }
-                                        }
-                                    }
-                                }
-                                Rectangle {
-                                    background: Palette.surface;
-                                    border-color: Palette.border;
-                                    border-width: 1px;
-                                    border-radius: Palette.radius;
-                                    Section { title: AppI18n.audio-playback-heading;
-                                        HorizontalLayout {
-                                            spacing: 8px;
-                                            RowText { text: AppI18n.audio-volume; font-size: 13px; color: Palette.ink; width: 60px; }
-                                            AudioSlider {
-                                                width: 200px;
-                                                value: audio_volume;
-                                                changed(v) => { set-audio-volume(v); }
-                                            }
-                                            RowText { text: audio_volume; font-size: 13px; font-weight: 600; color: Palette.ink; }
-                                            RowText { text: "%"; font-size: 13px; color: Palette.ink-muted; }
-                                        }
-                                        Stepper {
-                                            label: AppI18n.audio-trim;
-                                            value: athan_stop_after_s;
-                                            step: 5;
-                                            min-value: 0;
-                                            max-value: 300;
-                                            zero-label: AppI18n.audio-trim-none;
-                                            changed(v) => { set-athan-trim(v); }
-                                        }
-                                        HorizontalLayout {
-                                            spacing: 6px;
-                                            if ((AppI18n.rtl ? trim_unit_ar : trim_unit) != "") : RowText {
-                                                text: AppI18n.rtl ? trim_unit_ar : trim_unit;
-                                                font-size: 11px;
-                                                color: Palette.ink-muted;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }
@@ -2525,6 +2189,7 @@ export component MainWindow inherits Window {
                     current: settings_section;
                     picked(section) => {
                         if (section == "credits") { show-attribution(""); }
+                        else if (section == "sound") { open-sound(); }
                         else { settings_section = section; }
                     }
                 }
@@ -2550,6 +2215,513 @@ export component MainWindow inherits Window {
 
 
         // ---- Phase 5 calendar (Prism §6, Quill §4.4) ----
+        // ---- sound (Phase 6.5 phase 4: dedicated master-detail page) ----
+        if (page == "sound") : VerticalLayout {
+            padding: 20px;
+            spacing: 10px;
+            if (!AppI18n.rtl) : HorizontalLayout {
+                spacing: 10px;
+                Action { label: AppI18n.sound-back; primary: false; triggered => { sound-back(); } }
+                Text { text: AppI18n.sound-title; font-size: 20px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                Rectangle { }
+                if (!sound_show_packs) : Action { label: AppI18n.audio-packs-heading; primary: false; triggered => { sound_show_packs = true; } }
+            }
+            if (AppI18n.rtl) : HorizontalLayout {
+                spacing: 10px;
+                if (!sound_show_packs) : Action { label: AppI18n.audio-packs-heading; primary: false; triggered => { sound_show_packs = true; } }
+                Rectangle { }
+                Text { text: AppI18n.sound-title; font-size: 20px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                Action { label: AppI18n.sound-back; primary: false; triggered => { sound-back(); } }
+            }
+            if (sound_show_packs) : Rectangle {
+                background: Palette.surface;
+                border-color: Palette.border;
+                border-width: 1px;
+                border-radius: Palette.radius;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Action { label: AppI18n.sound-back; primary: false; triggered => { sound_show_packs = false; } }
+                        Text { text: AppI18n.audio-packs-heading; font-size: 16px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                    }
+                    if (audio_packs.length == 0) : Rectangle {
+                        height: 130px;
+                        background: Palette.surface-secondary;
+                        border-radius: Palette.radius-small;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 4px;
+                            Text { text: AppI18n.audio-empty-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
+                            Text { text: AppI18n.audio-empty-body; font-size: 12px; color: Palette.ink-muted; }
+                            Action { label: AppI18n.audio-add-pack; primary: true; triggered => { import-pack-folder(); } }
+                        }
+                    }
+                    if (audio_packs.length > 0) : Flickable {
+                        height: 200px;
+                        content-width: (audio_packs.length + 1) * 220px;
+                        if (!AppI18n.rtl) : HorizontalLayout {
+                            spacing: 10px;
+                                                for pack in audio_packs : PackCard {
+                                                    pack: pack;
+                                                    previewing: previewing_pack_id == pack.id;
+                                                    preview(id) => { preview-pack(id); }
+                                                    remove(id) => { remove-pack(id); }
+                                                    show-attribution(id) => { show-attribution(id); }
+                                                }
+                                                Rectangle {
+                                                    width: 210px;
+                                                    height: 176px;
+                                                    background: Palette.surface-secondary;
+                                                    border-color: Palette.border;
+                                                    border-width: 1px;
+                                                    border-radius: Palette.radius-small;
+                                                    VerticalLayout {
+                                                        padding: 10px;
+                                                        spacing: 8px;
+                                                        alignment: center;
+                                                        Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
+                                                        Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
+                                                        Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
+                                                    }
+                                                }
+                        }
+                        if (AppI18n.rtl) : HorizontalLayout {
+                            spacing: 10px;
+                                                Rectangle {
+                                                    width: 210px;
+                                                    height: 176px;
+                                                    background: Palette.surface-secondary;
+                                                    border-color: Palette.border;
+                                                    border-width: 1px;
+                                                    border-radius: Palette.radius-small;
+                                                    VerticalLayout {
+                                                        padding: 10px;
+                                                        spacing: 8px;
+                                                        alignment: center;
+                                                        Text { text: "+"; font-size: 24px; color: Palette.ink-muted; horizontal-alignment: center; }
+                                                        Action { label: AppI18n.audio-import-pack; primary: true; triggered => { import-pack-file(); } }
+                                                        Action { label: AppI18n.audio-add-pack; primary: false; triggered => { import-pack-folder(); } }
+                                                    }
+                                                }
+                                                for pack in audio_packs : PackCard {
+                                                    pack: pack;
+                                                    previewing: previewing_pack_id == pack.id;
+                                                    preview(id) => { preview-pack(id); }
+                                                    remove(id) => { remove-pack(id); }
+                                                    show-attribution(id) => { show-attribution(id); }
+                                                }
+                        }
+                    }
+                    if (audio_message != "") : Rectangle {
+                        background: Palette.surface-secondary;
+                        border-radius: Palette.radius-small;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 4px;
+                            if (!AppI18n.rtl) : Text { text: audio_message; font-size: 12px; color: Palette.ink; wrap: word-wrap; }
+                            if (AppI18n.rtl) : HorizontalLayout {
+                                spacing: 0px;
+                                Text { text: audio_message_ar_after; font-size: 12px; color: Palette.ink; }
+                                Text { text: audio_message_arg; font-size: 12px; color: Palette.ink; }
+                                Text { text: audio_message_ar; font-size: 12px; color: Palette.ink; }
+                            }
+                        }
+                        TouchArea { clicked => { dismiss-audio-message(); } }
+                    }
+                }
+            }
+
+            if (!sound_show_packs) : HorizontalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+                if (!AppI18n.rtl) : HorizontalLayout {
+                    spacing: 12px;
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: 292px;
+                        spacing: 8px;
+                        Rectangle {
+                            background: Palette.surface;
+                            border-color: Palette.border;
+                            border-width: 1px;
+                            border-radius: Palette.radius;
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                padding: 8px;
+                                spacing: 4px;
+                                alignment: start;
+                                Text { text: AppI18n.sound-event-heading; font-size: 11px; color: Palette.ink-muted; }
+                                for ev in sound_events : Rectangle {
+                                    height: 46px;
+                                    border-radius: Palette.radius-small;
+                                    background: ev.selected ? Palette.accent-soft : Palette.surface;
+                                    border-color: ev.selected ? Palette.accent : Palette.border;
+                                    border-width: 1px;
+                                    VerticalLayout {
+                                        padding: 7px;
+                                        spacing: 1px;
+                                        Text { text: ev.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            Text {
+                                                text: ev.has-voice ? ((AppI18n.rtl && ev.voice-label-ar != "") ? ev.voice-label-ar : ev.voice-label) : AppI18n.audio-voice-unset;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                overflow: elide;
+                                            }
+                                            Rectangle { }
+                                            Text { text: ev.mode == "shuffle" ? AppI18n.audio-mode-shuffle : AppI18n.audio-mode-sequential; font-size: 10px; color: Palette.ink-muted; }
+                                        }
+                                    }
+                                    TouchArea { clicked => { sound-select-event(ev.kind); } }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            background: Palette.surface;
+                            border-color: Palette.border;
+                            border-width: 1px;
+                            border-radius: Palette.radius;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 6px;
+                                Text { text: AppI18n.audio-playback-heading; font-size: 11px; color: Palette.ink-muted; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: AppI18n.audio-volume; font-size: 12px; color: Palette.ink; vertical-alignment: center; }
+                                    AudioSlider {
+                                        width: 130px;
+                                        value: audio_volume;
+                                        changed(v) => { set-audio-volume(v); }
+                                    }
+                                    Text { text: audio_volume; font-size: 12px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                                }
+                                Stepper {
+                                    label: AppI18n.audio-trim;
+                                    label-width: 96px;
+                                    value: athan_stop_after_s;
+                                    step: 5;
+                                    min-value: 0;
+                                    max-value: 300;
+                                    zero-label: AppI18n.audio-trim-none;
+                                    changed(v) => { set-athan-trim(v); }
+                                }
+                                if ((AppI18n.rtl ? trim_unit_ar : trim_unit) != "") : Text {
+                                    text: AppI18n.rtl ? trim_unit_ar : trim_unit;
+                                    font-size: 11px;
+                                    color: Palette.ink-muted;
+                                }
+                                Text { text: AppI18n.audio-trim-hint; font-size: 10px; color: Palette.ink-muted; wrap: word-wrap; }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        background: Palette.surface;
+                        border-color: Palette.border;
+                        border-width: 1px;
+                        border-radius: Palette.radius;
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            Text { text: sound_detail_title; font-size: 16px; font-weight: 600; color: Palette.ink; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: AppI18n.sound-what-plays; font-size: 11px; color: Palette.ink-muted; vertical-alignment: center; }
+                                if (sound_silent) : Text { text: AppI18n.sound-silent; font-size: 11px; color: Palette.ink-muted; vertical-alignment: center; }
+                                if (!sound_silent && !AppI18n.rtl) : Text { text: sound_voice_label; font-size: 11px; color: Palette.accent; vertical-alignment: center; }
+                                if (!sound_silent && AppI18n.rtl) : Text { text: sound_voice_label_ar != "" ? sound_voice_label_ar : sound_voice_label; font-size: 11px; color: Palette.accent; vertical-alignment: center; }
+                            }
+                            Text { text: AppI18n.sound-voice; font-size: 11px; color: Palette.ink-muted; }
+                            // The ONLY scroll region: the page, event list and
+                            // playback card never move when the list grows.
+                            Rectangle {
+                                vertical-stretch: 1;
+                                background: Palette.surface-secondary;
+                                border-radius: Palette.radius-small;
+                                Flickable {
+                                    VerticalLayout {
+                                        padding: 6px;
+                                        spacing: 4px;
+                                        for opt in sound_voices : Rectangle {
+                                            height: 42px;
+                                            border-radius: Palette.radius-small;
+                                            background: opt.selected ? Palette.accent-soft : Palette.surface;
+                                            border-color: opt.selected ? Palette.accent : Palette.border;
+                                            border-width: 1px;
+                                            HorizontalLayout {
+                                                padding-left: 10px;
+                                                padding-right: 10px;
+                                                spacing: 8px;
+                                                Rectangle {
+                                                    width: 14px;
+                                                    height: 14px;
+                                                    border-radius: 7px;
+                                                    border-color: Palette.accent;
+                                                    border-width: 1px;
+                                                    background: opt.selected ? Palette.accent : Palette.surface;
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    spacing: 1px;
+                                                    Text { text: (AppI18n.rtl && opt.label-ar != "") ? opt.label-ar : opt.label; font-size: 12px; font-weight: 600; color: Palette.ink; }
+                                                    if (!AppI18n.rtl && opt.detail != "") : Text { text: opt.detail; font-size: 10px; color: Palette.ink-muted; }
+                                                    if (AppI18n.rtl && opt.detail-ar != "") : Text { text: opt.detail-ar; font-size: 10px; color: Palette.ink-muted; }
+                                                }
+                                                Rectangle { }
+                                                if (opt.selected) : Text { text: "✓"; font-size: 13px; color: Palette.accent; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { pick-event-voice(sound_event, opt.id); } }
+                                        }
+                                    }
+                                }
+                            }
+                            if (sound_warning != "") : Text { text: sound_warning; font-size: 11px; color: Palette.danger; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Rectangle {
+                                    height: 30px;
+                                    width: seq-label.preferred-width + 20px;
+                                    border-radius: 15px;
+                                    background: sound_mode == "sequential" ? Palette.accent : Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    seq-label := Text {
+                                        text: AppI18n.audio-mode-sequential;
+                                        font-size: 11px;
+                                        color: sound_mode == "sequential" ? Palette.accent-ink : Palette.ink;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    TouchArea { clicked => { set-event-mode(sound_event, "sequential"); } }
+                                }
+                                Rectangle {
+                                    height: 30px;
+                                    width: shuf-label.preferred-width + 20px;
+                                    border-radius: 15px;
+                                    background: sound_mode == "shuffle" ? Palette.accent : Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    shuf-label := Text {
+                                        text: AppI18n.audio-mode-shuffle;
+                                        font-size: 11px;
+                                        color: sound_mode == "shuffle" ? Palette.accent-ink : Palette.ink;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    TouchArea { clicked => { set-event-mode(sound_event, "shuffle"); } }
+                                }
+                                Rectangle { }
+                                if (sound_has_override) : Action { label: AppI18n.sound-reset-mode; primary: false; triggered => { reset-event-mode(sound_event); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Action { label: AppI18n.audio-preview; primary: true; triggered => { sound-preview(); } }
+                                Action { label: AppI18n.audio-stop; primary: false; enabled: sound_previewing; triggered => { sound-stop(); } }
+                                Rectangle { }
+                            }
+                            Text { text: AppI18n.sound-help; font-size: 10px; color: Palette.ink-muted; wrap: word-wrap; }
+                        }
+                    }
+
+                }
+                if (AppI18n.rtl) : HorizontalLayout {
+                    spacing: 12px;
+                    vertical-stretch: 1;
+                    Rectangle {
+                        background: Palette.surface;
+                        border-color: Palette.border;
+                        border-width: 1px;
+                        border-radius: Palette.radius;
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding: 14px;
+                            spacing: 8px;
+                            Text { text: sound_detail_title; font-size: 16px; font-weight: 600; color: Palette.ink; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: AppI18n.sound-what-plays; font-size: 11px; color: Palette.ink-muted; vertical-alignment: center; }
+                                if (sound_silent) : Text { text: AppI18n.sound-silent; font-size: 11px; color: Palette.ink-muted; vertical-alignment: center; }
+                                if (!sound_silent && !AppI18n.rtl) : Text { text: sound_voice_label; font-size: 11px; color: Palette.accent; vertical-alignment: center; }
+                                if (!sound_silent && AppI18n.rtl) : Text { text: sound_voice_label_ar != "" ? sound_voice_label_ar : sound_voice_label; font-size: 11px; color: Palette.accent; vertical-alignment: center; }
+                            }
+                            Text { text: AppI18n.sound-voice; font-size: 11px; color: Palette.ink-muted; }
+                            // The ONLY scroll region: the page, event list and
+                            // playback card never move when the list grows.
+                            Rectangle {
+                                vertical-stretch: 1;
+                                background: Palette.surface-secondary;
+                                border-radius: Palette.radius-small;
+                                Flickable {
+                                    VerticalLayout {
+                                        padding: 6px;
+                                        spacing: 4px;
+                                        for opt in sound_voices : Rectangle {
+                                            height: 42px;
+                                            border-radius: Palette.radius-small;
+                                            background: opt.selected ? Palette.accent-soft : Palette.surface;
+                                            border-color: opt.selected ? Palette.accent : Palette.border;
+                                            border-width: 1px;
+                                            HorizontalLayout {
+                                                padding-left: 10px;
+                                                padding-right: 10px;
+                                                spacing: 8px;
+                                                Rectangle {
+                                                    width: 14px;
+                                                    height: 14px;
+                                                    border-radius: 7px;
+                                                    border-color: Palette.accent;
+                                                    border-width: 1px;
+                                                    background: opt.selected ? Palette.accent : Palette.surface;
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    spacing: 1px;
+                                                    Text { text: (AppI18n.rtl && opt.label-ar != "") ? opt.label-ar : opt.label; font-size: 12px; font-weight: 600; color: Palette.ink; }
+                                                    if (!AppI18n.rtl && opt.detail != "") : Text { text: opt.detail; font-size: 10px; color: Palette.ink-muted; }
+                                                    if (AppI18n.rtl && opt.detail-ar != "") : Text { text: opt.detail-ar; font-size: 10px; color: Palette.ink-muted; }
+                                                }
+                                                Rectangle { }
+                                                if (opt.selected) : Text { text: "✓"; font-size: 13px; color: Palette.accent; vertical-alignment: center; }
+                                            }
+                                            TouchArea { clicked => { pick-event-voice(sound_event, opt.id); } }
+                                        }
+                                    }
+                                }
+                            }
+                            if (sound_warning != "") : Text { text: sound_warning; font-size: 11px; color: Palette.danger; wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Rectangle {
+                                    height: 30px;
+                                    width: seq-label-r.preferred-width + 20px;
+                                    border-radius: 15px;
+                                    background: sound_mode == "sequential" ? Palette.accent : Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    seq-label-r := Text {
+                                        text: AppI18n.audio-mode-sequential;
+                                        font-size: 11px;
+                                        color: sound_mode == "sequential" ? Palette.accent-ink : Palette.ink;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    TouchArea { clicked => { set-event-mode(sound_event, "sequential"); } }
+                                }
+                                Rectangle {
+                                    height: 30px;
+                                    width: shuf-label-r.preferred-width + 20px;
+                                    border-radius: 15px;
+                                    background: sound_mode == "shuffle" ? Palette.accent : Palette.surface;
+                                    border-color: Palette.border;
+                                    border-width: 1px;
+                                    shuf-label-r := Text {
+                                        text: AppI18n.audio-mode-shuffle;
+                                        font-size: 11px;
+                                        color: sound_mode == "shuffle" ? Palette.accent-ink : Palette.ink;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    TouchArea { clicked => { set-event-mode(sound_event, "shuffle"); } }
+                                }
+                                Rectangle { }
+                                if (sound_has_override) : Action { label: AppI18n.sound-reset-mode; primary: false; triggered => { reset-event-mode(sound_event); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Action { label: AppI18n.audio-preview; primary: true; triggered => { sound-preview(); } }
+                                Action { label: AppI18n.audio-stop; primary: false; enabled: sound_previewing; triggered => { sound-stop(); } }
+                                Rectangle { }
+                            }
+                            Text { text: AppI18n.sound-help; font-size: 10px; color: Palette.ink-muted; wrap: word-wrap; }
+                        }
+                    }
+
+                    VerticalLayout {
+                        width: 292px;
+                        spacing: 8px;
+                        Rectangle {
+                            background: Palette.surface;
+                            border-color: Palette.border;
+                            border-width: 1px;
+                            border-radius: Palette.radius;
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                padding: 8px;
+                                spacing: 4px;
+                                Text { text: AppI18n.sound-event-heading; font-size: 11px; color: Palette.ink-muted; }
+                                for ev in sound_events : Rectangle {
+                                    height: 46px;
+                                    border-radius: Palette.radius-small;
+                                    background: ev.selected ? Palette.accent-soft : Palette.surface;
+                                    border-color: ev.selected ? Palette.accent : Palette.border;
+                                    border-width: 1px;
+                                    VerticalLayout {
+                                        padding: 7px;
+                                        spacing: 1px;
+                                        Text { text: ev.label; font-size: 13px; font-weight: 600; color: Palette.ink; }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            Text {
+                                                text: ev.has-voice ? ((AppI18n.rtl && ev.voice-label-ar != "") ? ev.voice-label-ar : ev.voice-label) : AppI18n.audio-voice-unset;
+                                                font-size: 11px;
+                                                color: Palette.ink-muted;
+                                                overflow: elide;
+                                            }
+                                            Rectangle { }
+                                            Text { text: ev.mode == "shuffle" ? AppI18n.audio-mode-shuffle : AppI18n.audio-mode-sequential; font-size: 10px; color: Palette.ink-muted; }
+                                        }
+                                    }
+                                    TouchArea { clicked => { sound-select-event(ev.kind); } }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            background: Palette.surface;
+                            border-color: Palette.border;
+                            border-width: 1px;
+                            border-radius: Palette.radius;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 6px;
+                                Text { text: AppI18n.audio-playback-heading; font-size: 11px; color: Palette.ink-muted; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: AppI18n.audio-volume; font-size: 12px; color: Palette.ink; vertical-alignment: center; }
+                                    AudioSlider {
+                                        width: 130px;
+                                        value: audio_volume;
+                                        changed(v) => { set-audio-volume(v); }
+                                    }
+                                    Text { text: audio_volume; font-size: 12px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                                }
+                                Stepper {
+                                    label: AppI18n.audio-trim;
+                                    value: athan_stop_after_s;
+                                    step: 5;
+                                    min-value: 0;
+                                    max-value: 300;
+                                    zero-label: AppI18n.audio-trim-none;
+                                    changed(v) => { set-athan-trim(v); }
+                                }
+                                if ((AppI18n.rtl ? trim_unit_ar : trim_unit) != "") : Text {
+                                    text: AppI18n.rtl ? trim_unit_ar : trim_unit;
+                                    font-size: 11px;
+                                    color: Palette.ink-muted;
+                                }
+                                Text { text: AppI18n.audio-trim-hint; font-size: 10px; color: Palette.ink-muted; wrap: word-wrap; }
+                            }
+                        }
+                    }
+
+                }
+            }
+        }
+
         if (page == "calendar") : Flickable {
             VerticalLayout {
                 padding: 24px;

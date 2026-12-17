@@ -9,10 +9,10 @@
     "phase5-ramadan-restore-theme": "superseded by phase5-ramadan-confirm-off-body (N7)"
   },
   "counts": {
-    "total": 664,
+    "total": 686,
     "en": {
       "common": 52,
-      "audio": 56,
+      "audio": 67,
       "athkar": 55,
       "city": 35,
       "highlat": 33,
@@ -23,7 +23,7 @@
     },
     "ar": {
       "common": 52,
-      "audio": 56,
+      "audio": 67,
       "athkar": 55,
       "city": 35,
       "highlat": 33,
@@ -365,6 +365,17 @@
     "phase5-settings-warn-failed",
     "phase5-time-12h",
     "phase5-time-24h",
-    "phase5-time-format"
+    "phase5-time-format",
+    "sound-back",
+    "sound-built-in-chime",
+    "sound-event-heading",
+    "sound-help",
+    "sound-no-athkar-clips",
+    "sound-reset-mode",
+    "sound-silent",
+    "sound-title",
+    "sound-voice",
+    "sound-voice-default",
+    "sound-what-plays"
   ]
 }

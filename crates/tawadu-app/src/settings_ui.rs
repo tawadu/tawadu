@@ -356,6 +356,40 @@ pub(crate) fn apply_audio(ui: &MainWindow, state: &AppState) {
         ui.set_trim_unit(unit.into());
         ui.set_trim_unit_ar(unit_ar.into());
     }
+
+    // ---- Sound page master-detail (Phase 6.5 phase 4) ----
+    // The selected event is UI state only; unknown/missing → Adhan.
+    let selected = {
+        let current = state.sound_event.borrow().clone();
+        if matches!(current.as_str(), "athan" | "iqamah" | "athkar" | "chime") {
+            current
+        } else {
+            "athan".to_string()
+        }
+    };
+    ui.set_sound_event(selected.as_str().into());
+    let rows = sound_event_rows(&state.i18n, lib.packs(), audio, &selected);
+    let detail = rows
+        .iter()
+        .find(|row| row.kind.as_str() == selected)
+        .map(|row| (row.label.clone(), row.mode.clone()))
+        .unwrap_or_default();
+    ui.set_sound_detail_title(detail.0);
+    ui.set_sound_mode(detail.1);
+    ui.set_sound_has_override(routing::has_mode_override(&selected, audio));
+    ui.set_sound_warning(sound_warning(&state.i18n, lib.packs(), audio, &selected).into());
+    let (voice_en, voice_ar, silent) =
+        sound_resolved_voice(&state.i18n, lib.packs(), audio, &selected);
+    ui.set_sound_voice_label(voice_en.into());
+    ui.set_sound_voice_label_ar(voice_ar.into());
+    ui.set_sound_silent(silent);
+    ui.set_sound_voices(ModelRc::new(VecModel::from(sound_voice_options(
+        &state.i18n,
+        lib.packs(),
+        audio,
+        &selected,
+    ))));
+    ui.set_sound_events(ModelRc::new(VecModel::from(rows)));
 }
 
 /// The credits page: one card per installed pack with the EXACT licence
@@ -733,6 +767,11 @@ pub(crate) fn event_voice_rows(
     let (chime_en, chime_ar) = catalog
         .tr_both("audio-event-chime", None)
         .unwrap_or_else(|| ("Alert chime".to_string(), "نغمة التنبيه".to_string()));
+    // The Iqamah floor is the built-in chime — name it as the Sound page does,
+    // so the master row and the detail's first voice row never disagree.
+    let (builtin_en, builtin_ar) = catalog
+        .tr_both("sound-built-in-chime", None)
+        .unwrap_or_else(|| ("Built-in chime".to_string(), "النغمة المدمجة".to_string()));
     EVENTS
         .iter()
         .map(|(kind, key)| {
@@ -748,6 +787,9 @@ pub(crate) fn event_voice_rows(
             // removed reports the fallback honestly (Default), never silent.
             let mut voice_id = choice.clone().unwrap_or_default();
             let (voice_label, voice_label_ar) = match choice.as_deref() {
+                Some(routing::BUILTIN_CHIME_ID) if *kind == routing::EVENT_IQAMAH => {
+                    (builtin_en.clone(), builtin_ar.clone())
+                }
                 Some(routing::BUILTIN_CHIME_ID) => (chime_en.clone(), chime_ar.clone()),
                 Some(id) => match packs.iter().find(|pack| pack.id == id) {
                     Some(pack) => (
@@ -766,7 +808,7 @@ pub(crate) fn event_voice_rows(
                     // default. Name it honestly so the picker highlights the
                     // built-in option instead of pretending it is "Default".
                     voice_id = routing::BUILTIN_CHIME_ID.to_string();
-                    (chime_en.clone(), chime_ar.clone())
+                    (builtin_en.clone(), builtin_ar.clone())
                 }
                 None => (default_en.clone(), default_ar.clone()),
             };
@@ -791,6 +833,169 @@ pub(crate) fn event_voice_rows(
             }
         })
         .collect()
+}
+
+/// Apply a voice choice for one event (`""` = Default). Touches ONLY the pack
+/// choice — master volume, the athan trim and the mode override are never
+/// side effects of picking a voice (§5.5).
+pub(crate) fn set_event_voice(audio: &mut AudioSettings, kind: &str, id: &str) {
+    let voice = audio.event_voices.entry(kind.to_string()).or_default();
+    voice.pack = if id.is_empty() {
+        None
+    } else {
+        Some(id.to_string())
+    };
+}
+
+/// The four events for the Sound page master list. Built from
+/// `event_voice_rows` so the master list and the detail can never disagree
+/// about the current voice, mode or honest empty state.
+pub(crate) fn sound_event_rows(
+    catalog: &i18n::I18n,
+    packs: &[InstalledPack],
+    audio: &AudioSettings,
+    selected: &str,
+) -> Vec<SoundEventRow> {
+    let arabic = catalog.locale() == i18n::Locale::Arabic;
+    event_voice_rows(catalog, packs, audio)
+        .into_iter()
+        .map(|row| SoundEventRow {
+            selected: row.kind.as_str() == selected,
+            kind: row.kind,
+            // The master list is one localized run: Arabic name in Arabic UI.
+            label: if arabic && !row.label_ar.is_empty() {
+                row.label_ar
+            } else {
+                row.label
+            },
+            voice_label: row.voice_label,
+            voice_label_ar: row.voice_label_ar,
+            mode: row.mode,
+            has_voice: row.has_voice,
+        })
+        .collect()
+}
+
+/// The normalized explicit voice id for an event, matching
+/// `event_voice_rows`: "" = Default (or the built-in floor for Iqamah),
+/// `builtin:chime` = chime, a pack id = that pack, removed pack → "".
+fn normalized_voice_id(kind: &str, audio: &AudioSettings, packs: &[InstalledPack]) -> String {
+    let choice = audio
+        .event_voices
+        .get(kind)
+        .and_then(|voice| voice.pack.as_deref());
+    match choice {
+        Some(routing::BUILTIN_CHIME_ID) => {
+            if kind == routing::EVENT_IQAMAH {
+                String::new()
+            } else {
+                routing::BUILTIN_CHIME_ID.to_string()
+            }
+        }
+        Some(id) if packs.iter().any(|pack| pack.id == id) => id.to_string(),
+        Some(_) => String::new(),
+        None if kind == routing::EVENT_IQAMAH
+            && matches!(
+                routing::resolve_voice(kind, audio, packs),
+                Some(ResolvedVoice::BuiltinChime)
+            ) =>
+        {
+            String::new()
+        }
+        None => String::new(),
+    }
+}
+
+/// Voice choices for the selected event: the Default row first — for Iqamah
+/// that row IS the built-in chime (the actual floor, §5.5) — then every pack
+/// with its reciter. Selection mirrors the detail exactly.
+pub(crate) fn sound_voice_options(
+    catalog: &i18n::I18n,
+    packs: &[InstalledPack],
+    audio: &AudioSettings,
+    kind: &str,
+) -> Vec<SoundVoiceOption> {
+    let (default_en, default_ar) =
+        catalog
+            .tr_both("sound-voice-default", None)
+            .unwrap_or_else(|| {
+                (
+                    "Default — pack default".to_string(),
+                    "الافتراضي — افتراضي الحزمة".to_string(),
+                )
+            });
+    let (chime_en, chime_ar) = catalog
+        .tr_both("sound-built-in-chime", None)
+        .unwrap_or_else(|| ("Built-in chime".to_string(), "النغمة المدمجة".to_string()));
+    let selected = normalized_voice_id(kind, audio, packs);
+    let is_iqamah = kind == routing::EVENT_IQAMAH;
+    let mut out = vec![SoundVoiceOption {
+        id: SharedString::new(),
+        label: if is_iqamah { chime_en } else { default_en }.into(),
+        label_ar: if is_iqamah { chime_ar } else { default_ar }.into(),
+        detail: SharedString::new(),
+        detail_ar: SharedString::new(),
+        selected: selected.is_empty(),
+        is_default: true,
+    }];
+    for pack in packs {
+        out.push(SoundVoiceOption {
+            id: pack.id.clone().into(),
+            label: pack.manifest.name.clone().into(),
+            label_ar: pack.manifest.name_ar.clone().unwrap_or_default().into(),
+            detail: pack.manifest.reciter.clone().into(),
+            detail_ar: pack.manifest.reciter_ar.clone().unwrap_or_default().into(),
+            selected: selected == pack.id,
+            is_default: false,
+        });
+    }
+    out
+}
+
+/// The honest pack warning for the selected event: an Athkar selection whose
+/// resolved voice has no athkar clips says so instead of looking broken.
+pub(crate) fn sound_warning(
+    catalog: &i18n::I18n,
+    packs: &[InstalledPack],
+    audio: &AudioSettings,
+    kind: &str,
+) -> String {
+    if kind == routing::EVENT_ATHKAR
+        && !packs.is_empty()
+        && routing::resolve_voice(kind, audio, packs).is_none()
+    {
+        catalog
+            .tr("sound-no-athkar-clips", None)
+            .unwrap_or_else(|| {
+                "This pack has no athkar clips. Choose a pack that does.".to_string()
+            })
+    } else {
+        String::new()
+    }
+}
+
+/// What will actually play for the selected event: the resolved voice name
+/// (built-in chime, a pack's name) or "" when nothing can sound.
+pub(crate) fn sound_resolved_voice(
+    catalog: &i18n::I18n,
+    packs: &[InstalledPack],
+    audio: &AudioSettings,
+    kind: &str,
+) -> (String, String, bool) {
+    match routing::resolve_voice(kind, audio, packs) {
+        None => (String::new(), String::new(), true),
+        Some(ResolvedVoice::BuiltinChime) => {
+            let (en, ar) = catalog
+                .tr_both("sound-built-in-chime", None)
+                .unwrap_or_else(|| ("Built-in chime".to_string(), "النغمة المدمجة".to_string()));
+            (en, ar, false)
+        }
+        Some(ResolvedVoice::Pack { pack, .. }) => (
+            pack.manifest.name.clone(),
+            pack.manifest.name_ar.clone().unwrap_or_default(),
+            false,
+        ),
+    }
 }
 
 /// How long a preview will play, when every clip's probed duration is

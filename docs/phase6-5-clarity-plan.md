@@ -1,8 +1,8 @@
 # Tawadu — Phase 6.5: clarity, calm athkar, and one source of truth
 
 **Status:** revision 2 proposal — P0 + Phase 1 landed (`ff4f757`, 2026-12-09);
-Phase 2 landed (2026-12-17, see §5.8); Phase 3 landed (2026-12-17, see §5.9).
-Phase 4 (sound master-detail) and Phase 5 (polish/release) are next.
+Phase 2 landed (2026-12-17, see §5.8); Phase 3 landed (2026-12-17, see §5.9);
+Phase 4 landed (2026-12-17, see §5.10). Phase 5 (polish/release) is next.
 **Scope:** desktop (Windows first; macOS/Linux inherit). No new runtime dependencies,
 no account, no network, no schema-breaking migration.
 **Goal:** make the app explain itself. The user should not have to guess what an
@@ -953,6 +953,57 @@ Decisions and deviations from §5.4:
   clicks/audio is still a human check (the state transitions are covered by
   unit tests, the layout by the captures).
 
+### 5.10 Phase 4 implementation notes (as landed, 2026-12-17)
+
+Decisions and deviations from §5.5:
+
+- **Dedicated `page == "sound"`.** The Settings nav "Sound" item now calls
+  `open-sound()` and opens the Sound page; the old inline audio band and the
+  `VoiceRow` component were removed from Settings (the reflow bug's root is
+  gone, not patched). Back returns to Settings (Appearance section).
+- **Master-detail.** Left column (292 px): four event rows — localized name,
+  current voice, effective mode as text, selected row accent-soft/accent —
+  and the Playback card (master volume, athan trim, "Maximum length" hint).
+  Right column: event title, "What plays" resolved voice (or the silent
+  line), the voice list, a warning line, the mode chips (Sequential/Shuffle
+  + "Reset to pack default" only while an override exists), Preview and Stop,
+  and the help line.
+- **Only the voice list scrolls.** Its container is the single stretch region
+  inside a fixed page; the event list, playback card and detail never change
+  size. The page's height is fixed by layout (`vertical-stretch`), so selecting
+  a voice changes only the selected row, the check mark and "What plays".
+- **Selection is pure.** `set_event_voice(audio, kind, id)` touches only the
+  pack choice. Volume, trim and mode override are untouched — covered by
+  `selecting_default_never_touches_volume_trim_or_mode`. The callback no longer
+  collapses anything (the `expanded_event` reset is gone from the path).
+- **Voice semantics.** `sound_voice_options` makes the first row the Default
+  row; for Iqamah that row is **"Built-in chime"** (the actual floor) and is
+  selected when no pack is chosen. `event_voice_rows` now names the iqamah
+  floor "Built-in chime" too, so the master row and the detail agree (test
+  `iqamah_defaults_to_the_builtin_chime_in_the_ui` updated). A choice whose
+  pack was removed falls back to the selected Default row; the removal status
+  line still reports the fallback.
+- **Athkar warning.** Shown only when packs exist and the selected event
+  resolves to nothing (`sound-no-athkar-clips`); no packs at all stays the
+  honest empty state ("No pack set — this event will be silent").
+- **Preview is event-aware.** `sound-preview` uses the same
+  `engine::plan_for_event(event, audio, packs)` path the scheduler uses, plays
+  with the master volume, publishes the shared playback session (in-app bar),
+  and auto-clears the Stop state after the probed length; Stop hard-stops via
+  `stop_playback`. Switching events stops a running preview so audio is never
+  labelled as the wrong event.
+- **Voice packs manager** is a sub-view of the Sound page (header "Voice
+  packs" action): the existing PackCards (preview / remove / attribution),
+  import from file/folder, and status message — no inline expansion.
+- **Label fix:** the `Stepper` gained `label-width` (default 84 px); the trim
+  stepper uses 96 px so "Auto-stop after" is not clipped.
+- **QA knobs:** `TAWADU_DEBUG_VIEW=sound`, `TAWADU_DEBUG_SOUND_EVENT=<kind>`,
+  `TAWADU_DEBUG_SOUND_PACKS=1` (packs sub-view). Captures in
+  `screenshots/phase6-5/sound-*.png` (EN Adhan/Athkar/packs, AR Iqamah Ink).
+- **Still manual:** listening check of Preview/Stop on a real audio device and
+  a human click-through — layout, selection, warning, chime label and no-reflow
+  are covered by tests + captures; the engine itself is unchanged.
+
 ## 6. Design system decisions
 
 - **Tone.** Calm, precise, warm. The app is not a productivity dashboard.
@@ -998,7 +1049,7 @@ Decisions and deviations from §5.4:
 | 1 — Time format | `TimeFormat` setting, formatter, Appearance control, quiet-hours input, apply to all clock surfaces | `tawadu-core/settings.rs`, new `time.rs`/formatter, `ui/main.slint`, locales | Formatter table; old JSON loads; all times consistent; CI |
 | 2 — Places, Reminders & settings IA — **landed 2026-12-17** (see §5.8) | Remove iqamah steppers from Alerts; add Reminders helper/preview; two-pane settings IA; one save model; mosque editor clarity; migration/default mosque; home empty state | `main.rs`, `ui/main.slint`, `mosques.rs`, `scheduler.rs` copy, locales | No duplicate editable iqamah; migration tests; preview correct; settings tasks pass without help; visual gate — **automated + en/ar visual gate done; facilitated three-task session still open** |
 | 3 — Athkar session — **landed 2026-12-17** (see §5.9) | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `athkar_ui.rs`, `callbacks.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate — **automated + en/ar visual gate done (incl. home Today summary)** |
-| 4 — Sound master-detail | Dedicated Sound page, event list + detail, voice list, Default/chime semantics, event preview, fixed layout | `main.rs` audio callbacks, `ui/main.slint`, `types.slint`, locales | Selecting Default does not resize; preview matches event; iqamah chime label; athkar warning |
+| 4 — Sound master-detail — **landed 2026-12-17** (see §5.10) | Dedicated Sound page, event list + detail, voice list, Default/chime semantics, event preview, fixed layout | `settings_ui.rs` audio, `callbacks.rs` `wire_audio`, `debug_hooks.rs`, `ui/main.slint`, `types.slint`, locales | Selecting Default does not resize; preview matches event; iqamah chime label; athkar warning — **automated + en/ar visual gate done** |
 | 5 — Polish & release | RTL/a11y pass, copy review, performance checks, screenshots, README/roadmap update, v0.2.0 | docs, locales, packaging | Full gate; manual checklist; release notes |
 
 ### 7.2 Suggested sequence

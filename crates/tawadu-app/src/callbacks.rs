@@ -1422,21 +1422,12 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_pick_event_voice(move |kind: SharedString, id: SharedString| {
             let mut state = state.lock().unwrap();
-            let voice = state
-                .settings
-                .audio
-                .event_voices
-                .entry(kind.to_string())
-                .or_default();
-            voice.pack = if id.is_empty() {
-                None
-            } else {
-                Some(id.to_string())
-            };
+            set_event_voice(&mut state.settings.audio, &kind, &id);
             if let Some(ui) = weak.upgrade() {
                 state.changed();
                 apply_audio(&ui, &state);
-                ui.set_expanded_event(SharedString::new());
+                // No collapse / reflow: only the selected row and the detail's
+                // selection/warning change in place (§5.5).
             }
         });
     }
@@ -1522,6 +1513,115 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 ui.set_audio_message_ar(SharedString::new());
                 ui.set_audio_message_arg(SharedString::new());
                 ui.set_audio_message_ar_after(SharedString::new());
+            }
+        });
+    }
+
+    // ---- Sound page master-detail (Phase 6.5 phase 4) ----
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_open_sound(move || {
+            if let Some(ui) = weak.upgrade() {
+                let state = state.lock().unwrap();
+                ui.set_sound_show_packs(false);
+                ui.set_page("sound".into());
+                apply_audio(&ui, &state);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_sound_back(move || {
+            if let Some(ui) = weak.upgrade() {
+                // Back to Settings. The Sound content lives on its own page now,
+                // so the settings pane opens on Appearance (a real section).
+                ui.set_sound_show_packs(false);
+                ui.set_settings_section("appearance".into());
+                ui.set_page("settings".into());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_sound_select_event(move |kind: SharedString| {
+            if let Some(ui) = weak.upgrade() {
+                // Switching events stops a running preview — no stale audio
+                // labelled as a different event.
+                if ui.get_sound_previewing() {
+                    stop_playback(&ui, &state);
+                    ui.set_sound_previewing(false);
+                }
+                let state = state.lock().unwrap();
+                *state.sound_event.borrow_mut() = kind.to_string();
+                apply_audio(&ui, &state);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_sound_preview(move || {
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
+            let state = state.lock().unwrap();
+            let (Some(engine), Some(library)) = (&state.engine, &state.library) else {
+                return;
+            };
+            let kind = state.sound_event.borrow().clone();
+            let lib = library.lock().unwrap();
+            // The SAME resolution path the scheduler uses — a preview that
+            // differs from reality would be a lie (§5.5).
+            let Some(plan) = engine::plan_for_event(&kind, &state.settings.audio, lib.packs())
+            else {
+                ui.set_sound_previewing(false);
+                return;
+            };
+            let (label, label_ar) = state
+                .i18n
+                .tr_both("audio-preview", None)
+                .unwrap_or_else(|| ("Preview".to_string(), "معاينة".to_string()));
+            begin_playback(
+                &state.playback,
+                &state.playback_id,
+                (label, label_ar),
+                &plan,
+                lib.packs(),
+            );
+            engine.play(PlayRequest {
+                plan: plan.clone(),
+                volume: state.settings.athan_volume,
+                library_dir: lib.dir().to_path_buf(),
+                cache_dir: lib.cache_root().to_path_buf(),
+            });
+            ui.set_sound_previewing(true);
+            // Clear the Stop state when the probed length ends; unknown length
+            // → the user stops it (honest, same as the pack preview).
+            if let Some(ms) = preview_duration_ms(&plan, lib.packs()) {
+                let weak = weak.clone();
+                let expected = kind.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(ms + 300));
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = weak.upgrade() {
+                            if ui.get_sound_event() == expected.as_str() {
+                                ui.set_sound_previewing(false);
+                            }
+                        }
+                    });
+                });
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_sound_stop(move || {
+            if let Some(ui) = weak.upgrade() {
+                stop_playback(&ui, &state);
+                ui.set_sound_previewing(false);
             }
         });
     }

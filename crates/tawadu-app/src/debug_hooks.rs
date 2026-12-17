@@ -34,7 +34,6 @@ pub(crate) fn debug_view_override(ui: &MainWindow, state: &mut AppState) {
                     "notifications",
                     "calculation",
                     "appearance",
-                    "sound",
                 ]
                 .contains(&section)
                 {
@@ -112,6 +111,19 @@ pub(crate) fn debug_view_override(ui: &MainWindow, state: &mut AppState) {
                 worker.submit(String::new());
             }
             ui.set_page("city-picker".into());
+        }
+        "sound" => {
+            if let Ok(kind) = std::env::var("TAWADU_DEBUG_SOUND_EVENT") {
+                let kind = kind.trim();
+                if ["athan", "iqamah", "athkar", "chime"].contains(&kind) {
+                    *state.sound_event.borrow_mut() = kind.to_string();
+                }
+            }
+            ui.set_page("sound".into());
+            apply_audio(ui, state);
+            if std::env::var("TAWADU_DEBUG_SOUND_PACKS").is_ok() {
+                ui.set_sound_show_packs(true);
+            }
         }
         "credits" => {
             apply_credits(ui, state);

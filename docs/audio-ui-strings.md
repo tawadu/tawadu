@@ -223,6 +223,24 @@ one or two sentences.
 
 ---
 
+### 4.8 Sound page (Phase 6.5 phase 4: master-detail)
+
+The dedicated Sound page — event list, voice detail, playback, pack manager.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `sound-title` | Sound | الصوت | page header |
+| `sound-back` | Back | رجوع | returns to Settings / from the pack manager |
+| `sound-event-heading` | Event | الحدث | label above the event list |
+| `sound-voice` | Voice | الصوت | label above the voice list |
+| `sound-voice-default` | Default — pack default | الافتراضي — افتراضي الحزمة | the Default row for Adhan/Athkar/Chime |
+| `sound-built-in-chime` | Built-in chime | النغمة المدمجة | the Iqamah Default row (the actual floor) and resolved chime name |
+| `sound-no-athkar-clips` | This pack has no athkar clips. Choose a pack that does. | هذه الحزمة لا تحتوي على أذكار. اختر حزمة تحتوي عليها. | warning under the voice list |
+| `sound-help` | Default uses the pack's default for this event. The built-in chime is always available for Iqamah. | يستخدم الافتراضي افتراضي الحزمة لهذا الحدث. النغمة المدمجة متاحة دائمًا للإقامة. | detail footer |
+| `sound-what-plays` | What plays | ما يُشغَّل | label before the resolved voice name |
+| `sound-silent` | No pack set — this event will be silent | لم تُحدَّد حزمة — لن يُسمع شيء لهذا الحدث | resolved voice is None |
+| `sound-reset-mode` | Reset to pack default | إعادة وضع الحزمة الافتراضي | clears the per-event mode override |
+
 ## 5. Placeholder reference
 
 | Placeholder | Type | Value comes from | Rendered |

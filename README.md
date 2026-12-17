@@ -32,7 +32,7 @@ The design identity lives in [`design/`](design/) — see [`design/brand.md`](de
 - **Prayer times** — all major methods (incl. Umm al-Qura), Hanafi/Shafi Asr, high-latitude rules, per-prayer adjustments, DST-safe timezones. Honest `—` when the sun doesn't rise/set (polar night / midnight sun) — never a fabricated time.
 - **Countdown** — live `HH:MM:SS` to the next obligatory prayer, in the window and in the tray tooltip.
 - **Iqamah & Reminders** — mosque profiles are the only place iqamah offsets live (dedicated editor, name required, explicit active mosque, readable offset summaries, legacy-iqamah migration); Reminders say before or after ("Before adhan", "Iqamah") with a scheduler-derived next-reminders preview; Settings use a two-pane auto-save layout (no Save button, explicit Saving…/Saved status).
-- **Athan** — per-prayer voices, volume, fade, full/short/Fajr variants, plus a **voice-pack editor** (trim with a maximum length and a one-click Stop, fade, sequence, shuffle) and pack import/export.
+- **Athan** — a dedicated **Sound** page: pick a voice per event (Adhan, Iqamah, Athkar, Alert chime) from installed packs or the built-in chime, with a stable detail view (no layout jumps), event-aware Preview/Stop, master volume, a maximum-length trim, and voice-pack management (import, remove, attribution, pack preview).
 - **Athkar** — a calm one-dhikr-at-a-time session across morning, evening, after-prayer and sleep sets: a start screen with honest per-set progress, a large tap-to-count target that auto-advances, a quiet completion state, and the full list as a review view (132 categories in the bundled corpus).
 - **More** — Hijri calendar (dual Gregorian/Hijri numbering), Ramadan mode, themes (Plaster/Ink/Ramadan), and a headless CLI (`tawadu times`, `tawadu cities`).
 - **Honest by design** — missing translations fall back gracefully, broken audio shows "not available", a corrupt settings file falls back to defaults calmly, and a bad pack shows *why* it failed (never a generic error).
@@ -72,9 +72,9 @@ A quiet, warm, spacious identity — the mark abstracts the mihrab niche and the
 | Audio (packs, trim/fade/sequence/shuffle, import/export) | **built** |
 | Coverage (city picker, high-latitude honesty, Ramadan, calendar) | **built** |
 | i18n + RTL (Fluent en/ar, 321 keys per locale — full parity, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
-| Phase 6.5 clarity (immediate stop ✓, time format ✓, mosque editor ✓, reminder preview ✓, settings IA + one save model ✓, legacy iqamah migration ✓, athkar session ✓; sound master-detail next) | **in progress** — see [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md) |
+| Phase 6.5 clarity (immediate stop ✓, time format ✓, mosque editor ✓, reminder preview ✓, settings IA + one save model ✓, legacy iqamah migration ✓, athkar session ✓, sound master-detail ✓; polish & v0.2.0 next) | **in progress** — see [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md) |
 | Packaging (Windows installer + portable) | **released v0.1.2** — installer + portable zip in [Releases](../../releases/latest) |
-| Tests | 340 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green |
+| Tests | 345 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green |
 
 The plan of record — phases, pitfalls, known debt and open decisions — is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

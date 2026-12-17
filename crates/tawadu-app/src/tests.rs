@@ -349,11 +349,11 @@ mod behaviour_tests {
         let rows = event_voice_rows(en(), &packs, &audio);
         let iqamah = rows.iter().find(|r| r.kind.as_str() == "iqamah").unwrap();
         assert_eq!(iqamah.voice_id.as_str(), routing::BUILTIN_CHIME_ID);
-        let (chime_en, chime_ar) = en()
-            .tr_both("audio-event-chime", None)
-            .unwrap_or_else(|| ("Alert chime".to_string(), "نغمة التنبيه".to_string()));
-        assert_eq!(iqamah.voice_label.as_str(), chime_en);
-        assert_eq!(iqamah.voice_label_ar.as_str(), chime_ar);
+        let (builtin_en, builtin_ar) = en()
+            .tr_both("sound-built-in-chime", None)
+            .unwrap_or_else(|| ("Built-in chime".to_string(), "النغمة المدمجة".to_string()));
+        assert_eq!(iqamah.voice_label.as_str(), builtin_en);
+        assert_eq!(iqamah.voice_label_ar.as_str(), builtin_ar);
         assert!(iqamah.has_voice);
 
         // An explicit iqamah pack still wins over the built-in floor.
@@ -839,6 +839,7 @@ mod behaviour_tests {
                 anchor: Utc::now().date_naive(),
                 selected: None,
             }),
+            sound_event: std::cell::RefCell::new("athan".to_string()),
             i18n: i18n::I18n::load_or_empty(),
             athkar: std::cell::RefCell::new(AthkarUi {
                 ctx,
@@ -1461,5 +1462,155 @@ mod behaviour_tests {
         let morning = cards.iter().find(|c| c.key.as_str() == "morning").unwrap();
         assert!(!morning.complete && !morning.has_progress);
         assert_eq!(cards.iter().filter(|c| c.complete).count(), 1);
+    }
+
+    // ---- Phase 6.5 phase 4: sound master-detail ----
+
+    #[test]
+    fn sound_event_rows_mark_exactly_the_selected_event() {
+        let packs = [ui_pack("p", None, Some(1000))];
+        let audio = AudioSettings::default();
+        let rows = sound_event_rows(en(), &packs, &audio, "athkar");
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows.iter().filter(|r| r.selected).count(), 1);
+        assert!(
+            rows.iter()
+                .find(|r| r.kind.as_str() == "athkar")
+                .unwrap()
+                .selected
+        );
+        // Unknown selection → nothing selected (the page clamps to Adhan in apply_audio).
+        let rows = sound_event_rows(en(), &packs, &audio, "nope");
+        assert_eq!(rows.iter().filter(|r| r.selected).count(), 0);
+    }
+
+    #[test]
+    fn sound_voice_options_first_row_is_default_or_builtin_chime() {
+        let packs = [
+            ui_pack("a", Some("حزمة ألف"), Some(1000)),
+            ui_pack("b", None, Some(2000)),
+        ];
+        let audio = AudioSettings::default();
+
+        // Adhan: Default — pack default is first and selected.
+        let opts = sound_voice_options(en(), &packs, &audio, routing::EVENT_ATHAN);
+        assert_eq!(opts.len(), 3);
+        assert!(opts[0].is_default && opts[0].selected);
+        assert_eq!(opts[0].label.as_str(), "Default — pack default");
+        assert_eq!(opts[0].id.as_str(), "");
+        assert!(!opts[1].selected && !opts[2].selected);
+        assert_eq!(opts[1].detail.as_str(), "A Reciter");
+        assert_eq!(opts[1].label_ar.as_str(), "حزمة ألف");
+
+        // Iqamah: the first row IS the built-in chime and it is selected.
+        let opts = sound_voice_options(en(), &packs, &audio, routing::EVENT_IQAMAH);
+        assert!(opts[0].is_default && opts[0].selected);
+        assert_eq!(opts[0].label.as_str(), "Built-in chime");
+        assert_eq!(opts[0].label_ar.as_str(), "النغمة المدمجة");
+
+        // Explicit iqamah pack moves the selection (and only that row).
+        let mut audio = audio;
+        set_event_voice(&mut audio, routing::EVENT_IQAMAH, "b");
+        let opts = sound_voice_options(en(), &packs, &audio, routing::EVENT_IQAMAH);
+        assert!(!opts[0].selected);
+        assert!(opts.iter().find(|o| o.id.as_str() == "b").unwrap().selected);
+        assert_eq!(opts.iter().filter(|o| o.selected).count(), 1);
+
+        // A removed pack falls back to the Default row, honestly.
+        let mut audio = AudioSettings::default();
+        set_event_voice(&mut audio, routing::EVENT_ATHAN, "gone");
+        let opts = sound_voice_options(en(), &packs, &audio, routing::EVENT_ATHAN);
+        assert!(opts[0].selected, "removed pack → Default selected");
+        assert_eq!(opts.iter().filter(|o| o.selected).count(), 1);
+    }
+
+    #[test]
+    fn sound_warning_warns_only_when_athkar_has_no_clips() {
+        let packs = [ui_pack("p", None, Some(1000))]; // primary sequence only
+        let audio = AudioSettings::default();
+        // Athkar cannot be voiced by this pack → the honest warning.
+        assert!(routing::resolve_voice(routing::EVENT_ATHKAR, &audio, &packs).is_none());
+        assert_eq!(
+            sound_warning(en(), &packs, &audio, routing::EVENT_ATHKAR),
+            "This pack has no athkar clips. Choose a pack that does."
+        );
+        assert!(sound_resolved_voice(en(), &packs, &audio, routing::EVENT_ATHKAR).2);
+        // Other events are not warned about athkar clips.
+        assert_eq!(
+            sound_warning(en(), &packs, &audio, routing::EVENT_ATHAN),
+            ""
+        );
+        // No packs at all is the empty state, not the no-clips warning.
+        let none: [InstalledPack; 0] = [];
+        assert_eq!(
+            sound_warning(en(), &none, &audio, routing::EVENT_ATHKAR),
+            ""
+        );
+        let (label, _, silent) = sound_resolved_voice(en(), &none, &audio, routing::EVENT_ATHKAR);
+        assert!(silent && label.is_empty());
+    }
+
+    #[test]
+    fn selecting_default_never_touches_volume_trim_or_mode() {
+        let mut audio = AudioSettings {
+            athan_stop_after_s: 30,
+            ..AudioSettings::default()
+        };
+        set_event_voice(&mut audio, routing::EVENT_ATHAN, "p");
+        audio
+            .event_voices
+            .get_mut(routing::EVENT_ATHAN)
+            .unwrap()
+            .mode_override = Some(PlaybackMode::Shuffle);
+        let before_trim = audio.athan_stop_after_s;
+        let before_mode = audio
+            .event_voices
+            .get(routing::EVENT_ATHAN)
+            .unwrap()
+            .mode_override;
+
+        // Pick Default (empty id).
+        set_event_voice(&mut audio, routing::EVENT_ATHAN, "");
+        assert_eq!(
+            audio.event_voices.get(routing::EVENT_ATHAN).unwrap().pack,
+            None
+        );
+        assert_eq!(audio.athan_stop_after_s, before_trim, "trim unchanged");
+        assert_eq!(
+            audio
+                .event_voices
+                .get(routing::EVENT_ATHAN)
+                .unwrap()
+                .mode_override,
+            before_mode,
+            "mode override unchanged"
+        );
+        assert!(routing::has_mode_override(routing::EVENT_ATHAN, &audio));
+
+        // Selecting a pack likewise leaves trim/mode alone.
+        set_event_voice(&mut audio, routing::EVENT_ATHAN, "other");
+        assert_eq!(audio.athan_stop_after_s, before_trim);
+        assert_eq!(
+            audio
+                .event_voices
+                .get(routing::EVENT_ATHAN)
+                .unwrap()
+                .mode_override,
+            before_mode
+        );
+    }
+
+    #[test]
+    fn resolved_voice_names_the_builtin_chime_and_the_pack() {
+        let packs = [ui_pack("p", Some("حزمة"), Some(1000))];
+        let audio = AudioSettings::default();
+        let (label, _, silent) = sound_resolved_voice(en(), &packs, &audio, routing::EVENT_IQAMAH);
+        assert!(!silent);
+        assert_eq!(label, "Built-in chime");
+        let (label, label_ar, silent) =
+            sound_resolved_voice(en(), &packs, &audio, routing::EVENT_ATHAN);
+        assert!(!silent);
+        assert_eq!(label, "p");
+        assert_eq!(label_ar, "حزمة");
     }
 }

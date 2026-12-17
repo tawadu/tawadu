@@ -24,7 +24,7 @@ it beautiful and widely available.
   en/ar Fluent with RTL, live tick, persisted settings.
 - **CI** — fmt, clippy `-D warnings` and tests on ubuntu / windows / macOS.
 - **Brand** — logo, style guide, themes, banners (`design/`).
-- **340 tests** (138 core + 108 audio + 94 app incl. tray lifecycle and i18n wiring), including a
+- **345 tests** (138 core + 108 audio + 99 app incl. tray lifecycle and i18n wiring), including a
   polar-day case, a far-east
   UTC-anchoring case, a sleep/wake sweep proving the athan is not dropped, and
   proof that a corrupt settings blob is *not* mistaken for a fresh install.
@@ -185,7 +185,7 @@ the Arabic UI is verified on real machines.
 
 **Status: P0 + Phase 1 landed (`ff4f757`, 2026-12-09); Phase 2 landed
 (2026-12-17); Phase 3 (athkar session) landed 2026-12-17 (see §5.9 of the
-plan).** Phase 2 delivers the two-pane settings IA (Location, Mosques,
+plan); Phase 4 (Sound master-detail) landed 2026-12-17 (see §5.10).** Phase 2 delivers the two-pane settings IA (Location, Mosques,
 Reminders, Notifications, Calculation, Appearance, Audio, Credits), one
 auto-save model (no Save button; footer shows Saving… / Saved / Couldn't save,
 Done flushes), Mosques as the only owner of iqamah offsets, a dedicated modal
@@ -201,8 +201,11 @@ ignored), a calm completion state, a two-step reset confirm, and the old list
 as a Review view; core gained `ordered_items` / `next_incomplete` /
 `context_progress`; the home card is now the "Today" summary (four context
 rows + `N of 4 sets complete`); en/ar captures in `screenshots/phase6-5/`.
-**Next:** Phase 4 — sound master-detail;
-Phase 5 — polish + v0.2.0.
+Phase 4 gives Sound its own page: event list + fixed-size detail (only the
+voice list scrolls), Default vs Built-in chime semantics, athkar no-clips
+warning, mode chips + reset, event-aware Preview/Stop, playback card (volume
++ trim), and a packs sub-view; no reflow on selection.
+**Next:** Phase 5 — polish + v0.2.0.
 
 A focused desktop UX pass before mobile: stop the athan immediately with one
 action, make Add Mosque actually work and be visible, remove duplicate iqamah
@@ -284,7 +287,8 @@ Phase 6B (i18n/RTL) passed the Windows visual gate. Packaging released v0.1.2.
 3. ~~**Phase 6.5 Phase 3**~~ — **landed** (athkar session: start screen,
    auto-advance, completion, reset confirm, review; core session helpers;
    home "Today" summary; en/ar captures).
-4. **Phase 6.5 Phase 4** — sound master-detail (layout-stability is the point).
+4. ~~**Phase 6.5 Phase 4**~~ — **landed** (dedicated Sound page, master-detail,
+   no reflow, event-aware preview, packs sub-view; en/ar captures).
 5. **Phase 6.5 Phase 5** — RTL/a11y pass, copy review, screenshots, v0.2.0.
 5. **T4 first-run + about/licences page** (Phase 6 task 6) — still open.
 6. Remaining perf budgets (idle CPU, memory, cold start, athan latency) — gap #9.

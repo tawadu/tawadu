@@ -554,7 +554,7 @@ mod parity {
     const MANIFEST: &str = include_str!("../../../locales/manifest.json");
 
     /// Total active keys (310 doc keys − 1 retired).
-    const ACTIVE_KEY_COUNT: usize = 332;
+    const ACTIVE_KEY_COUNT: usize = 343;
 
     fn parse_all() -> Vec<(Locale, ast::Resource<&'static str>)> {
         CATALOGS

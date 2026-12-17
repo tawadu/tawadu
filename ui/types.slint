@@ -89,6 +89,28 @@ export struct EventVoiceRow {
     has-voice: bool,       // false = honest empty state (غير محدد)
 }
 
+// ---- Sound page (Phase 6.5 phase 4: master-detail) ----
+
+export struct SoundEventRow {
+    kind: string,            // "athan" | "iqamah" | "athkar" | "chime"
+    label: string,           // localized event name
+    voice-label: string,     // current voice (Latin run / EN)
+    voice-label-ar: string,  // Arabic run when the pack has one
+    mode: string,            // effective mode: "sequential" | "shuffle"
+    selected: bool,          // the event shown in the detail column
+    has-voice: bool,         // false = honest empty state (not set)
+}
+
+export struct SoundVoiceOption {
+    id: string,              // "" = Default / built-in floor, or a pack id
+    label: string,
+    label-ar: string,
+    detail: string,          // reciter (Latin run)
+    detail-ar: string,       // Arabic reciter when the pack has one
+    selected: bool,
+    is-default: bool,        // the first row (Default, or Built-in chime for Iqamah)
+}
+
 export struct CreditPack {
     name: string,
     name-ar: string,

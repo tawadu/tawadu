@@ -147,6 +147,9 @@ pub(crate) struct AppState {
     pub(crate) ramadan_confirm: std::cell::RefCell<u8>,
     /// Calendar view state (Phase 5): the viewed month + selected day.
     pub(crate) calendar: std::cell::RefCell<CalendarUi>,
+    /// Sound page: the event whose detail is shown (Phase 6.5 phase 4).
+    /// UI selection only — never persisted; defaults to Adhan.
+    pub(crate) sound_event: std::cell::RefCell<String>,
     /// Phase 6A: the i18n service (real `fluent` crate). Follows
     /// `settings.language`; `tr` returns None on any failure so the UI can
     /// show an honest fallback. Replacing the hardcoded `main.slint` strings

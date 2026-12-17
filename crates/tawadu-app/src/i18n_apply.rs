@@ -72,6 +72,39 @@ pub(crate) fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("athkar-error-corpus-missing-body", None) {
         g.set_athkar_error_corpus_missing_body(s.into());
     }
+    if let Some(s) = state.i18n.tr("sound-title", None) {
+        g.set_sound_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-back", None) {
+        g.set_sound_back(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-event-heading", None) {
+        g.set_sound_event_heading(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-voice", None) {
+        g.set_sound_voice(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-voice-default", None) {
+        g.set_sound_voice_default(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-built-in-chime", None) {
+        g.set_sound_built_in_chime(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-no-athkar-clips", None) {
+        g.set_sound_no_athkar_clips(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-help", None) {
+        g.set_sound_help(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-what-plays", None) {
+        g.set_sound_what_plays(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-silent", None) {
+        g.set_sound_silent(s.into());
+    }
+    if let Some(s) = state.i18n.tr("sound-reset-mode", None) {
+        g.set_sound_reset_mode(s.into());
+    }
     if let Some(s) = state.i18n.tr("audio-add-pack", None) {
         g.set_audio_add_pack(s.into());
     }

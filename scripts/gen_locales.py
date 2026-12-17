@@ -100,7 +100,7 @@ def module_for(key: str) -> str:
     """Plan §2: group by family; do not rename on migration."""
     if key.startswith("credits-"):
         return "credits"
-    if key.startswith("audio-"):
+    if key.startswith("audio-") or key.startswith("sound-"):
         return "audio"
     if key.startswith("athkar-"):
         return "athkar"
