@@ -110,7 +110,7 @@ cargo test --workspace
   (`.github/workflows/ci.yml`); the tray lifecycle test launches the real GUI
   binary, so on Linux it runs under xvfb with a stub SNI watcher.
 - Baseline (kept in sync with the count printed by `cargo test --workspace`):
-  **330 tests** (133 core + 108 audio + 89 app incl. 1 tray lifecycle + i18n wiring).
+  **339 tests** (138 core + 108 audio + 93 app incl. 1 tray lifecycle + i18n wiring).
 
 **Windows pitfalls**
 
@@ -127,9 +127,9 @@ cargo test --workspace
 ## 4. How a change is done here
 
 1. **Pick the task from the plan**, not from your imagination. Current work is
-   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1): after Phase 2 landed, the
-   queue is **Phase 3 — athkar session**, then Phase 4 — sound master-detail,
-   then Phase 5 — polish & release (v0.2.0).
+   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1): Phases 1–3 are landed,
+   the queue is **Phase 4 — sound master-detail**, then Phase 5 — polish &
+   release (v0.2.0).
 2. **Write the pure logic in core first with tests** (RED → GREEN). Each plan
    phase lists its required tests in §8.1 and the acceptance in §5.x.
 3. **Then the app wiring**: state (`state.rs`) → callback(s) (`callbacks.rs`)

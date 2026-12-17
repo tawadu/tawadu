@@ -1,8 +1,8 @@
 # Tawadu — Phase 6.5: clarity, calm athkar, and one source of truth
 
 **Status:** revision 2 proposal — P0 + Phase 1 landed (`ff4f757`, 2026-12-09);
-Phase 2 landed (2026-12-17, see §5.8). Phases 3–5 (athkar session, sound
-master-detail, polish/release) are next.
+Phase 2 landed (2026-12-17, see §5.8); Phase 3 landed (2026-12-17, see §5.9).
+Phase 4 (sound master-detail) and Phase 5 (polish/release) are next.
 **Scope:** desktop (Windows first; macOS/Linux inherit). No new runtime dependencies,
 no account, no network, no schema-breaking migration.
 **Goal:** make the app explain itself. The user should not have to guess what an
@@ -903,6 +903,50 @@ Decisions and deviations from §5.1, §5.2 and §5.7:
 
 ---
 
+### 5.9 Phase 3 implementation notes (as landed, 2026-12-17)
+
+Decisions and deviations from §5.4:
+
+- **The session's current item is never stored.** It is always
+  `athkar::next_incomplete(corpus, ctx, done)` over the persisted day progress
+  (`ordered_items` gives the corpus order). A restart resumes at the first
+  incomplete dhikr honestly and there is no index to desynchronise.
+- **Core additions:** `ordered_items`, `next_incomplete`, `ContextProgress`
+  (+ `ContextProgress::fraction`) and `context_progress` in
+  `tawadu-core/src/athkar.rs` — one source for items/repeats/completion, used by
+  the start cards, the session header, the completion state and the home card.
+- **Auto-advance** is a brief Done state: the final repeat sets
+  `just_completed` + `advance_at = now + 400 ms`; taps during that window are
+  ignored (`athkar_record_repeat` returns false — this is what prevents a rapid
+  double-tap from skipping the next item). The 1 s tick clears the state, so
+  the next item appears within ~1 s. The last item completing the context moves
+  straight to the Complete screen (no Done delay).
+- **Screens:** `Start` (four stacked context cards: label, timing, `items ·
+  reps` progress, thin bar, Start / Continue / Review action, plus "Browse
+  all"), `Session` (fixed-height scrollable dhikr card so a long sleep dhikr
+  never pushes the counter off-screen; 78 px counter target; Auto chip un-pins;
+  Reset opens the inline confirm), `Complete` (heading, counts, "You have
+  completed this set.", Done / Review), `Review` (the old list with context
+  chips, never the default).
+- **Deviation from the wireframe:** the start cards are four stacked rows, not
+  a 2×2 grid — it fits 980×620 without clipping and reads calmly; the 2×2 grid
+  is not needed for four items.
+- **Reset is two-step:** the header Reset (Session/Review) only shows the
+  inline confirm (`athkar_reset_confirm`); `athkar-reset-yes` performs
+  `reset_athkar_context` for the current context/day and returns a Complete
+  screen to the Session; `athkar-reset-no` cancels. No silent reset.
+- **No new schema or settings fields.** Day-scoped progress is the existing
+  athkar table; morning/evening remain independent because each loads its own
+  context map (`morning_completion_does_not_complete_or_start_evening` test).
+- **QA knobs:** `TAWADU_DEBUG_ATHKAR_CTX` and `TAWADU_DEBUG_ATHKAR_SCREEN`
+  (start/session/complete/review) under `TAWADU_DEBUG_VIEW=athkar`; the
+  Complete capture fills an in-memory-only done map so it reads honestly
+  (never persisted). Captures: `screenshots/phase6-5/athkar-*.png`.
+- **Still open from §5.4:** the home card is still the single current-context
+  card (the 2×2 "Today" summary was not built); a played-through manual session
+  with real clicks/audio is still a human check (the state transitions are
+  covered by unit tests, the layout by the captures).
+
 ## 6. Design system decisions
 
 - **Tone.** Calm, precise, warm. The app is not a productivity dashboard.
@@ -947,7 +991,7 @@ Decisions and deviations from §5.1, §5.2 and §5.7:
 | 0 — Decide | Confirm defaults: 24h default, 0 = off, keep "Mosques" name, dedicated Sound page, no per-prayer offsets in v1, auto-save vs explicit save | — | Written decisions; no code |
 | 1 — Time format | `TimeFormat` setting, formatter, Appearance control, quiet-hours input, apply to all clock surfaces | `tawadu-core/settings.rs`, new `time.rs`/formatter, `ui/main.slint`, locales | Formatter table; old JSON loads; all times consistent; CI |
 | 2 — Places, Reminders & settings IA — **landed 2026-12-17** (see §5.8) | Remove iqamah steppers from Alerts; add Reminders helper/preview; two-pane settings IA; one save model; mosque editor clarity; migration/default mosque; home empty state | `main.rs`, `ui/main.slint`, `mosques.rs`, `scheduler.rs` copy, locales | No duplicate editable iqamah; migration tests; preview correct; settings tasks pass without help; visual gate — **automated + en/ar visual gate done; facilitated three-task session still open** |
-| 3 — Athkar session | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `main.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate |
+| 3 — Athkar session — **landed 2026-12-17** (see §5.9) | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `athkar_ui.rs`, `callbacks.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate — **automated + en/ar visual gate done; home 2×2 summary still open** |
 | 4 — Sound master-detail | Dedicated Sound page, event list + detail, voice list, Default/chime semantics, event preview, fixed layout | `main.rs` audio callbacks, `ui/main.slint`, `types.slint`, locales | Selecting Default does not resize; preview matches event; iqamah chime label; athkar warning |
 | 5 — Polish & release | RTL/a11y pass, copy review, performance checks, screenshots, README/roadmap update, v0.2.0 | docs, locales, packaging | Full gate; manual checklist; release notes |
 

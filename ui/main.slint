@@ -38,7 +38,24 @@ export global Palette {
 // key id. `rtl` mirrors the layout: Arabic reads right-to-left.
 export global AppI18n {
     in property <bool> rtl: false;
+    in property <string> athkar-back: "Back";
+    in property <string> athkar-complete-body: "You have completed this set.";
+    in property <string> athkar-complete-title: "Athkar complete";
+    in property <string> athkar-continue-action: "Continue";
+    in property <string> athkar-done-action: "Done";
+    in property <string> athkar-reset-body: "The count will return to zero.";
+    in property <string> athkar-reset-title: "Reset the counter?";
+    in property <string> athkar-review-action: "Review";
+    in property <string> athkar-review-all: "Browse all";
+    in property <string> athkar-start-action: "Start";
+    in property <string> athkar-start-body: "Progress is saved for today.";
+    in property <string> athkar-start-title: "Choose a set";
+    in property <string> athkar-tap-to-count: "Tap to count";
     in property <string> athkar-auto-label: "Auto";
+    in property <string> athkar-empty-title: "No athkar in this context";
+    in property <string> athkar-empty-body: "This context has no entries yet. Choose another context.";
+    in property <string> athkar-error-corpus-missing-title: "Athkar corpus not found";
+    in property <string> athkar-error-corpus-missing-body: "The app could not read the athkar corpus. Reinstall the app or restore the corpus file, then try again.";
     in property <string> athkar-corpus-licence: "Licence";
     in property <string> athkar-heading: "Athkar";
     in property <string> athkar-reset: "Reset";
@@ -418,6 +435,26 @@ component Stepper inherits HorizontalLayout {
 }
 
 // A button.
+component AutoChip inherits Rectangle {
+    // "Auto" follows the prayer window again (un-pins the chosen set).
+    in property <bool> on: false;
+    callback picked();
+    height: 30px;
+    width: auto-chip-label.preferred-width + 20px;
+    border-radius: 15px;
+    background: on ? Palette.accent : Palette.surface;
+    border-color: Palette.border;
+    border-width: 1px;
+    auto-chip-label := Text {
+        text: AppI18n.athkar-auto-label;
+        font-size: 12px;
+        color: on ? Palette.accent-ink : Palette.ink;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { clicked => { root.picked(); } }
+}
+
 component Action inherits Rectangle {
     in property <string> label;
     in property <bool> primary;
@@ -1018,6 +1055,17 @@ export component MainWindow inherits Window {
     in property <string> athkar_context_key;
     in property <[AthkarItemView]> athkar_items;
     in property <[ContextChip]> athkar_contexts;
+    // ---- Phase 6.5 phase 3: athkar session ----
+    in property <string> athkar_screen;          // "start" | "session" | "complete" | "review"
+    in property <AthkarItemView> athkar_current; // the one dhikr shown in the session
+    in property <string> athkar_item_position;   // "Item 3 of 24"
+    in property <string> athkar_reps_progress;   // "96 / 354"
+    in property <float> athkar_percent;          // 0.0..=1.0 repeats done
+    in property <bool> athkar_just_completed;    // the brief Done state
+    in property <bool> athkar_reset_confirm;     // two-step reset confirm showing
+    in property <string> athkar_complete_heading;// "Morning athkar complete"
+    in property <string> athkar_complete_counts; // "24 of 24 · 354 of 354"
+    in property <bool> athkar_has_corpus;
     in property <[Row]> rows;
 
     // ---- settings ----
@@ -1209,6 +1257,13 @@ export component MainWindow inherits Window {
     callback athkar-follow-window();
     callback athkar-repeat(int, int);
     callback athkar-reset();
+    callback athkar-start(string);
+    callback athkar-review();
+    callback athkar-review-all();
+    callback athkar-back();
+    callback athkar-done();
+    callback athkar-reset-yes();
+    callback athkar-reset-no();
 
     VerticalLayout {
         padding: 24px;
@@ -3201,189 +3256,359 @@ export component MainWindow inherits Window {
             }
         }
 
-        // ---- athkar (Phase 4: real corpus, real progress, RTL primary) ----
-        if (page == "athkar") : Flickable {
-            VerticalLayout {
+        // ---- athkar (Phase 6.5 phase 3: start screen, one-item session, completion, review) ----
+        if (page == "athkar") : Rectangle {
+            if (!athkar_has_corpus) : VerticalLayout {
                 padding: 24px;
-                spacing: 16px;
-                if (!AppI18n.rtl) : HorizontalLayout {                    spacing: 12px;
+                spacing: 12px;
+                HorizontalLayout {
                     Action { label: AppI18n.phase5-settings-close; primary: false; triggered => { close-athkar(); } }
+                    Text { text: AppI18n.athkar-heading; font-size: 20px; font-weight: 600; color: Palette.ink; vertical-alignment: center; }
+                }
+                Text { text: AppI18n.athkar-error-corpus-missing-title; font-size: 16px; font-weight: 600; color: Palette.ink; }
+                Text { text: AppI18n.athkar-error-corpus-missing-body; font-size: 13px; color: Palette.ink-muted; wrap: word-wrap; }
+            }
+            if (athkar_has_corpus) : VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+
+                // ---- shared header: Back (or Close on the start screen) ----
+                if (!AppI18n.rtl) : HorizontalLayout {
+                    spacing: 12px;
+                    Action {
+                        label: athkar_screen == "start" ? AppI18n.phase5-settings-close : AppI18n.athkar-back;
+                        primary: false;
+                        triggered => {
+                            if (athkar_screen == "start") { close-athkar(); } else { athkar-back(); }
+                        }
+                    }
                     Text {
-                        text: athkar_label;
+                        text: athkar_screen == "start" ? AppI18n.athkar-heading : athkar_label;
                         font-size: 20px;
                         font-weight: 600;
                         color: Palette.ink;
                         vertical-alignment: center;
                     }
-                    Text {
-                        text: athkar_progress;
-                        font-size: 14px;
-                        color: Palette.accent;
-                        vertical-alignment: center;
-                        horizontal-alignment: end;
+                    Rectangle { }
+                    if (athkar_screen == "session") : AutoChip { on: athkar_auto; picked => { athkar-follow-window(); } }
+                    if (athkar_screen != "start" && athkar_screen != "complete") : Action {
+                        label: AppI18n.athkar-reset;
+                        primary: false;
+                        triggered => { athkar-reset(); }
                     }
-
-                }                if (AppI18n.rtl) : HorizontalLayout {                    spacing: 12px;
-                    Text {
-                        text: athkar_progress;
-                        font-size: 14px;
-                        color: Palette.accent;
-                        vertical-alignment: center;
-                        horizontal-alignment: end;
+                }
+                if (AppI18n.rtl) : HorizontalLayout {
+                    spacing: 12px;
+                    if (athkar_screen != "start" && athkar_screen != "complete") : Action {
+                        label: AppI18n.athkar-reset;
+                        primary: false;
+                        triggered => { athkar-reset(); }
                     }
+                    if (athkar_screen == "session") : AutoChip { on: athkar_auto; picked => { athkar-follow-window(); } }
+                    Rectangle { }
                     Text {
-                        text: athkar_label;
+                        text: athkar_screen == "start" ? AppI18n.athkar-heading : athkar_label;
                         font-size: 20px;
                         font-weight: 600;
                         color: Palette.ink;
                         vertical-alignment: center;
                     }
-                    Action { label: AppI18n.phase5-settings-close; primary: false; triggered => { close-athkar(); } }
-
+                    Action {
+                        label: athkar_screen == "start" ? AppI18n.phase5-settings-close : AppI18n.athkar-back;
+                        primary: false;
+                        triggered => {
+                            if (athkar_screen == "start") { close-athkar(); } else { athkar-back(); }
+                        }
+                    }
                 }
-                if (!AppI18n.rtl) : HorizontalLayout {                    spacing: 8px;
-                    // Auto: follow the prayer-window context again.
-                    Rectangle {
-                        height: 30px;
-                        width: auto-label.preferred-width + 20px;
-                        border-radius: 15px;
-                        background: athkar_auto ? Palette.accent : Palette.surface;
-                        border-color: Palette.border;
-                        border-width: 1px;
-                        auto-label := Text {
-                            text: AppI18n.athkar-auto-label;
-                            font-size: 12px;
-                            color: athkar_auto ? Palette.surface : Palette.ink;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        TouchArea { clicked => { athkar-follow-window(); } }
-                    }
-                    for chip in athkar_contexts: Rectangle {
-                        height: 30px;
-                        width: chip-label.preferred-width + 20px;
-                        border-radius: 15px;
-                        background: chip.active ? Palette.accent : Palette.surface;
-                        border-color: Palette.border;
-                        border-width: 1px;
-                        chip-label := Text {
-                            text: chip.label;
-                            font-size: 12px;
-                            color: chip.active ? Palette.surface : Palette.ink;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        TouchArea { clicked => { athkar-switch-context(chip.key); } }
-                    }
 
-                }                if (AppI18n.rtl) : HorizontalLayout {                    spacing: 8px;
-                    // Auto: follow the prayer-window context again.
-                    for chip in athkar_contexts: Rectangle {
-                        height: 30px;
-                        width: chip-label-rtl.preferred-width + 20px;
-                        border-radius: 15px;
-                        background: chip.active ? Palette.accent : Palette.surface;
-                        border-color: Palette.border;
-                        border-width: 1px;
-                        chip-label-rtl := Text {
-                            text: chip.label;
-                            font-size: 12px;
-                            color: chip.active ? Palette.surface : Palette.ink;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        TouchArea { clicked => { athkar-switch-context(chip.key); } }
-                    }
-                    Rectangle {
-                        height: 30px;
-                        width: auto-label-rtl.preferred-width + 20px;
-                        border-radius: 15px;
-                        background: athkar_auto ? Palette.accent : Palette.surface;
-                        border-color: Palette.border;
-                        border-width: 1px;
-                        auto-label-rtl := Text {
-                            text: AppI18n.athkar-auto-label;
-                            font-size: 12px;
-                            color: athkar_auto ? Palette.surface : Palette.ink;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        TouchArea { clicked => { athkar-follow-window(); } }
-                    }
-
-                }
-                Action { label: AppI18n.athkar-reset; primary: false; triggered => { athkar-reset(); } }
-                for item in athkar_items: Rectangle {
-                    background: Palette.surface;
-                    border-color: item.complete ? Palette.accent : Palette.border;
+                // ---- two-step reset confirm (inline, never silent) ----
+                if (athkar_reset_confirm && athkar_screen != "complete") : Rectangle {
+                    background: Palette.surface-secondary;
+                    border-color: Palette.border;
                     border-width: 1px;
                     border-radius: Palette.radius;
                     VerticalLayout {
-                        padding: 16px;
+                        padding: 12px;
                         spacing: 8px;
-                        Text {
-                            text: item.arabic;
-                            font-size: 18px;
-                            color: Palette.ink;
-                            horizontal-alignment: end;
-                            wrap: word-wrap;
+                        Text { text: AppI18n.athkar-reset-title; font-size: 14px; font-weight: 600; color: Palette.ink; }
+                        Text { text: AppI18n.athkar-reset-body; font-size: 12px; color: Palette.ink-muted; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Action { label: AppI18n.athkar-reset; primary: true; triggered => { athkar-reset-yes(); } }
+                            Action { label: AppI18n.phase5-cancel; primary: false; triggered => { athkar-reset-no(); } }
                         }
-                        if (item.translation != "") : Text {
-                            text: item.translation;
-                            font-size: 12px;
-                            color: Palette.ink-muted;
-                            wrap: word-wrap;
-                        }
-                        if (item.transliteration != "") : Text {
-                            text: item.transliteration;
-                            font-size: 12px;
-                            color: Palette.ink-muted;
-                            wrap: word-wrap;
-                        }
-                        if (!AppI18n.rtl) : HorizontalLayout {                            spacing: 8px;
-                            Text {
-                                text: item.reference;
-                                font-size: 10px;
-                                color: Palette.ink-muted;
-                                vertical-alignment: center;
+                    }
+                }
+
+                // ---- START: choose a set ----
+                if (athkar_screen == "start") : VerticalLayout {
+                    spacing: 10px;
+                    Text { text: AppI18n.athkar-start-title; font-size: 17px; font-weight: 600; color: Palette.ink; }
+                    Text { text: AppI18n.athkar-start-body; font-size: 12px; color: Palette.ink-muted; }
+                    for chip in athkar_contexts : Rectangle {
+                        background: Palette.surface;
+                        border-color: chip.active ? Palette.accent : Palette.border;
+                        border-width: 1px;
+                        border-radius: Palette.radius;
+                        height: 70px;
+                        HorizontalLayout {
+                            padding: 10px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: start;
+                                spacing: 4px;
+                                Text { text: chip.label; font-size: 15px; font-weight: 600; color: Palette.ink; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text { text: chip.timing; font-size: 11px; color: Palette.ink-muted; }
+                                    Text { text: chip.progress; font-size: 11px; color: chip.complete ? Palette.accent : Palette.ink-muted; }
+                                }
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: 2px;
+                                    background: Palette.border;
+                                    Rectangle {
+                                        height: parent.height;
+                                        width: parent.width * chip.percent;
+                                        border-radius: 2px;
+                                        background: Palette.accent;
+                                    }
+                                }
                             }
-                            Rectangle {
-                                height: 30px;
-                                width: 70px;
-                                border-radius: 15px;
-                                background: item.complete ? Palette.accent : Palette.surface-secondary;
+                            Rectangle { }
+                            Action {
+                                label: chip.complete ? AppI18n.athkar-review-action : (chip.has-progress ? AppI18n.athkar-continue-action : AppI18n.athkar-start-action);
+                                primary: !chip.complete;
+                                triggered => { athkar-start(chip.key); }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Action { label: AppI18n.athkar-review-all; primary: false; triggered => { athkar-review-all(); } }
+                    }
+                }
+
+                // ---- SESSION: one dhikr at a time ----
+                if (athkar_screen == "session") : VerticalLayout {
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: athkar_item_position; font-size: 12px; color: Palette.ink-muted; }
+                        Rectangle { }
+                        Text { text: athkar_reps_progress; font-size: 12px; color: Palette.accent; }
+                    }
+                    Rectangle {
+                        height: 4px;
+                        border-radius: 2px;
+                        background: Palette.border;
+                        Rectangle {
+                            height: parent.height;
+                            width: parent.width * athkar_percent;
+                            border-radius: 2px;
+                            background: Palette.accent;
+                        }
+                    }
+                    // Fixed-height card: a long dhikr (some sleep athkar are
+                    // whole paragraphs) scrolls INSIDE the card so the counter
+                    // and Review never fall below the fold.
+                    Rectangle {
+                        height: 232px;
+                        background: Palette.surface;
+                        border-color: athkar_current.complete ? Palette.accent : Palette.border;
+                        border-width: 1px;
+                        border-radius: Palette.radius;
+                        Flickable {
+                            VerticalLayout {
+                                padding: 18px;
+                                spacing: 8px;
                                 Text {
-                                    text: item.complete ? "✓" : item.counter;
+                                    text: athkar_current.arabic;
+                                    font-family: "Amiri";
+                                    font-size: 26px;
+                                    color: Palette.ink;
+                                    horizontal-alignment: AppI18n.rtl ? right : center;
+                                    wrap: word-wrap;
+                                }
+                                if (athkar_current.translation != "") : Text {
+                                    text: athkar_current.translation;
+                                    font-size: 14px;
+                                    color: Palette.ink-muted;
+                                    horizontal-alignment: AppI18n.rtl ? right : left;
+                                    wrap: word-wrap;
+                                }
+                                if (athkar_current.transliteration != "") : Text {
+                                    text: athkar_current.transliteration;
                                     font-size: 12px;
-                                    color: item.complete ? Palette.surface : Palette.ink;
+                                    color: Palette.ink-muted;
+                                    horizontal-alignment: AppI18n.rtl ? right : left;
+                                    wrap: word-wrap;
+                                }
+                                Text { text: athkar_current.reference; font-size: 10px; color: Palette.ink-muted; }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        Rectangle { }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            Rectangle {
+                                width: 78px;
+                                height: 78px;
+                                border-radius: 39px;
+                                background: athkar_just_completed ? Palette.accent : Palette.accent-soft;
+                                border-color: Palette.accent;
+                                border-width: 1px;
+                                Text {
+                                    text: athkar_current.counter;
+                                    font-size: 22px;
+                                    font-weight: 600;
+                                    color: athkar_just_completed ? Palette.accent-ink : Palette.ink;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
-                                TouchArea { clicked => { athkar-repeat(item.category, item.item-id); } }
+                                TouchArea { clicked => { athkar-repeat(athkar_current.category, athkar_current.item-id); } }
                             }
+                            Text {
+                                text: athkar_just_completed ? "✓" : AppI18n.athkar-tap-to-count;
+                                font-size: 11px;
+                                color: Palette.ink-muted;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        Rectangle { }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle { }
+                        Action { label: AppI18n.athkar-review-action; primary: false; triggered => { athkar-review(); } }
+                        Rectangle { }
+                    }
+                }
 
-                        }                        if (AppI18n.rtl) : HorizontalLayout {                            spacing: 8px;
-                            Rectangle {
-                                height: 30px;
-                                width: 70px;
-                                border-radius: 15px;
-                                background: item.complete ? Palette.accent : Palette.surface-secondary;
-                                Text {
-                                    text: item.complete ? "✓" : item.counter;
-                                    font-size: 12px;
-                                    color: item.complete ? Palette.surface : Palette.ink;
+                // ---- COMPLETE: calm, honest, no confetti ----
+                if (athkar_screen == "complete") : VerticalLayout {
+                    spacing: 12px;
+                    Rectangle { height: 24px; }
+                    Text {
+                        text: "✓";
+                        font-size: 40px;
+                        color: Palette.accent;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: athkar_complete_heading;
+                        font-size: 22px;
+                        font-weight: 600;
+                        color: Palette.ink;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: athkar_complete_counts;
+                        font-size: 14px;
+                        color: Palette.accent;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: AppI18n.athkar-complete-body;
+                        font-size: 13px;
+                        color: Palette.ink-muted;
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle { }
+                        Action { label: AppI18n.athkar-done-action; primary: true; triggered => { athkar-done(); } }
+                        Action { label: AppI18n.athkar-review-action; primary: false; triggered => { athkar-review(); } }
+                        Rectangle { }
+                    }
+                }
+
+                // ---- REVIEW: the full list (the old page), reachable, not default ----
+                if (athkar_screen == "review") : Rectangle {
+                    VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text { text: athkar_progress; font-size: 12px; color: Palette.accent; }
+                            Rectangle { }
+                            for chip in athkar_contexts : Rectangle {
+                                height: 26px;
+                                width: chip-r.preferred-width + 18px;
+                                border-radius: 13px;
+                                background: chip.active ? Palette.accent : Palette.surface;
+                                border-color: Palette.border;
+                                border-width: 1px;
+                                chip-r := Text {
+                                    text: chip.label;
+                                    font-size: 11px;
+                                    color: chip.active ? Palette.accent-ink : Palette.ink;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
-                                TouchArea { clicked => { athkar-repeat(item.category, item.item-id); } }
+                                TouchArea { clicked => { athkar-switch-context(chip.key); } }
                             }
-                            Text {
-                                text: item.reference;
-                                font-size: 10px;
-                                color: Palette.ink-muted;
-                                vertical-alignment: center;
+                        }
+                        Flickable {
+                            VerticalLayout {
+                                spacing: 10px;
+                                for item in athkar_items : Rectangle {
+                                    background: Palette.surface;
+                                    border-color: item.complete ? Palette.accent : Palette.border;
+                                    border-width: 1px;
+                                    border-radius: Palette.radius;
+                                    VerticalLayout {
+                                        padding: 16px;
+                                        spacing: 8px;
+                                        Text {
+                                            text: item.arabic;
+                                            font-size: 18px;
+                                            color: Palette.ink;
+                                            horizontal-alignment: end;
+                                            wrap: word-wrap;
+                                        }
+                                        if (item.translation != "") : Text {
+                                            text: item.translation;
+                                            font-size: 12px;
+                                            color: Palette.ink-muted;
+                                            wrap: word-wrap;
+                                        }
+                                        if (item.transliteration != "") : Text {
+                                            text: item.transliteration;
+                                            font-size: 12px;
+                                            color: Palette.ink-muted;
+                                            wrap: word-wrap;
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Text {
+                                                text: item.reference;
+                                                font-size: 10px;
+                                                color: Palette.ink-muted;
+                                                vertical-alignment: center;
+                                            }
+                                            Rectangle { }
+                                            Rectangle {
+                                                height: 30px;
+                                                width: 70px;
+                                                border-radius: 15px;
+                                                background: item.complete ? Palette.accent : Palette.surface-secondary;
+                                                Text {
+                                                    text: item.complete ? "✓" : item.counter;
+                                                    font-size: 12px;
+                                                    color: item.complete ? Palette.accent-ink : Palette.ink;
+                                                    horizontal-alignment: center;
+                                                    vertical-alignment: center;
+                                                }
+                                                TouchArea { clicked => { athkar-repeat(item.category, item.item-id); } }
+                                            }
+                                        }
+                                    }
+                                }
                             }
-
                         }
                     }
                 }

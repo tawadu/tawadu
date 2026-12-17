@@ -223,6 +223,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             day: String::new(),
             done: std::collections::HashMap::new(),
             dirty: true,
+            screen: AthkarScreen::Start,
+            just_completed: None,
+            advance_at: None,
+            reset_confirm: false,
         }),
         city_db: match city_db_path().and_then(|p| CityDb::open(&p).ok()) {
             Some(db) => Some(db),

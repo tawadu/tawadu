@@ -69,13 +69,37 @@ pub(crate) struct PickerUi {
     pub(crate) applied_seq: u64,
 }
 
+/// Which athkar surface the Athkar page shows (Phase 6.5 §5.4).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum AthkarScreen {
+    /// Four context cards with today's progress — the entry screen.
+    Start,
+    /// One dhikr at a time, big counter, auto-advance.
+    Session,
+    /// Calm completion state for the context just finished.
+    Complete,
+    /// The full list (old page) — reachable, never the default.
+    Review,
+}
+
 pub(crate) struct AthkarUi {
     pub(crate) ctx: Context,
     pub(crate) loaded_ctx: Option<Context>,
+    /// True once the user started a specific set (pinned) — Auto un-pins.
     pub(crate) manual: bool,
     pub(crate) day: String,
     pub(crate) done: std::collections::HashMap<(u32, u32), u32>,
     pub(crate) dirty: bool,
+    pub(crate) screen: AthkarScreen,
+    /// The item key whose final repeat was just counted: a brief "Done"
+    /// state during which further taps are ignored. The next item is never
+    /// stored — it is derived from `next_incomplete`, so retirement is just
+    /// clearing this.
+    pub(crate) just_completed: Option<(u32, u32)>,
+    /// When the brief Done state ends and the session moves on.
+    pub(crate) advance_at: Option<Instant>,
+    /// Two-step reset: true while the inline confirm is showing.
+    pub(crate) reset_confirm: bool,
 }
 
 pub(crate) struct AppState {

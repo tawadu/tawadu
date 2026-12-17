@@ -213,6 +213,23 @@ Every message is **what happened** + **what to do**.
 
 ---
 
+### 4.7 Athkar session (Phase 6.5 phase 3)
+
+The calm one-item session: start screen, auto-advance, completion, review.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `athkar-start-title` | Choose a set | اختر مجموعة الأذكار | start screen heading |
+| `athkar-start-body` | Progress is saved for today. | يُحفظ التقدّم لليوم. | start screen helper |
+| `athkar-start-action` | Start | ابدأ | context card primary action |
+| `athkar-continue-action` | Continue | أكمل | context card when progress exists today |
+| `athkar-review-action` | Review | مراجعة | open the full list |
+| `athkar-review-all` | Browse all | تصفّح الكل | start screen secondary action |
+| `athkar-back` | Back | رجوع | session/review header |
+| `athkar-done-action` | Done | تم | completion screen → home |
+| `athkar-item-position` | Item { $done } of { $total } | المجموعة { $done } من { $total } | session header position |
+| `athkar-complete-heading` | { $context } complete | اكتملت { $context } | completion heading; $context is the localized context label |
+
 ## 5. Placeholder reference
 
 | Placeholder | Type | Value comes from | Rendered |

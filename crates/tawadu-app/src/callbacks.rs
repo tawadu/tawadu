@@ -34,7 +34,12 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         ui.on_open_athkar(move || {
             if let Some(ui) = weak.upgrade() {
                 let s = state.lock().unwrap();
-                s.athkar.borrow_mut().dirty = true;
+                {
+                    let mut a = s.athkar.borrow_mut();
+                    a.screen = AthkarScreen::Start;
+                    a.reset_confirm = false;
+                    a.dirty = true;
+                }
                 ui.set_page("athkar".into());
                 apply_home(&ui, &s);
             }
@@ -85,30 +90,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         ui.on_athkar_repeat(move |category, item| {
             if let Some(ui) = weak.upgrade() {
                 let s = state.lock().unwrap();
-                let target = s
-                    .corpus
-                    .as_ref()
-                    .and_then(|c| c.category(category as u32))
-                    .and_then(|cat| cat.items.iter().find(|i| i.id == item as u32))
-                    .map(|i| i.count);
-                if let Some(target) = target {
-                    let mut a = s.athkar.borrow_mut();
-                    if let Some(storage) = &s.storage {
-                        match storage.record_athkar_repeat(
-                            a.ctx.key(),
-                            category as u32,
-                            item as u32,
-                            &a.day,
-                            target,
-                        ) {
-                            Ok(done) => {
-                                a.done.insert((category as u32, item as u32), done);
-                                a.dirty = true;
-                            }
-                            Err(e) => log::error!("athkar repeat write failed: {e}"),
-                        }
-                    }
-                    drop(a);
+                if athkar_record_repeat(&s, category as u32, item as u32) {
                     apply_home(&ui, &s);
                 }
             }
@@ -890,15 +872,127 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             if let Some(ui) = weak.upgrade() {
                 let s = state.lock().unwrap();
                 let mut a = s.athkar.borrow_mut();
+                // Two-step: this only opens the inline confirm.
+                a.reset_confirm = true;
+                a.dirty = true;
+                drop(a);
+                apply_home(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_athkar_reset_yes(move || {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                let mut a = s.athkar.borrow_mut();
                 if let Some(storage) = &s.storage {
                     if let Err(e) = storage.reset_athkar_context(a.ctx.key(), &a.day) {
                         log::error!("athkar reset failed: {e}");
                     }
                 }
                 a.done.clear();
+                a.reset_confirm = false;
+                a.advance_at = None;
+                a.just_completed = None;
+                if a.screen == AthkarScreen::Complete {
+                    a.screen = AthkarScreen::Session;
+                }
                 a.dirty = true;
                 drop(a);
                 apply_home(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_athkar_reset_no(move || {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                s.athkar.borrow_mut().reset_confirm = false;
+                s.athkar.borrow_mut().dirty = true;
+                apply_home(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        // Start a set: pin the context, open the one-item session. The item
+        // itself is derived (first incomplete) when the view builds.
+        ui.on_athkar_start(move |key: SharedString| {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                if let Some(ctx) = Context::from_key(&key) {
+                    let mut a = s.athkar.borrow_mut();
+                    a.manual = true;
+                    a.ctx = ctx;
+                    a.loaded_ctx = None;
+                    a.screen = AthkarScreen::Session;
+                    a.just_completed = None;
+                    a.advance_at = None;
+                    a.reset_confirm = false;
+                    a.dirty = true;
+                    drop(a);
+                    apply_home(&ui, &s);
+                }
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_athkar_review(move || {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                let mut a = s.athkar.borrow_mut();
+                a.screen = AthkarScreen::Review;
+                a.advance_at = None;
+                a.just_completed = None;
+                a.dirty = true;
+                drop(a);
+                apply_home(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_athkar_review_all(move || {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                let mut a = s.athkar.borrow_mut();
+                a.screen = AthkarScreen::Review;
+                a.dirty = true;
+                drop(a);
+                apply_home(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = Arc::clone(state);
+        ui.on_athkar_back(move || {
+            if let Some(ui) = weak.upgrade() {
+                let s = state.lock().unwrap();
+                let mut a = s.athkar.borrow_mut();
+                a.screen = AthkarScreen::Start;
+                a.reset_confirm = false;
+                a.advance_at = None;
+                a.just_completed = None;
+                a.dirty = true;
+                drop(a);
+                apply_home(&ui, &s);
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_athkar_done(move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_page("home".into());
             }
         });
     }

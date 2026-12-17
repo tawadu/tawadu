@@ -24,7 +24,7 @@ it beautiful and widely available.
   en/ar Fluent with RTL, live tick, persisted settings.
 - **CI** — fmt, clippy `-D warnings` and tests on ubuntu / windows / macOS.
 - **Brand** — logo, style guide, themes, banners (`design/`).
-- **330 tests** (133 core + 108 audio + 89 app incl. tray lifecycle), including a
+- **339 tests** (138 core + 108 audio + 93 app incl. tray lifecycle and i18n wiring), including a
   polar-day case, a far-east
   UTC-anchoring case, a sleep/wake sweep proving the athan is not dropped, and
   proof that a corrupt settings blob is *not* mistaken for a fresh install.
@@ -184,7 +184,8 @@ the Arabic UI is verified on real machines.
 ### Phase 6.5 — Clarity and flow (in progress)
 
 **Status: P0 + Phase 1 landed (`ff4f757`, 2026-12-09); Phase 2 landed
-(2026-12-17).** Phase 2 delivers the two-pane settings IA (Location, Mosques,
+(2026-12-17); Phase 3 (athkar session) landed 2026-12-17 (see §5.9 of the
+plan).** Phase 2 delivers the two-pane settings IA (Location, Mosques,
 Reminders, Notifications, Calculation, Appearance, Audio, Credits), one
 auto-save model (no Save button; footer shows Saving… / Saved / Couldn't save,
 Done flushes), Mosques as the only owner of iqamah offsets, a dedicated modal
@@ -193,8 +194,14 @@ card for legacy iqamah (explicit "Use as default mosque"; legacy blob kept as
 fallback), localized readable offset summaries, and a scheduler-derived
 reminders preview. en/ar regenerated (321 keys each, full parity). Visual
 checks captured in en/ar for Mosques and Reminders; the three-task usability
-session is still a manual gate. **Next:** Phase 3 — athkar session; Phase 4 —
-sound master-detail; Phase 5 — polish + v0.2.0.
+session is still a manual gate. Phase 3 adds the calm athkar session: a start
+screen with four context cards and honest progress, one dhikr at a time derived
+from `next_incomplete`, a brief Done state with auto-advance (rapid taps are
+ignored), a calm completion state, a two-step reset confirm, and the old list
+as a Review view; core gained `ordered_items` / `next_incomplete` /
+`context_progress`; en/ar captures in `screenshots/phase6-5/`. Still open from
+Phase 3: the home 2×2 "Today" summary. **Next:** Phase 4 — sound master-detail;
+Phase 5 — polish + v0.2.0.
 
 A focused desktop UX pass before mobile: stop the athan immediately with one
 action, make Add Mosque actually work and be visible, remove duplicate iqamah
@@ -271,12 +278,13 @@ Phase 6B (i18n/RTL) passed the Windows visual gate. Packaging released v0.1.2.
 
 1. ~~**Phase 6.5 P0 + Phase 1**~~ — **landed (`ff4f757`):** immediate stop,
    mosque editor, reminder preview, 12/24h time format.
-2. **Phase 6.5 Phase 2** — settings IA (two-pane), one save model, iqamah
-   migration + default mosque, home empty state. The migration is the risk
-   (plan §7.3).
-3. **Phase 6.5 Phases 3–4** — athkar session (auto-advance, completion),
-   sound master-detail (layout-stability is the point).
-4. **Phase 6.5 Phase 5** — RTL/a11y pass, copy review, screenshots, v0.2.0.
+2. ~~**Phase 6.5 Phase 2**~~ — **landed** (settings IA, one save model, mosque
+   editor, legacy-iqamah migration).
+3. ~~**Phase 6.5 Phase 3**~~ — **landed** (athkar session: start screen,
+   auto-advance, completion, reset confirm, review; core session helpers;
+   en/ar captures). Open follow-up: home "Today" 2×2 summary.
+4. **Phase 6.5 Phase 4** — sound master-detail (layout-stability is the point).
+5. **Phase 6.5 Phase 5** — RTL/a11y pass, copy review, screenshots, v0.2.0.
 5. **T4 first-run + about/licences page** (Phase 6 task 6) — still open.
 6. Remaining perf budgets (idle CPU, memory, cold start, athan latency) — gap #9.
 

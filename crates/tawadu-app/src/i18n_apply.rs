@@ -21,6 +21,57 @@ pub(crate) fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("athkar-reset", None) {
         g.set_athkar_reset(s.into());
     }
+    if let Some(s) = state.i18n.tr("athkar-start-title", None) {
+        g.set_athkar_start_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-start-body", None) {
+        g.set_athkar_start_body(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-start-action", None) {
+        g.set_athkar_start_action(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-continue-action", None) {
+        g.set_athkar_continue_action(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-review-action", None) {
+        g.set_athkar_review_action(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-review-all", None) {
+        g.set_athkar_review_all(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-back", None) {
+        g.set_athkar_back(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-done-action", None) {
+        g.set_athkar_done_action(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-reset-title", None) {
+        g.set_athkar_reset_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-reset-body", None) {
+        g.set_athkar_reset_body(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-tap-to-count", None) {
+        g.set_athkar_tap_to_count(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-complete-title", None) {
+        g.set_athkar_complete_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-complete-body", None) {
+        g.set_athkar_complete_body(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-empty-title", None) {
+        g.set_athkar_empty_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-empty-body", None) {
+        g.set_athkar_empty_body(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-error-corpus-missing-title", None) {
+        g.set_athkar_error_corpus_missing_title(s.into());
+    }
+    if let Some(s) = state.i18n.tr("athkar-error-corpus-missing-body", None) {
+        g.set_athkar_error_corpus_missing_body(s.into());
+    }
     if let Some(s) = state.i18n.tr("audio-add-pack", None) {
         g.set_audio_add_pack(s.into());
     }

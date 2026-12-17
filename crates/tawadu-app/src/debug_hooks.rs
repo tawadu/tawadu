@@ -53,7 +53,49 @@ pub(crate) fn debug_view_override(ui: &MainWindow, state: &mut AppState) {
             ui.set_page("calendar".into());
         }
         "athkar" => {
-            state.athkar.borrow_mut().dirty = true;
+            // Optional QA knobs for captures of the athkar surfaces:
+            // TAWADU_DEBUG_ATHKAR_CTX (morning/evening/sleep/after_prayer) and
+            // TAWADU_DEBUG_ATHKAR_SCREEN (start/session/complete/review).
+            let ctx_override = std::env::var("TAWADU_DEBUG_ATHKAR_CTX")
+                .ok()
+                .and_then(|k| Context::from_key(k.trim()));
+            let screen_override = std::env::var("TAWADU_DEBUG_ATHKAR_SCREEN").ok();
+            {
+                let mut a = state.athkar.borrow_mut();
+                a.dirty = true;
+                if let Some(ctx) = ctx_override {
+                    a.ctx = ctx;
+                    a.manual = true;
+                }
+                if let Some(screen) = &screen_override {
+                    a.screen = match screen.trim() {
+                        "session" => AthkarScreen::Session,
+                        "complete" => AthkarScreen::Complete,
+                        "review" => AthkarScreen::Review,
+                        _ => AthkarScreen::Start,
+                    };
+                }
+                if a.screen == AthkarScreen::Complete {
+                    // QA only: a full IN-MEMORY done map so the completion
+                    // screen reads honestly. Never persisted; the day is
+                    // pinned so the tick does not reload over it.
+                    a.loaded_ctx = Some(a.ctx);
+                    a.day = location.local(now()).format("%Y-%m-%d").to_string();
+                    let counts: Vec<((u32, u32), u32)> = state
+                        .corpus
+                        .as_ref()
+                        .map(|c| {
+                            athkar::ordered_items(c, a.ctx)
+                                .into_iter()
+                                .map(|(cat, item)| ((cat, item.id), item.count))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    for (key, count) in counts {
+                        a.done.insert(key, count);
+                    }
+                }
+            }
             ui.set_page("athkar".into());
             apply_home(ui, state);
         }

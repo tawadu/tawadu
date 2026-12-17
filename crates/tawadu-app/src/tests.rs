@@ -847,6 +847,10 @@ mod behaviour_tests {
                 day: day.to_string(),
                 done: std::collections::HashMap::new(),
                 dirty: false,
+                screen: AthkarScreen::Start,
+                just_completed: None,
+                advance_at: None,
+                reset_confirm: false,
             }),
         }
     }
@@ -1296,5 +1300,128 @@ mod behaviour_tests {
         let (caption, caption_ar) = home_iqamah_caption(en(), &settings, &[mosque]);
         assert_eq!(caption, "Al-Noor · Fajr: 15 min after adhan");
         assert_eq!(caption_ar, "مسجد النور");
+    }
+
+    // ---- Phase 6.5 phase 3: athkar session ----
+
+    fn sleep_targets(state: &AppState) -> Vec<(u32, u32, u32)> {
+        let corpus = state.corpus.as_ref().unwrap();
+        athkar::ordered_items(corpus, Context::Sleep)
+            .into_iter()
+            .map(|(cat, item)| (cat, item.id, item.count))
+            .collect()
+    }
+
+    #[test]
+    fn session_counts_one_at_a_time_and_ignores_taps_during_done() {
+        let state = athkar_fixture("2026-11-19", Context::Sleep, true);
+        state.athkar.borrow_mut().screen = AthkarScreen::Session;
+        let targets = sleep_targets(&state);
+        let (cat, id, target) = targets[0];
+        assert!(target > 1, "fixture expects a repeated dhikr");
+        for n in 1..target {
+            assert!(athkar_record_repeat(&state, cat, id));
+            let a = state.athkar.borrow();
+            assert_eq!(a.done.get(&(cat, id)), Some(&n));
+            assert!(a.advance_at.is_none(), "not done yet at {n}/{target}");
+            assert_eq!(a.screen, AthkarScreen::Session);
+        }
+        // Final repeat: the brief Done state starts; a rapid extra tap is ignored.
+        assert!(athkar_record_repeat(&state, cat, id));
+        {
+            let a = state.athkar.borrow();
+            assert_eq!(a.done.get(&(cat, id)), Some(&target));
+            assert_eq!(a.just_completed, Some((cat, id)));
+            assert!(a.advance_at.is_some());
+            assert_eq!(a.screen, AthkarScreen::Session);
+        }
+        assert!(
+            !athkar_record_repeat(&state, cat, id),
+            "a tap during Done must be ignored, never over-count"
+        );
+        assert_eq!(state.athkar.borrow().done.get(&(cat, id)), Some(&target));
+        // The Done state ends on time and the next item is the derived next incomplete.
+        let due = state.athkar.borrow().advance_at.unwrap();
+        let mut a = state.athkar.borrow_mut();
+        assert!(athkar_auto_advance(&mut a, due));
+        assert!(a.just_completed.is_none() && a.advance_at.is_none());
+        let corpus = state.corpus.as_ref().unwrap();
+        let next = athkar::next_incomplete(corpus, Context::Sleep, &a.done).unwrap();
+        assert_eq!((next.0, next.1.id), (targets[1].0, targets[1].1));
+    }
+
+    #[test]
+    fn session_completes_calmly_when_the_last_item_reaches_its_target() {
+        let state = athkar_fixture("2026-11-19", Context::Sleep, true);
+        let targets = sleep_targets(&state);
+        {
+            let mut a = state.athkar.borrow_mut();
+            a.screen = AthkarScreen::Session;
+            for &(cat, id, count) in &targets[..targets.len() - 1] {
+                a.done.insert((cat, id), count);
+            }
+        }
+        let (cat, id, target) = *targets.last().unwrap();
+        for _ in 1..target {
+            assert!(athkar_record_repeat(&state, cat, id));
+            assert_eq!(state.athkar.borrow().screen, AthkarScreen::Session);
+        }
+        assert!(athkar_record_repeat(&state, cat, id));
+        let a = state.athkar.borrow();
+        assert_eq!(a.screen, AthkarScreen::Complete);
+        assert!(a.just_completed.is_none() && a.advance_at.is_none());
+        let corpus = state.corpus.as_ref().unwrap();
+        assert!(athkar::context_complete(corpus, Context::Sleep, &a.done));
+        assert!(a.dirty, "the completion screen must render");
+    }
+
+    #[test]
+    fn morning_completion_does_not_complete_or_start_evening() {
+        let state = athkar_fixture("2026-11-19", Context::Morning, true);
+        let corpus = state.corpus.as_ref().unwrap();
+        let targets: Vec<(u32, u32, u32)> = athkar::ordered_items(corpus, Context::Morning)
+            .into_iter()
+            .map(|(cat, item)| (cat, item.id, item.count))
+            .collect();
+        state.athkar.borrow_mut().screen = AthkarScreen::Session;
+        for (cat, id, target) in &targets {
+            for _ in 0..*target {
+                // Clear the brief Done state between items like the tick does.
+                {
+                    let mut a = state.athkar.borrow_mut();
+                    if let Some(due) = a.advance_at.take() {
+                        let _ = athkar_auto_advance(&mut a, due);
+                    }
+                }
+                assert!(athkar_record_repeat(&state, *cat, *id));
+            }
+        }
+        assert_eq!(state.athkar.borrow().screen, AthkarScreen::Complete);
+
+        // Switch to Evening: same category, different (empty) progress.
+        {
+            let mut a = state.athkar.borrow_mut();
+            a.ctx = Context::Evening;
+            a.screen = AthkarScreen::Session;
+            athkar_reload(&state, &mut a);
+        }
+        let a = state.athkar.borrow();
+        assert!(a.done.is_empty(), "evening started empty after morning");
+        let corpus = state.corpus.as_ref().unwrap();
+        let next = athkar::next_incomplete(corpus, Context::Evening, &a.done).unwrap();
+        assert_eq!(next.1.id, corpus.category(27).unwrap().items[0].id);
+    }
+
+    #[test]
+    fn athkar_repeat_ignores_unknown_items_and_missing_storage() {
+        let state = athkar_fixture("2026-11-19", Context::Sleep, true);
+        assert!(!athkar_record_repeat(&state, 27, 999));
+        assert!(state.athkar.borrow().done.is_empty());
+
+        let mut no_storage = athkar_fixture("2026-11-19", Context::Sleep, true);
+        no_storage.storage = None;
+        let (cat, id, _) = sleep_targets(&no_storage)[0];
+        assert!(!athkar_record_repeat(&no_storage, cat, id));
+        assert!(no_storage.athkar.borrow().done.is_empty());
     }
 }

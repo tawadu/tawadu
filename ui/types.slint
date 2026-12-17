@@ -122,8 +122,13 @@ export struct AthkarItemView {
 
 export struct ContextChip {
     key: string,
-    label: string,
-    active: bool,
+    label: string,          // localized context name ("Morning athkar")
+    active: bool,           // the pinned / current context
+    timing: string,         // localized timing hint ("After Fajr")
+    progress: string,       // "12/24 · 96/354" — items and repeats, Rust-composed
+    percent: float,         // 0.0..=1.0, repeats done / total
+    complete: bool,
+    has-progress: bool,     // true when anything was counted today (Start vs Continue)
 }
 
 // ---- Phase 5 city picker (Prism §8; region-line is Rust-composed per the

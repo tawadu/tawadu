@@ -224,6 +224,77 @@ pub fn context_complete(corpus: &Corpus, ctx: Context, done: &HashMap<(u32, u32)
     items > 0 && items_done == items
 }
 
+/// The context's items in corpus order: `(category id, item)`. This is the
+/// single ordering the session walks — morning/evening share category 27 but
+/// progress is keyed by context, so the ORDER is the same and the COUNTS are
+/// independent.
+pub fn ordered_items(corpus: &Corpus, ctx: Context) -> Vec<(u32, &Item)> {
+    let mut out = Vec::new();
+    for id in ctx.category_ids() {
+        if let Some(cat) = corpus.category(*id) {
+            for item in &cat.items {
+                out.push((cat.id, item));
+            }
+        }
+    }
+    out
+}
+
+/// The first item (corpus order) whose repeats done is below its target.
+/// `None` means the context is complete (or empty — callers check totals).
+/// The session's current item is always derived from this, never stored, so
+/// a restart resumes at the first incomplete item honestly.
+pub fn next_incomplete<'a>(
+    corpus: &'a Corpus,
+    ctx: Context,
+    done: &HashMap<(u32, u32), u32>,
+) -> Option<(u32, &'a Item)> {
+    ordered_items(corpus, ctx)
+        .into_iter()
+        .find(|(cat, item)| done.get(&(*cat, item.id)).copied().unwrap_or(0) < item.count)
+}
+
+/// One honest progress record for a context — used by the start screen, the
+/// home card, and the session header so they can never disagree about what
+/// "done" means. `complete` is true only when there is at least one item and
+/// every item reached its full repeat target.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct ContextProgress {
+    pub items_total: u32,
+    pub items_done: u32,
+    pub reps_total: u32,
+    pub reps_done: u32,
+    pub complete: bool,
+}
+
+impl ContextProgress {
+    /// Fraction of repeats done, 0.0..=1.0 (a context with no repeats is 0.0,
+    /// never a fabricated 1.0).
+    pub fn fraction(&self) -> f32 {
+        if self.reps_total == 0 {
+            0.0
+        } else {
+            (self.reps_done as f32 / self.reps_total as f32).clamp(0.0, 1.0)
+        }
+    }
+}
+
+pub fn context_progress(
+    corpus: &Corpus,
+    ctx: Context,
+    done: &HashMap<(u32, u32), u32>,
+) -> ContextProgress {
+    let (items_total, reps_total) = context_totals(corpus, ctx);
+    let (items_done, reps_done) = context_done(corpus, ctx, done);
+    ContextProgress {
+        items_total,
+        items_done,
+        reps_total,
+        reps_done,
+        complete: items_total > 0 && items_done == items_total,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -373,6 +444,136 @@ mod tests {
         let (items_done, repeats_done) = context_done(&corpus, Context::Morning, &done);
         assert_eq!(items_done, 24);
         assert_eq!(repeats_done, context_totals(&corpus, Context::Morning).1);
+    }
+
+    // ---- session model (Phase 6.5 phase 3) ----
+
+    #[test]
+    fn ordered_items_follow_corpus_order_for_every_context() {
+        let corpus = Corpus::bundled().unwrap();
+        for ctx in Context::ALL {
+            let ordered = ordered_items(&corpus, ctx);
+            let (items, _) = context_totals(&corpus, ctx);
+            assert_eq!(ordered.len() as u32, items, "{:?}", ctx);
+            // Every id appears exactly once, in category + item order.
+            let mut ids: Vec<(u32, u32)> = ordered.iter().map(|(c, i)| (*c, i.id)).collect();
+            let sorted = {
+                let mut s = ids.clone();
+                s.sort();
+                s
+            };
+            assert_eq!(ids, sorted, "{:?} must be in corpus order", ctx);
+            ids.dedup();
+            assert_eq!(ids.len(), ordered.len());
+        }
+        assert_eq!(ordered_items(&corpus, Context::Morning).len(), 24);
+        assert_eq!(ordered_items(&corpus, Context::Evening).len(), 24);
+        assert_eq!(ordered_items(&corpus, Context::Sleep).len(), 13);
+        assert_eq!(ordered_items(&corpus, Context::AfterPrayer).len(), 8);
+    }
+
+    #[test]
+    fn next_incomplete_skips_complete_items_and_ends_at_none() {
+        let corpus = Corpus::bundled().unwrap();
+        let ordered = ordered_items(&corpus, Context::Sleep);
+        let mut done: HashMap<(u32, u32), u32> = HashMap::new();
+        let (cat0, first) = ordered[0];
+        assert_eq!(
+            next_incomplete(&corpus, Context::Sleep, &done).map(|(_, i)| i.id),
+            Some(first.id)
+        );
+        // Partial repeats do not complete the item.
+        done.insert((cat0, first.id), first.count - 1);
+        let (_, firstb) = ordered[0];
+        assert_eq!(
+            next_incomplete(&corpus, Context::Sleep, &done).map(|(_, i)| i.id),
+            Some(firstb.id)
+        );
+        // Full target moves to the next item.
+        done.insert((cat0, first.id), first.count);
+        let (_, second) = ordered[1];
+        assert_eq!(
+            next_incomplete(&corpus, Context::Sleep, &done).map(|(_, i)| i.id),
+            Some(second.id)
+        );
+        // Completing everything (and over-counting) returns None.
+        for (cat, item) in &ordered {
+            done.insert((*cat, item.id), item.count + 5);
+        }
+        assert!(next_incomplete(&corpus, Context::Sleep, &done).is_none());
+    }
+
+    #[test]
+    fn next_incomplete_is_empty_for_an_unknown_context() {
+        let corpus = Corpus {
+            categories: Vec::new(),
+        };
+        assert!(next_incomplete(&corpus, Context::Morning, &HashMap::new()).is_none());
+        let p = context_progress(&corpus, Context::Morning, &HashMap::new());
+        assert_eq!(p, ContextProgress::default());
+        assert!(!p.complete, "an empty context is never 'complete'");
+        assert_eq!(p.fraction(), 0.0);
+    }
+
+    #[test]
+    fn context_progress_is_one_source_for_items_reps_and_completion() {
+        let corpus = Corpus::bundled().unwrap();
+        let empty: HashMap<(u32, u32), u32> = HashMap::new();
+        let p = context_progress(&corpus, Context::Morning, &empty);
+        let (items, reps) = context_totals(&corpus, Context::Morning);
+        assert_eq!((p.items_total, p.reps_total), (items, reps));
+        assert_eq!((p.items_done, p.reps_done), (0, 0));
+        assert!(!p.complete);
+        assert_eq!(p.fraction(), 0.0);
+
+        // Fill every item fully except one repeated dhikr, which stays partial.
+        let ordered = ordered_items(&corpus, Context::Morning);
+        let (pcat, pitem) = ordered
+            .iter()
+            .find(|(_, item)| item.count > 1)
+            .map(|(cat, item)| (*cat, *item))
+            .expect("the corpus has a repeated dhikr");
+        let mut done: HashMap<(u32, u32), u32> = HashMap::new();
+        for (cat, item) in &ordered {
+            if (*cat, item.id) != (pcat, pitem.id) {
+                done.insert((*cat, item.id), item.count);
+            }
+        }
+        done.insert((pcat, pitem.id), pitem.count - 1);
+        let p = context_progress(&corpus, Context::Morning, &done);
+        assert_eq!(p.items_done, items - 1);
+        assert_eq!(p.reps_done, reps - 1);
+        assert!(!p.complete);
+        assert!(p.fraction() > 0.0 && p.fraction() < 1.0);
+        // Over-counting never inflates the honest progress.
+        done.insert((pcat, pitem.id), pitem.count);
+        let p = context_progress(&corpus, Context::Morning, &done);
+        assert!(p.complete);
+        assert_eq!(p.fraction(), 1.0);
+        assert_eq!(p.reps_done, reps);
+        done.insert((pcat, pitem.id), pitem.count + 99);
+        assert_eq!(context_progress(&corpus, Context::Morning, &done), p);
+    }
+
+    #[test]
+    fn morning_and_evening_share_order_but_not_progress() {
+        let corpus = Corpus::bundled().unwrap();
+        let ordered = ordered_items(&corpus, Context::Morning);
+        let mut done: HashMap<(u32, u32), u32> = HashMap::new();
+        for (cat, item) in &ordered {
+            done.insert((*cat, item.id), item.count);
+        }
+        assert!(context_progress(&corpus, Context::Morning, &done).complete);
+        // Evening walks the same items, but the app loads evening's OWN
+        // day-scoped progress map — an empty one is never complete.
+        let evening_done: HashMap<(u32, u32), u32> = HashMap::new();
+        let evening = context_progress(&corpus, Context::Evening, &evening_done);
+        assert!(!evening.complete);
+        assert_eq!((evening.items_done, evening.reps_done), (0, 0));
+        assert_eq!(
+            evening.items_total,
+            context_progress(&corpus, Context::Morning, &done).items_total
+        );
     }
 
     // ---- persistence (storage schema v3) ----
