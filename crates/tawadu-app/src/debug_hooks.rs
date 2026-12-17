@@ -242,6 +242,23 @@ pub(crate) fn install_debug_timers(
         );
         timers.push(timer);
     }
+    if let Some(ms) = debug_ms("TAWADU_DEBUG_OPEN_MOSQUE_EDITOR_MS") {
+        // QA knob: simulates pressing "Add mosque" — opens the editor through
+        // the same callback a click uses.
+        let weak = ui.as_weak();
+        let timer = slint::Timer::default();
+        timer.start(
+            slint::TimerMode::SingleShot,
+            Duration::from_millis(ms),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.invoke_open_mosque_editor(slint::SharedString::new());
+                    log::info!("debug: mosque editor opened");
+                }
+            },
+        );
+        timers.push(timer);
+    }
     if let Some(ms) = debug_ms("TAWADU_DEBUG_HOW_COMPUTED_MS") {
         // Opens the "How these times are computed" expander.
         let weak = ui.as_weak();

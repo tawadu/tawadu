@@ -2,7 +2,8 @@
 
 **Status:** revision 2 proposal — P0 + Phase 1 landed (`ff4f757`, 2026-12-09);
 Phase 2 landed (2026-12-17, see §5.8); Phase 3 landed (2026-12-17, see §5.9);
-Phase 4 landed (2026-12-17, see §5.10). Phase 5 (polish/release) is next.
+Phase 4 landed (2026-12-17, see §5.10); Phase 5 (polish/release) landed
+2026-12-17 (see §5.11) — **Phase 6.5 complete, released as v0.2.0**.
 **Scope:** desktop (Windows first; macOS/Linux inherit). No new runtime dependencies,
 no account, no network, no schema-breaking migration.
 **Goal:** make the app explain itself. The user should not have to guess what an
@@ -1004,6 +1005,40 @@ Decisions and deviations from §5.5:
   a human click-through — layout, selection, warning, chime label and no-reflow
   are covered by tests + captures; the engine itself is unchanged.
 
+### 5.11 Phase 5 implementation notes (release v0.2.0, 2026-12-17)
+
+- **Version:** workspace `Cargo.toml` 0.1.2 → **0.2.0** (`tawadu --version`
+  prints `tawadu 0.2.0`); the NSIS script reads the version from Cargo.toml.
+  Release build verified (`cargo build --release -p tawadu-app`, 37 MB exe).
+- **Release notes:** new [`CHANGELOG.md`](../CHANGELOG.md) — explains the
+  concepts plainly (adhan vs iqamah, alerts vs mosques), lists Added / Changed
+  / Fixed / Documentation & QA, and the v0.1.x upgrade notes (settings additive;
+  legacy iqamah migration card).
+- **Screenshots:** the README gallery now shows the v0.2.0 surfaces — home
+  Today summary, athkar start/session/complete, Sound master-detail (EN + AR
+  Ink), Reminders, mosque editor — instead of the old congested list view.
+  New captures committed in `screenshots/phase6-5/`; the Phase 6 set stays for
+  calendar / city picker / Ramadan / high-latitude.
+- **Copy review:** scanned `ui/main.slint` for literal visible strings — only
+  symbols (`+`, `−`, `✓`) remain; every word is an `AppI18n` key; en/ar parity
+  343 keys each (i18n parity + wiring guards green). New `sound-*` keys are
+  mapped to the audio module in `scripts/gen_locales.py`.
+- **Performance re-check** (release build, fresh profile, `scripts/bench_budgets.py`):
+  cold start **0.26 s**, steady memory **~91–105 MB**, idle CPU **≈ 1.5 % of
+  one core** over the 22 s window — same as the Phase 6 baseline
+  (`docs/phase6-performance-budgets.md` §7). No change to the city-search or
+  mosque-write budgets; the athkar increment is one DB write + a small view
+  update (no 24-item rebuild) and Sound selection re-renders fixed-size models
+  only (no reflow).
+- **QA hooks:** `TAWADU_DEBUG_OPEN_MOSQUE_EDITOR_MS` added for the editor
+  capture; the debug-view/section/sound/athkar knobs documented in
+  `docs/agent-guide.md`.
+- **Still a manual gate (not automated):** the §8.2 human checklists —
+  listening to Preview/Stop on a real audio device, tray/Stop under a hidden
+  window, and the three-task usability session. State transitions, honesty
+  rules, label fixes and layouts are covered by the 345 tests and the
+  captures.
+
 ## 6. Design system decisions
 
 - **Tone.** Calm, precise, warm. The app is not a productivity dashboard.
@@ -1050,7 +1085,7 @@ Decisions and deviations from §5.5:
 | 2 — Places, Reminders & settings IA — **landed 2026-12-17** (see §5.8) | Remove iqamah steppers from Alerts; add Reminders helper/preview; two-pane settings IA; one save model; mosque editor clarity; migration/default mosque; home empty state | `main.rs`, `ui/main.slint`, `mosques.rs`, `scheduler.rs` copy, locales | No duplicate editable iqamah; migration tests; preview correct; settings tasks pass without help; visual gate — **automated + en/ar visual gate done; facilitated three-task session still open** |
 | 3 — Athkar session — **landed 2026-12-17** (see §5.9) | Start screen, session, auto-advance, completion, reset confirm, core `next_incomplete`/`context_progress`, header entry, home summary | `athkar.rs`, `athkar_ui.rs`, `callbacks.rs`, `ui/main.slint`, `types.slint`, locales | Auto-advance and completion tests; no full-list rebuild per tick; RTL/visual gate — **automated + en/ar visual gate done (incl. home Today summary)** |
 | 4 — Sound master-detail — **landed 2026-12-17** (see §5.10) | Dedicated Sound page, event list + detail, voice list, Default/chime semantics, event preview, fixed layout | `settings_ui.rs` audio, `callbacks.rs` `wire_audio`, `debug_hooks.rs`, `ui/main.slint`, `types.slint`, locales | Selecting Default does not resize; preview matches event; iqamah chime label; athkar warning — **automated + en/ar visual gate done** |
-| 5 — Polish & release | RTL/a11y pass, copy review, performance checks, screenshots, README/roadmap update, v0.2.0 | docs, locales, packaging | Full gate; manual checklist; release notes |
+| 5 — Polish & release — **landed 2026-12-17** (see §5.11) | RTL/a11y pass, copy review, performance checks, screenshots, README/roadmap update, v0.2.0 | docs, locales, packaging | Full gate; manual checklist; release notes — **gate green, CHANGELOG + README gallery + release build + perf re-check done; human manual checklist remains a manual gate** |
 
 ### 7.2 Suggested sequence
 

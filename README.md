@@ -7,13 +7,13 @@
 
 **A calm, offline-first prayer companion.** Accurate prayer times, real adhan audio, your mosque's iqamah, and your athkar — no ads, no account, no tracking.
 
-![Tawadu home — Ink theme, English](screenshots/phase6/rtl/C1-home-ink-en-plaster-win.png)
+![Tawadu home — the athkar Today summary, English, Plaster theme](screenshots/phase6-5/home-athkar-summary-en.png)
 
 ---
 
 ## Download
 
-**Windows:** grab the latest release — an installer (Start menu + uninstall) or a portable zip. → **[Download Tawadu](../../releases/latest)**
+**Windows:** grab the latest release — an installer (Start menu + uninstall) or a portable zip. → **[Download Tawadu](../../releases/latest)** · what changed: [`CHANGELOG.md`](CHANGELOG.md)
 
 macOS and Linux builds are on the roadmap (CI builds them; not yet signed/notarized).
 
@@ -41,19 +41,33 @@ The design identity lives in [`design/`](design/) — see [`design/brand.md`](de
 
 ## Screenshots
 
-| Home | Settings |
-|---|---|
-| ![Home — Ink](screenshots/phase6/rtl/C1-home-ink-en-plaster-win.png) | ![Settings — Ramadan](screenshots/phase6/rtl/S2-settings-ramadan-en-win.png) |
+**v0.2.0 — the calm surfaces**
 
-| Athkar | Calendar |
+| Home: athkar "Today" summary | Athkar — choose a set |
 |---|---|
-| ![Athkar](screenshots/phase6/rtl/S4-athkar-en-plaster-win.png) | ![Calendar](screenshots/phase6/rtl/S6-calendar-en-plaster-win.png) |
+| ![Home — Today summary](screenshots/phase6-5/home-athkar-summary-en.png) | ![Athkar start](screenshots/phase6-5/athkar-start-en.png) |
+
+| Athkar session (one dhikr at a time) | Athkar complete |
+|---|---|
+| ![Athkar session](screenshots/phase6-5/athkar-session-en.png) | ![Athkar complete](screenshots/phase6-5/athkar-complete-en.png) |
+
+| Sound — master-detail | Sound — Arabic (Ink) |
+|---|---|
+| ![Sound](screenshots/phase6-5/sound-athan-en.png) | ![Sound AR](screenshots/phase6-5/sound-iqamah-ar-ink.png) |
+
+| Reminders (two-pane settings) | Mosque editor |
+|---|---|
+| ![Reminders](screenshots/phase6-5/settings-reminders-en.png) | ![Mosque editor](screenshots/phase6-5/mosque-editor-en.png) |
+
+| Home — Arabic, Ink | Athkar session — Arabic, Ink |
+|---|---|
+| ![Home AR](screenshots/phase6-5/home-athkar-summary-ar-ink.png) | ![Athkar AR](screenshots/phase6-5/athkar-session-ar.png) |
 
 High-latitude, done honestly — Tromsø in June (midnight sun) and December (polar night) shows `—` instead of a fake time:
 
 ![Tromsø](screenshots/phase6/rtl/S7-tromso-en-plaster-win.png)
 
-Full set of captures: [`screenshots/phase6/rtl/`](screenshots/phase6/rtl/) (Arabic + English, all three themes).
+Earlier captures (calendar, city picker, Ramadan, high-latitude): [`screenshots/phase6/rtl/`](screenshots/phase6/rtl/). v0.2.0 set: [`screenshots/phase6-5/`](screenshots/phase6-5/).
 
 ---
 
@@ -71,10 +85,10 @@ A quiet, warm, spacious identity — the mark abstracts the mihrab niche and the
 | Home + settings surfaces, notifications + tray | **done** (merged) |
 | Audio (packs, trim/fade/sequence/shuffle, import/export) | **built** |
 | Coverage (city picker, high-latitude honesty, Ramadan, calendar) | **built** |
-| i18n + RTL (Fluent en/ar, 321 keys per locale — full parity, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
-| Phase 6.5 clarity (immediate stop ✓, time format ✓, mosque editor ✓, reminder preview ✓, settings IA + one save model ✓, legacy iqamah migration ✓, athkar session ✓, sound master-detail ✓; polish & v0.2.0 next) | **in progress** — see [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md) |
-| Packaging (Windows installer + portable) | **released v0.1.2** — installer + portable zip in [Releases](../../releases/latest) |
-| Tests | 345 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green |
+| i18n + RTL (Fluent en/ar, 343 keys per locale — full parity, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
+| Phase 6.5 clarity — all five phases (immediate stop, 12/24h format, mosque editor, reminders preview, settings IA + one save model, iqamah migration, athkar session + Today summary, Sound master-detail, release polish) | **done — v0.2.0** ([`CHANGELOG.md`](CHANGELOG.md), [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md)) |
+| Packaging (Windows installer + portable) | **v0.2.0 built** (`cargo build --release`; installer/portable zip via `packaging/build_windows.ps1` on a `v0.2.0` tag); previous release v0.1.2 in [Releases](../../releases/latest) |
+| Tests | 345 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green. Perf re-check on the release build: 0.26 s cold start, ~91–105 MB, idle CPU ≈ 1.5 % of one core |
 
 The plan of record — phases, pitfalls, known debt and open decisions — is [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

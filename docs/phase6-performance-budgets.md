@@ -224,3 +224,27 @@ Honest caveats:
 
 
 - N8d (accessible labels) — a separate accessibility track, unrelated to budget.
+
+---
+
+## 7. Phase 6.5 re-check (v0.2.0, 2026-12-17)
+
+Same harness (`scripts/bench_budgets.py`, release build, fresh isolated
+profile, 22 s window), two runs:
+
+| Measure | Result | Budget | Verdict |
+|---|---|---|---|
+| Cold start (spawn → "Tawadu starting") | **0.257 s** | < 1.5 s | pass |
+| Idle memory (steady working set) | **90.7 MB / 104.8 MB** | < 120 MB | pass |
+| Idle CPU (last seconds of the window) | **≈ 1.5 % of one core** (run B's cumulative 0.53 s includes the 0.2 s startup and capture overlap) | ≈ 0 % | pass — same as baseline |
+
+What changed in this release and why it does not move the numbers:
+
+- **Athkar increment:** one SQLite write + a small in-place view update; the
+  full list is only built on the Review screen, not per tick or per tap.
+- **Athkar auto-advance:** the 1 s tick clears the brief Done state; no model
+  rebuild while sitting on an item.
+- **Sound selection:** fixed-size page and detail; only the voice-list models
+  are refreshed. No layout pass, no reflow.
+- **City search / mosque-write budgets:** unchanged (no new queries, no new
+  threads).

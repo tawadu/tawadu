@@ -181,11 +181,12 @@ user in Tromsø in June is told the truth rather than shown a fabricated sunrise
 **Exit:** an installer exists for each platform, the budgets are measured, and
 the Arabic UI is verified on real machines.
 
-### Phase 6.5 — Clarity and flow (in progress)
+### Phase 6.5 — Clarity and flow (done — v0.2.0)
 
 **Status: P0 + Phase 1 landed (`ff4f757`, 2026-12-09); Phase 2 landed
 (2026-12-17); Phase 3 (athkar session) landed 2026-12-17 (see §5.9 of the
-plan); Phase 4 (Sound master-detail) landed 2026-12-17 (see §5.10).** Phase 2 delivers the two-pane settings IA (Location, Mosques,
+plan); Phase 4 (Sound master-detail) landed 2026-12-17 (see §5.10); Phase 5
+(polish + release, see §5.11) landed 2026-12-17 as **v0.2.0**.** Phase 2 delivers the two-pane settings IA (Location, Mosques,
 Reminders, Notifications, Calculation, Appearance, Audio, Credits), one
 auto-save model (no Save button; footer shows Saving… / Saved / Couldn't save,
 Done flushes), Mosques as the only owner of iqamah offsets, a dedicated modal
@@ -205,7 +206,12 @@ Phase 4 gives Sound its own page: event list + fixed-size detail (only the
 voice list scrolls), Default vs Built-in chime semantics, athkar no-clips
 warning, mode chips + reset, event-aware Preview/Stop, playback card (volume
 + trim), and a packs sub-view; no reflow on selection.
-**Next:** Phase 5 — polish + v0.2.0.
+Phase 5 closed the release: README gallery refreshed with the new surfaces
+(EN + AR), CHANGELOG.md written, version bumped to 0.2.0, release build
+verified and performance re-checked (0.26 s cold start, ~91–105 MB, idle CPU
+≈ 1.5 % of one core — no regression).
+**Next:** T4 first-run + about/licences page, remaining perf budgets, then
+Phase 7 (mobile) once the desktop has settled.
 
 A focused desktop UX pass before mobile: stop the athan immediately with one
 action, make Add Mosque actually work and be visible, remove duplicate iqamah
@@ -279,6 +285,7 @@ Do not start this before Phase 6 is done.
 
 Phase 2 (engine + tray) is closed — PR #1 merged, exit verified (gap #4).
 Phase 6B (i18n/RTL) passed the Windows visual gate. Packaging released v0.1.2.
+**Phase 6.5 is complete — v0.2.0 (2026-12-17).**
 
 1. ~~**Phase 6.5 P0 + Phase 1**~~ — **landed (`ff4f757`):** immediate stop,
    mosque editor, reminder preview, 12/24h time format.
@@ -289,9 +296,10 @@ Phase 6B (i18n/RTL) passed the Windows visual gate. Packaging released v0.1.2.
    home "Today" summary; en/ar captures).
 4. ~~**Phase 6.5 Phase 4**~~ — **landed** (dedicated Sound page, master-detail,
    no reflow, event-aware preview, packs sub-view; en/ar captures).
-5. **Phase 6.5 Phase 5** — RTL/a11y pass, copy review, screenshots, v0.2.0.
-5. **T4 first-run + about/licences page** (Phase 6 task 6) — still open.
-6. Remaining perf budgets (idle CPU, memory, cold start, athan latency) — gap #9.
+5. ~~**Phase 6.5 Phase 5**~~ — **landed**: release polish, README/roadmap/
+   CHANGELOG, screenshots, perf re-check, v0.2.0.
+6. **T4 first-run + about/licences page** (Phase 6 task 6) — still open.
+7. Remaining perf budgets (idle CPU, memory, cold start, athan latency) — gap #9; re-checked for v0.2.0, no regression.
 
 ### Found in review, 2026-11-18
 

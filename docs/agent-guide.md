@@ -132,8 +132,11 @@ cargo test --workspace
 ## 4. How a change is done here
 
 1. **Pick the task from the plan**, not from your imagination. Current work is
-   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1): Phases 1–4 are landed,
-   the queue is **Phase 5 — polish & release (v0.2.0)**.
+   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1) is **complete** — all five
+   phases landed, released as **v0.2.0** (see `CHANGELOG.md`). Open work is
+   what `docs/ROADMAP.md` §7 lists next: T4 first-run + about/licences page,
+   remaining performance budgets, then Phase 7 (mobile) once the desktop has
+   settled.
 2. **Write the pure logic in core first with tests** (RED → GREEN). Each plan
    phase lists its required tests in §8.1 and the acceptance in §5.x.
 3. **Then the app wiring**: state (`state.rs`) → callback(s) (`callbacks.rs`)
