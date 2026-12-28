@@ -4,17 +4,15 @@
 
 > **Phase 6 prep, docs-only.** This file is the migration contract from the three
 > shipped bilingual string documents to Fluent `.ftl` catalogs. No code or UI
-> change is made here. Forge consumes this plan for Phase 6 slice 1.
+> change is made here. Implementation consumes this plan for Phase 6 slice 1.
 >
-> **Authorship note (honest):** this plan was written by Atlas on 2026-11-28
-> because Quill's assigned model was exhausted until 07:00 AST and four prior
-> bot attempts died on provider rate limits. The key counts and flags below are
-> extracted from the shipped documents, but the **native-review queue in §5
-> **has not been re-confirmed by Quill** — Quill must review it before copy
+> **Authorship note:** this plan was written on 2026-11-28. The key counts and
+> flags below are extracted from the shipped documents, but the **native-review
+> queue in §5 has not yet been confirmed** — it must be reviewed before copy
 > freeze.
 >
-> **Status (2026-11-29): reviewed — copy frozen.** Quill (acting, full team
-> takeover) closed all 15 flags + 3 in-context items: 12 approved, 3 fixed.
+> **Status (2026-11-29): reviewed — copy frozen.** All 15 flags + 3 in-context
+> items closed: 12 approved, 3 fixed.
 > Record: [`phase6-native-review.md`](phase6-native-review.md).
 
 Sources: [`audio-ui-strings.md`](../audio-ui-strings.md) §2,
@@ -126,7 +124,7 @@ three phrases the native reviewer must see in context, not in isolation.
 - [ ] Composed N6 copulas replaced with select expressions.
 - [ ] §5 flags carried into the native-review queue with source line references.
 - [ ] Missing-key fallback tested (honest placeholder, no raw ID, no invented value).
-- [ ] Quill reviews §5 before copy freeze (deferred from this Atlas-authored plan).
+- [ ] §5 reviewed before copy freeze (deferred).
 
 ## 7. Verification for the Phase 6 gate
 
@@ -134,5 +132,5 @@ three phrases the native reviewer must see in context, not in isolation.
   not a hand-counted claim).
 - Unit tests for locale selection, fallback and plural-category mapping,
   written RED before the implementation.
-- Visual spot-check in both directions using Prism's RTL gate contract
+- Visual spot-check in both directions using the RTL gate contract
   (`docs/phase6-rtl-gate.md` when landed), with a window announced first.

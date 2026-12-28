@@ -9,8 +9,9 @@ on:
         description: "Existing tag to package and release"
         required: true
 
-# Least privilege at the top; only the `windows` job that uploads assets gets
-# contents: write (and it runs only after the gate below passes).
+# Least privilege at the top: every build job only reads the repo. Only the
+# final `release` job gets contents: write (and it runs only after the gate
+# and all three platform builds have passed).
 permissions:
   contents: read
 
@@ -66,7 +67,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,27 +87,145 @@ jobs:
         shell: pwsh
         run: ./packaging/build_windows.ps1
 
-      - name: Generate SHA256SUMS
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $files = Get-ChildItem -Path dist -File |
-            Where-Object { $_.Name -match '^tawadu-.*-windows-x64(-setup\.exe|\.zip)$' } |
-            Sort-Object Name
-          if (-not $files) { throw "no release artifacts found in dist/" }
-          $lines = $files | ForEach-Object {
-            "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant(), $_.Name
-          }
-          Set-Content -Path (Join-Path "dist" "SHA256SUMS") -Value $lines -Encoding ascii
-          Get-Content (Join-Path "dist" "SHA256SUMS")
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/tawadu-*-windows-x64-setup.exe
+            dist/tawadu-*-windows-x64.zip
+          if-no-files-found: error
 
-      - name: Upload release assets
+  macos:
+    name: macOS .app bundle (unsigned)
+    needs: gate
+    runs-on: macos-14
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Rust toolchain (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --locked -p tawadu-app
+
+      - name: Build .app bundle (ad-hoc signed)
+        run: sh packaging/scripts/build_macos_app.sh
+
+      - name: Zip .app bundle
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          ARCH="$(uname -m)"
+          case "$ARCH" in
+            arm64) ARCH_TAG=arm64 ;;
+            x86_64) ARCH_TAG=x64 ;;
+            *) echo "unsupported macOS architecture: $ARCH" >&2; exit 1 ;;
+          esac
+          ditto -c -k --keepParent dist/tawadu-app.app "dist/tawadu-${VERSION}-macos-${ARCH_TAG}.zip"
+          ls -l dist
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/tawadu-*-macos-*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux tarball
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      # Same build dependency set as ci.yml (Slint + audio + xdo).
+      - name: Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libfontconfig1-dev libfreetype6-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxdo-dev
+
+      - name: Rust toolchain (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --locked -p tawadu-app
+
+      - name: Build Linux tarball
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          sh packaging/scripts/build_linux_tarball.sh "$VERSION"
+          ls -l dist
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/tawadu-*-linux-x64.tar.gz
+          if-no-files-found: error
+
+  # Publish once, from one place: one SHA256SUMS covering every platform,
+  # so no two jobs race to upload a file with the same name.
+  release:
+    name: Publish release + SHA256SUMS
+    needs: [gate, windows, macos, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS (all platforms)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          shopt -s nullglob
+          files=(tawadu-*)
+          if [ "${#files[@]}" -ne 4 ]; then
+            echo "expected 4 release artifacts (windows installer, windows zip, macOS zip, linux tarball), found ${#files[@]}" >&2
+            printf '  %s\n' "${files[@]}" >&2
+            exit 1
+          fi
+          mapfile -t sorted < <(printf '%s\n' "${files[@]}" | LC_ALL=C sort)
+          sha256sum "${sorted[@]}" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           files: |
             dist/tawadu-*-windows-x64-setup.exe
             dist/tawadu-*-windows-x64.zip
+            dist/tawadu-*-macos-*.zip
+            dist/tawadu-*-linux-x64.tar.gz
             dist/SHA256SUMS
           generate_release_notes: true
           fail_on_unmatched_files: true

@@ -4,9 +4,9 @@ Tawadu is three crates plus a Slint interface. The rule that shapes everything:
 **the core is pure logic — no UI, no platform types — so it can be shared with a
 future mobile shell.**
 
-> New here (human or AI agent)? Start with [`agent-guide.md`](agent-guide.md):
-> the repo map, the gate command, the hard rules. The full document list is
-> [`README.md`](README.md). This file is the architecture reference behind it.
+> New here? Start with [`development.md`](development.md): the repo map, the
+> gate command, the hard rules. The full document list is [`README.md`](README.md).
+> This file is the architecture reference behind it.
 
 ```
 crates/tawadu-core     pure logic        (prayer, scheduler, locations, hijri, qibla, athkar, settings, storage)
@@ -59,10 +59,11 @@ design/                brand & visual style (tokens are the source of truth)
   not SQLite's UTC `date('now')` — the day being written is never deleted. The
   only clock read in the storage layer stamps `updated_at` metadata; it never
   decides what is kept.
-- **Qibla (`tawadu-core/src/qibla.rs`) — intentional, not yet wired.** The
-  module is public API (`bearing_to_kaaba`, `cardinal`) kept for the future
-  mobile shell. The desktop UI has no Qibla row or screen; do not expect a
-  surface for it.
+- **Qibla (`tawadu-core/src/qibla.rs`) — wired on Home.** `bearing_to_kaaba`
+  and the language-free `Cardinal` / `cardinal_of` API live in core; the app
+  maps the cardinal to a localized word (8 Fluent keys) and renders the
+  home-header fact (`244° SW` / `جنوب غرب 244°`). `cardinal()` keeps the short
+  Latin letter code for tests. The module stays platform- and copy-free.
 
 ## Desktop shell module map (`tawadu-app`)
 
@@ -109,8 +110,9 @@ Auckland) steps back, and one that belongs to the next day steps forward.
   807,552 search aliases, IANA timezones (see
   [`phase5-city-sources.md`](phase5-city-sources.md)). Search is offline over
   that bundle; there is no online lookup.
-- **macOS and Linux are compile-and-test only.** CI builds and tests both; there
-  are no release assets and no visual/RTL gate on those platforms.
+- **macOS and Linux release packaging is new and lightly tested.** CI builds and
+  tests both and the release workflow produces a `.app` zip and a Linux tarball
+  from the next tag; neither has a full visual/RTL gate on those platforms yet.
 - Inside the polar circles a time can be genuinely undefined (the midnight sun has
   no sunrise). `PrayerTimes` holds `Option`s for exactly that reason and the UI
   shows `—`.

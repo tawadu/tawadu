@@ -516,7 +516,10 @@ pub(crate) fn init_logging() {
         .open(&path)
         .ok();
     let has_file = file.is_some();
-    env_logger::Builder::from_env(env_logger::Env::default())
+    // Default to `info` when RUST_LOG is unset: env_logger's own default is
+    // `error`, which left tawadu.log empty on a healthy run. The file is rolled
+    // over at 5 MB above, so startup lines cannot grow it without bound.
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
         .target(env_logger::Target::Pipe(Box::new(Fanout::new(file))))
         .init();
     if has_file {
@@ -565,5 +568,7 @@ impl std::io::Write for Fanout {
 
 #[cfg(not(windows))]
 pub(crate) fn init_logging() {
-    env_logger::init();
+    // Same default as the Windows file logger, so the two platforms agree on
+    // what a default run logs.
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
 }

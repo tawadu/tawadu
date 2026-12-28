@@ -2,6 +2,8 @@
 
 use crate::*;
 
+use tawadu_core::qibla::{self, Cardinal};
+
 pub(crate) fn hhmm(
     location: &Location,
     instant: DateTime<Utc>,
@@ -275,6 +277,45 @@ pub(crate) fn next_prayer(
     times.fajr.map(|at| (Prayer::Fajr, at))
 }
 
+/// Fluent key suffix for a compass point. Language-free mapping: `Cardinal`
+/// in core stays copy-free, and this is the only bridge to the catalog keys.
+fn qibla_key_suffix(cardinal: Cardinal) -> &'static str {
+    match cardinal {
+        Cardinal::N => "n",
+        Cardinal::NE => "ne",
+        Cardinal::E => "e",
+        Cardinal::SE => "se",
+        Cardinal::S => "s",
+        Cardinal::SW => "sw",
+        Cardinal::W => "w",
+        Cardinal::NW => "nw",
+    }
+}
+
+/// Rendered Qibla value for a place: the bearing to the Kaaba rounded to a
+/// whole degree plus the localized 8-point cardinal word — `244° SW` in
+/// English, `جنوب غرب 244°` in Arabic. Both the template and the direction
+/// word come from the catalog, so no catalog value mixes scripts; the degree
+/// number uses Western digits like the other home numbers. `None` when the
+/// catalog cannot render (the caller shows an honest em dash).
+pub(crate) fn qibla_value(
+    catalog: &i18n::I18n,
+    coordinates: tawadu_core::prayer::Coordinates,
+) -> Option<String> {
+    let bearing = qibla::bearing_to_kaaba(coordinates);
+    let degrees = (bearing.round() as i64).rem_euclid(360);
+    let key = format!(
+        "phase5-home-qibla-{}",
+        qibla_key_suffix(qibla::cardinal_of(bearing))
+    );
+    let direction = catalog.tr(&key, None)?;
+    let bearing_text = degrees.to_string();
+    let mut args = fluent::FluentArgs::new();
+    args.set("bearing", bearing_text.as_str());
+    args.set("direction", direction.as_str());
+    catalog.tr("phase5-home-qibla-value", Some(&args))
+}
+
 /// Localized label for a high-latitude rule, from the same catalog keys the
 /// settings "how computed" summary uses. None when the catalog cannot answer
 /// — the strip is then hidden, never filled with English prose.
@@ -452,6 +493,11 @@ pub(crate) fn apply_home(ui: &MainWindow, state: &AppState) {
         .map(|h| format!("{} {} {} هـ", h.day, h.month_name_ar(), h.year))
         .unwrap_or_default();
     ui.set_hijri_date(hijri.into());
+    // Qibla: whole-degree bearing to the Kaaba + localized cardinal word,
+    // re-derived from the current location on every home render.
+    let qibla_line =
+        qibla_value(&state.i18n, location.coordinates).unwrap_or_else(|| "\u{2014}".to_string());
+    ui.set_qibla_value(qibla_line.into());
 
     match next {
         Some((prayer, at)) => {
@@ -1008,5 +1054,75 @@ mod explain_tests {
             latin_residue(&format!("{title} {body}"), "Tromsø").is_empty(),
             "{title} / {body}"
         );
+    }
+}
+
+#[cfg(test)]
+mod qibla_tests {
+    //! The home Qibla fact: exact English value for a known place, and an
+    //! Arabic value with no ASCII letters (same one-script rule as the
+    //! explain-strip tests).
+    use super::*;
+    use tawadu_core::prayer::Coordinates;
+
+    const RIYADH: (f64, f64) = (24.7136, 46.6753);
+
+    fn catalog(locale: i18n::Locale) -> i18n::I18n {
+        let mut catalog = i18n::I18n::load().expect("catalogs load (build invariant)");
+        catalog.set_locale(locale);
+        catalog
+    }
+
+    #[test]
+    fn qibla_value_for_riyadh_is_exact_in_english() {
+        // 243.7982° rounds to 244°, bearing sector SW.
+        assert_eq!(
+            qibla_value(
+                &catalog(i18n::Locale::English),
+                Coordinates::new(RIYADH.0, RIYADH.1)
+            ),
+            Some("244° SW".to_string())
+        );
+    }
+
+    #[test]
+    fn qibla_value_arabic_has_no_ascii_letters() {
+        let value = qibla_value(
+            &catalog(i18n::Locale::Arabic),
+            Coordinates::new(RIYADH.0, RIYADH.1),
+        )
+        .expect("Arabic qibla value renders");
+        assert_eq!(value, "جنوب غرب 244°");
+        assert!(
+            !value.chars().any(|c| c.is_ascii_alphabetic()),
+            "Arabic qibla value must not carry ASCII letters: {value:?}"
+        );
+        assert!(
+            value.contains("جنوب غرب"),
+            "localized cardinal word missing: {value}"
+        );
+    }
+
+    #[test]
+    fn every_cardinal_has_a_localized_word_in_both_locales() {
+        for cardinal in [
+            Cardinal::N,
+            Cardinal::NE,
+            Cardinal::E,
+            Cardinal::SE,
+            Cardinal::S,
+            Cardinal::SW,
+            Cardinal::W,
+            Cardinal::NW,
+        ] {
+            let key = format!("phase5-home-qibla-{}", qibla_key_suffix(cardinal));
+            for locale in [i18n::Locale::English, i18n::Locale::Arabic] {
+                let word = catalog(locale).tr(&key, None);
+                assert!(
+                    word.as_deref().is_some_and(|w| !w.is_empty()),
+                    "{locale:?}: {key} missing or empty"
+                );
+            }
+        }
     }
 }

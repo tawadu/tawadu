@@ -9,7 +9,7 @@
     "phase5-ramadan-restore-theme": "superseded by phase5-ramadan-confirm-off-body (N7)"
   },
   "counts": {
-    "total": 746,
+    "total": 766,
     "en": {
       "common": 61,
       "audio": 67,
@@ -19,7 +19,7 @@
       "mosque": 33,
       "calendar": 63,
       "credits": 13,
-      "home": 12
+      "home": 22
     },
     "ar": {
       "common": 61,
@@ -30,7 +30,7 @@
       "mosque": 33,
       "calendar": 63,
       "credits": 13,
-      "home": 12
+      "home": 22
     }
   },
   "keys": [
@@ -280,6 +280,16 @@
     "phase5-home-location-set",
     "phase5-home-next-iqamah",
     "phase5-home-next-prayer",
+    "phase5-home-qibla",
+    "phase5-home-qibla-e",
+    "phase5-home-qibla-n",
+    "phase5-home-qibla-ne",
+    "phase5-home-qibla-nw",
+    "phase5-home-qibla-s",
+    "phase5-home-qibla-se",
+    "phase5-home-qibla-sw",
+    "phase5-home-qibla-value",
+    "phase5-home-qibla-w",
     "phase5-home-removed-failed",
     "phase5-home-removed-status",
     "phase5-home-removed-status-affected",

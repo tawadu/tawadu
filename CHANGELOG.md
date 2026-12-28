@@ -73,7 +73,7 @@ much easier to use. No new runtime dependencies; settings stay additive
 
 ### Documentation & QA
 
-- `docs/agent-guide.md` — the contributor/AI-agent front door (repo map, the
+- `docs/development.md` (originally `agent-guide.md`) — the contributor guide (repo map, the
   gate command, workflow, hard rules, troubleshooting).
 - `docs/archive/phase6-5-clarity-plan.md` (§5.8–§5.11 record what actually
   landed and every deviation), `docs/ROADMAP.md`, `docs/architecture.md`
@@ -83,7 +83,7 @@ much easier to use. No new runtime dependencies; settings stay additive
   guard (343 keys per locale, en = ar).
 - Performance re-check on the release build: 0.26 s cold start, ~91–105 MB
   steady, idle CPU ≈ 1.5 % of one core — no regression.
-- New captures in `screenshots/phase6-5/` (EN + AR, Plaster + Ink): home
+- New captures in `docs/archive/screenshots/phase6-5/` (EN + AR, Plaster + Ink): home
   summary, athkar start/session/complete/review, Sound page, voice packs,
   Reminders, mosque editor.
 
@@ -122,6 +122,20 @@ offline-first with no account and no telemetry.
 A refactor pass over all three crates, the UI and the repository itself — no
 new runtime dependencies, no data-format break (settings stay additive; an
 older database opens unchanged).
+
+### Repository & docs
+- **Linux and macOS release packaging**: `packaging/scripts/build_linux_tarball.sh`
+  (tarball with binary, `cities.db`, `.desktop`, icon) and the macOS `.app` zip
+  job now run in `release.yml` alongside Windows, with one `SHA256SUMS`; see
+  `packaging/README.md`. Scripts + workflow validated on Windows; not yet run
+  on the real runners.
+- **Logging default**: `env_logger` now defaults to `info` when `RUST_LOG` is
+  unset, so `tawadu.log` is no longer empty on a healthy run.
+- **Docs housekeeping**: `docs/agent-guide.md` is now `docs/development.md`;
+  internal review-role names removed from docs; the README is redesigned with a
+  hero banner (`design/readme-hero.png`) and a fresh 980×620 screenshot set in
+  `screenshots/v0.2.0/`; older gate captures moved to
+  `docs/archive/screenshots/`. The Add-mosque dialog now sizes to its content.
 
 ### Correctness
 
@@ -166,6 +180,12 @@ older database opens unchanged).
   placeholder, focus ring, error slot) now replaces every bare `TextInput` —
   the mosque editor's name fields, quiet hours, city search and manual
   coordinates.
+- **Home Qibla fact**: the home header shows the bearing to the Kaaba as a
+  whole degree plus a localized 8-point cardinal word (`244° SW` /
+  `جنوب غرب 244°`), re-derived when the location changes.
+  `tawadu-core::qibla` exposes a language-free `Cardinal` enum (`cardinal_of`)
+  while keeping `cardinal()` for existing callers; the app composes both runs
+  through the Fluent catalog (10 new keys, 383 per locale).
 - **Themed danger + contrast**: `Palette.danger` is themed for Plaster / Ink /
   Ramadan (≥ 4.5:1), opacity-based dimming is gone (day cells, disabled
   actions, GPS card use ink tokens), and all error text uses the danger colour.
@@ -195,7 +215,7 @@ older database opens unchanged).
 
 - `rust-toolchain.toml` pins 1.96.0; CI adds `permissions: contents: read`,
   job timeouts, `--locked`, runs `scripts/verify_athkar_corpus.py` and the new
-  `scripts/gen_locales.py --check` (373 keys per locale, 746 total).
+  `scripts/gen_locales.py --check` (383 keys per locale, 766 total).
 - `release.yml` gates packaging on a tag == workspace-version check plus the
   full gate, pins NSIS, and emits `SHA256SUMS`.
 - Installer writes HKCU `InstallDir` and the `Uninstall\Tawadu` key set so the
@@ -214,7 +234,7 @@ older database opens unchanged).
   naming what superseded them; `docs/athkar-ui-strings-needed.md` removed.
 - `docs/ROADMAP.md` §1 rewritten as current state; `docs/architecture.md` core
   concepts rewritten to the shipped model (single player, no ducking/snooze/JSON
-  export); `docs/agent-guide.md`, `SECURITY.md` (real report URL, false
+  export); `docs/development.md`, `SECURITY.md` (real report URL, false
   cargo-deny claim removed) and `docs/attribution.md` (bundled CC0 packs)
   corrected; `CHANGELOG.md` gains 0.1.0 / 0.1.1 / 0.1.2 entries.
 

@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Tawadu
+Name[ar]=تواضع
+GenericName=Prayer Times
+GenericName[ar]=مواقيت الصلاة
+Comment=Calm, offline-first prayer times, adhan and athkar
+Comment[ar]=مواقيت صلاة وأذان وأذكار هادئة تعمل دون اتصال
+# Exec/Icon names assume the tarball's tawadu-app is installed on PATH as
+# `tawadu` and tawadu.svg as the icon theme's `tawadu` (see packaging/README.md).
+Exec=tawadu
+Icon=tawadu
+Terminal=false
+Categories=Utility;
+Keywords=prayer;salah;adhan;athkar;calendar;islam;
+StartupNotify=true
+# Slint/winit sets WM_CLASS from argv[0]; the installed binary is `tawadu`.
+StartupWMClass=tawadu

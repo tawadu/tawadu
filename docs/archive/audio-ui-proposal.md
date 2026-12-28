@@ -2,10 +2,10 @@
 
 > **Archived** — land/decision history. Superseded by the shipped Sound page (v0.2.0): see [audio-ui-strings.md](../audio-ui-strings.md) and [architecture.md](../architecture.md).
 
-> Author: Prism (Brand & UI/UX) · 2026-11-19 · status: **proposal, no code touched**
+> 2026-11-19 · status: **proposal, no code touched**
 > Contract: [`voice-pack-format.md`](../voice-pack-format.md) · Tokens: [`../design/brand.md`](../../design/brand.md)
 > Sketch: [`../design/audio-settings-sketch.html`](../../design/audio-settings-sketch.html) (theme toggle: Plaster / Ink / Ramadan; state toggle: default / empty / error)
-> Copy in the sketch is **provisional placeholder** — Quill's `docs/audio-ui-strings.md` is the string source of truth; pack names/reciters/licences in the sketch are **examples**, real values come from Scout's `docs/audio-sources.md` + imported manifests. Nothing here invents a runtime value.
+> Copy in the sketch is **provisional placeholder** — `docs/audio-ui-strings.md` is the string source of truth; pack names/reciters/licences in the sketch are **examples**, real values come from `docs/audio-sources.md` + imported manifests. Nothing here invents a runtime value.
 
 ---
 
@@ -97,7 +97,7 @@ fails, show `—` (designed unknown, not a fabricated number).
   import attempt.
 
 **Import affordance**: dashed-hairline card, plus icon, "Import pack", caption
-`.tawadupack or folder`. Opens `rfd` picker (Forge). Validation is all-or-nothing
+`.tawadupack or folder`. Opens `rfd` picker. Validation is all-or-nothing
 per the format doc: every file needs sha256 + licence, or the pack is rejected.
 
 **Attribution**: licence badge is a click target → opens the attribution view
@@ -136,7 +136,7 @@ no `--gold`; there, `--accent` *is* gold (`#D9A441`), so the athkar marker maps 
 **Chime** is not in the pack format's file tree today (athan/ + athkar/ only).
 **Ask:** either a `chime/` directory in the format, or chime voices ship as
 built-in non-pack sounds listed under a "Built-in" group in the picker. Recommend
-the latter for v1 (one less import-validation path); flag for Atlas/Forge.
+the latter for v1 (one less import-validation path); flagged for implementation.
 
 ## 5. Card 3 — Playback
 
@@ -167,10 +167,10 @@ the latter for v1 (one less import-validation path); flag for Atlas/Forge.
 4. No all-caps Latin eyebrows on the RTL layout — when language = Arabic, section
    eyebrows render the Arabic string in its own run at the same size, no
    letter-spacing (Arabic must not be letterspaced — it breaks joining visually).
-5. The sketch keeps every Arabic span `dir="rtl" lang="ar"`; Forge mirrors this
+5. The sketch keeps every Arabic span `dir="rtl" lang="ar"`; the implementation mirrors this
    with separate runs, not direction hacks.
 
-## 7. Slint implementation notes (for Forge — no code written here)
+## 7. Slint implementation notes (for implementation — no code written here)
 
 ### New components (define **before** use, in `ui/main.slint`)
 
@@ -254,16 +254,16 @@ callback set-athan-trim(int);              // seconds; Rust ×1000 → stop_afte
 - Preview/trim/volume edits go through the **same debounced save path** Step 3
   lands; no audio-specific persistence side channel.
 
-## 8. Open questions (need Atlas/Forge/Quill)
+## 8. Open questions (for the maintainers)
 
 1. **Chime source**: `chime/` in the pack format vs built-in sounds (recommend
    built-in for v1). §4.
 2. **`name_ar` / `reciter_ar`** optional manifest fields — format-doc addendum. §3.
 3. **Mode override semantics**: manifest default vs user override precedence —
    proposal: user override wins, "Reset to pack default" appears in the expanded
-   row only when an override exists. Confirm with Forge's mixer design.
+   row only when an override exists. Confirm with the mixer design.
 4. **Duration probing** at import must be part of the importer's contract (§3²).
-5. Quill's string table replaces every provisional label in the sketch; the
+5. The string table replaces every provisional label in the sketch; the
    sketch's structure, not its wording, is the deliverable.
 
 ## 9. Acceptance checklist (for the Phase 3 PR's visual gate)

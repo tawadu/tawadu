@@ -944,14 +944,14 @@ Decisions and deviations from §5.4:
 - **QA knobs:** `TAWADU_DEBUG_ATHKAR_CTX` and `TAWADU_DEBUG_ATHKAR_SCREEN`
   (start/session/complete/review) under `TAWADU_DEBUG_VIEW=athkar`; the
   Complete capture fills an in-memory-only done map so it reads honestly
-  (never persisted). Captures: `screenshots/phase6-5/athkar-*.png`.
+  (never persisted). Captures: `docs/archive/screenshots/phase6-5/athkar-*.png`.
 - **Home "Today" summary (landed 2026-12-17):** the home athkar card is now
   the compact summary from §5.4 — header `Athkar · N of 4 sets complete` and
   four context rows (label + `items · reps`, complete rows accent-soft),
   tapping a row opens that set straight into the session
   (`athkar-open-set`), tapping the header opens the start screen. Shared
   `athkar_context_cards` feeds both the start screen and the summary so they
-  cannot disagree. Captures: `screenshots/phase6-5/home-athkar-summary-*.png`.
+  cannot disagree. Captures: `docs/archive/screenshots/phase6-5/home-athkar-summary-*.png`.
 - **Still open from §5.4:** a played-through manual session with real
   clicks/audio is still a human check (the state transitions are covered by
   unit tests, the layout by the captures).
@@ -1002,7 +1002,7 @@ Decisions and deviations from §5.5:
   stepper uses 96 px so "Auto-stop after" is not clipped.
 - **QA knobs:** `TAWADU_DEBUG_VIEW=sound`, `TAWADU_DEBUG_SOUND_EVENT=<kind>`,
   `TAWADU_DEBUG_SOUND_PACKS=1` (packs sub-view). Captures in
-  `screenshots/phase6-5/sound-*.png` (EN Adhan/Athkar/packs, AR Iqamah Ink).
+  `docs/archive/screenshots/phase6-5/sound-*.png` (EN Adhan/Athkar/packs, AR Iqamah Ink).
 - **Still manual:** listening check of Preview/Stop on a real audio device and
   a human click-through — layout, selection, warning, chime label and no-reflow
   are covered by tests + captures; the engine itself is unchanged.
@@ -1019,7 +1019,7 @@ Decisions and deviations from §5.5:
 - **Screenshots:** the README gallery now shows the v0.2.0 surfaces — home
   Today summary, athkar start/session/complete, Sound master-detail (EN + AR
   Ink), Reminders, mosque editor — instead of the old congested list view.
-  New captures committed in `screenshots/phase6-5/`; the Phase 6 set stays for
+  New captures committed in `docs/archive/screenshots/phase6-5/`; the Phase 6 set stays for
   calendar / city picker / Ramadan / high-latitude.
 - **Copy review:** scanned `ui/main.slint` for literal visible strings — only
   symbols (`+`, `−`, `✓`) remain; every word is an `AppI18n` key; en/ar parity
@@ -1034,7 +1034,7 @@ Decisions and deviations from §5.5:
   only (no reflow).
 - **QA hooks:** `TAWADU_DEBUG_OPEN_MOSQUE_EDITOR_MS` added for the editor
   capture; the debug-view/section/sound/athkar knobs documented in
-  `docs/agent-guide.md`.
+  `docs/development.md`.
 - **Still a manual gate (not automated):** the §8.2 human checklists —
   listening to Preview/Stop on a real audio device, tray/Stop under a hidden
   window, and the three-task usability session. State transitions, honesty

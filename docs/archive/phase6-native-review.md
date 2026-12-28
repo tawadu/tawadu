@@ -1,4 +1,4 @@
-# Phase 6 — Native-review record (Quill, 2026-11-29)
+# Phase 6 — Native-review record (2026-11-29)
 
 > **Archived** — land/decision history. Superseded by the shipped en/ar catalogs (343 keys per locale) — see [phase5-ui-strings.md](../phase5-ui-strings.md) §12.
 

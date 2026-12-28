@@ -10,7 +10,7 @@
 > [`docs/attribution.md`](attribution.md) (licences and credits),
 > [`docs/ROADMAP.md`](ROADMAP.md) Phases 3 and 6.
 >
-> Status: draft for Sentinel / Atlas review.
+> Status: reviewed
 
 ---
 
