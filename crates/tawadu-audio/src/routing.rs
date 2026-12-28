@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use tawadu_core::settings::{AudioSettings, PlaybackMode};
 
-use crate::manifest::Manifest;
+use crate::manifest::{Manifest, Sequence};
 
 /// Event keys, matching `core::notify::NotificationKind::key()` for the four
 /// voiced kinds (the `system` kind has no voice).
@@ -58,20 +58,59 @@ pub enum ResolvedVoice<'a> {
 /// chime. An iqamah with no explicit pack choice never falls through to an
 /// athan pack — that is exactly the mistake that makes iqamah sound like a
 /// full athan. An explicit per-event choice still wins.
+///
+/// This entry point keeps the athan's empty state honest for the settings
+/// UI; the player asks for [`resolve_voice_with_floor`] with the chime
+/// fallback enabled so a prayer can never fire silently.
 pub fn resolve_voice<'a>(
     event: &str,
     audio: &AudioSettings,
     packs: &'a [InstalledPack],
 ) -> Option<ResolvedVoice<'a>> {
-    let choice = audio
+    resolve_voice_with_floor(event, audio, packs, false)
+}
+
+/// Resolve the voice for one event, with an EXPLICIT `chime_fallback` flag
+/// allowing the built-in chime as the athan's last resort.
+///
+/// The athan is the one prayer-voiced event whose "no pack" state is
+/// legitimate to report (the settings UI says so), yet the scheduler must
+/// never fire a prayer silently. The UI calls [`resolve_voice`] (flag off)
+/// and shows the empty state; [`crate::engine::plan_for_event`] passes the
+/// flag on and plays the chime floor instead of `None`. Chime and iqamah
+/// have the floor unconditionally — they can never be unvoiced.
+pub fn resolve_voice_with_floor<'a>(
+    event: &str,
+    audio: &AudioSettings,
+    packs: &'a [InstalledPack],
+    chime_fallback: bool,
+) -> Option<ResolvedVoice<'a>> {
+    let raw_choice = audio
         .event_voices
         .get(event)
         .and_then(|voice| voice.pack.as_deref());
 
-    // The chime/iqamah floor is the licence-free built-in chime. The
-    // built-in id is also a valid explicit choice for either event.
-    if (event == EVENT_CHIME || event == EVENT_IQAMAH)
-        && (choice.is_none() || choice == Some(BUILTIN_CHIME_ID))
+    // Resolve the explicit choice against what is actually installed
+    // BEFORE the floor rule: a choice naming a removed pack is dropped (it
+    // is not a pack the user can have meant), never treated as "the user
+    // chose a pack". Otherwise a removed iqamah choice skipped the chime
+    // floor and fell through the default chain to an athan pack — a full
+    // athan where a calm chime was the floor.
+    let choice = match raw_choice {
+        Some(id) if id == BUILTIN_CHIME_ID => Some(BUILTIN_CHIME_ID),
+        Some(id) if packs.iter().any(|pack| pack.id == id) => Some(id),
+        _ => None,
+    };
+
+    let floored = event == EVENT_CHIME || event == EVENT_IQAMAH;
+    let chime_chosen = choice == Some(BUILTIN_CHIME_ID);
+    // The chime and iqamah are voiced by the built-in chime unless a pack
+    // is explicitly chosen — the floor IS their default. The athan plays a
+    // pack whenever one can voice it; its chime is only the last resort
+    // (the explicit `chime_fallback` flag), except when the user picked the
+    // built-in chime by id.
+    if (floored && (choice.is_none() || chime_chosen))
+        || (chime_chosen && chime_fallback && event == EVENT_ATHAN)
     {
         return Some(ResolvedVoice::BuiltinChime);
     }
@@ -97,21 +136,35 @@ pub fn resolve_voice<'a>(
         });
     }
 
-    // No pack can voice this event. For the chime/iqamah the built-in is
-    // still available; for other events this is the honest empty state.
-    if event == EVENT_CHIME || event == EVENT_IQAMAH {
+    // No pack can voice this event. The built-in floor is still available
+    // for the chime/iqamah (and the athan when the caller allows it); for
+    // athkar this is the honest empty state.
+    if floored || (chime_fallback && event == EVENT_ATHAN) {
         return Some(ResolvedVoice::BuiltinChime);
     }
     None
 }
 
-/// Does the pack carry clips for this event kind? Athan/iqamah/chime voice
-/// from the pack's primary athan sequence; athkar needs athkar clips.
-fn pack_has_content(event: &str, pack: &InstalledPack) -> bool {
-    match event {
-        EVENT_ATHKAR => pack.manifest.has_athkar(),
-        _ => pack.manifest.primary_sequence().is_some(),
+/// The ONE content gate for an event: which sequence of a manifest voices
+/// it (routing, the playback plan and the manifest mode all read this, so
+/// they cannot disagree). The kind gate is strict:
+/// - `athkar` voices ONLY the named `athkar` sequence — athkar clips are
+///   never borrowed from the athan sequence, nor the athan from athkar;
+/// - every prayer-voiced event (athan, iqamah, chime) voices ONLY a prayer
+///   sequence through the prayer-only [`Manifest::primary_sequence`].
+///
+/// `None` means the pack cannot voice this event.
+pub fn sequence_for_event<'a>(event: &str, manifest: &'a Manifest) -> Option<&'a Sequence> {
+    if event == EVENT_ATHKAR {
+        manifest.sequences.get(EVENT_ATHKAR)
+    } else {
+        manifest.primary_sequence()
     }
+}
+
+/// Does the pack carry a sequence that can voice this event kind?
+fn pack_has_content(event: &str, pack: &InstalledPack) -> bool {
+    sequence_for_event(event, &pack.manifest).is_some()
 }
 
 /// The effective playback mode: user override first, then the manifest's
@@ -127,16 +180,10 @@ pub fn effective_mode(event: &str, pack: &InstalledPack, audio: &AudioSettings) 
     manifest_mode(event, pack)
 }
 
-/// The manifest's own default for an event: the named sequence's mode when
-/// one exists (athkar may define its own), else the primary sequence's.
+/// The manifest's own default for an event: the mode of the sequence that
+/// actually voices it ([`sequence_for_event`]), else sequential.
 fn manifest_mode(event: &str, pack: &InstalledPack) -> PlaybackMode {
-    if event == EVENT_ATHKAR {
-        if let Some(sequence) = pack.manifest.sequences.get(EVENT_ATHKAR) {
-            return sequence.mode;
-        }
-    }
-    pack.manifest
-        .primary_sequence()
+    sequence_for_event(event, &pack.manifest)
         .map(|sequence| sequence.mode)
         .unwrap_or(PlaybackMode::Sequential)
 }
@@ -209,6 +256,13 @@ mod tests {
                 FileEntry {
                     sha256: "bb".into(),
                     license: "CC0-1.0".into(),
+                },
+            );
+            sequences.insert(
+                EVENT_ATHKAR.to_string(),
+                Sequence {
+                    mode: PlaybackMode::Sequential,
+                    clips: vec!["athkar/morning.ogg".into()],
                 },
             );
             durations_ms.insert("athkar/morning.ogg".to_string(), Some(60_000));
@@ -417,6 +471,102 @@ mod tests {
             resolve_voice(EVENT_ATHKAR, &audio, &packs),
             Some(ResolvedVoice::Pack { .. })
         ));
+    }
+
+    // ---- AUD-01: one sequence gate for routing, plan and manifest mode ----
+
+    #[test]
+    fn athkar_files_without_an_athkar_sequence_cannot_voice_athkar() {
+        // Mismatch 1: `has_athkar()` said yes while the plan fell back to
+        // the primary (athan) sequence, so athkar sounded like the athan.
+        let mut p = pack("athkar-files-only", PlaybackMode::Sequential, true);
+        p.manifest.sequences.remove(EVENT_ATHKAR);
+        assert!(p.manifest.has_athkar(), "athkar files are still listed");
+        let audio = AudioSettings::default();
+        assert!(sequence_for_event(EVENT_ATHKAR, &p.manifest).is_none());
+        assert!(resolve_voice(EVENT_ATHKAR, &audio, std::slice::from_ref(&p)).is_none());
+        // The manifest mode for athkar is the neutral default, never the
+        // athan sequence's mode.
+        assert_eq!(
+            effective_mode(EVENT_ATHKAR, &p, &audio),
+            PlaybackMode::Sequential
+        );
+    }
+
+    #[test]
+    fn an_athkar_only_pack_cannot_voice_the_athan() {
+        // Mismatch 2: `primary_sequence()` fell back to the alphabetically
+        // first key (`athkar`), so an athkar-only pack voiced the athan
+        // with the athkar clips.
+        let mut p = pack("athkar-only", PlaybackMode::Sequential, true);
+        p.manifest.sequences.retain(|key, _| key == EVENT_ATHKAR);
+        p.manifest.sequences.get_mut(EVENT_ATHKAR).unwrap().mode = PlaybackMode::Shuffle;
+        assert!(p.manifest.primary_sequence().is_none());
+        let audio = AudioSettings::default();
+        assert!(sequence_for_event(EVENT_ATHAN, &p.manifest).is_none());
+        assert!(resolve_voice(EVENT_ATHAN, &audio, std::slice::from_ref(&p)).is_none());
+        assert!(sequence_for_event(EVENT_IQAMAH, &p.manifest).is_none());
+        assert!(sequence_for_event(EVENT_CHIME, &p.manifest).is_none());
+        // The athkar sequence itself still resolves, with its own mode.
+        assert!(sequence_for_event(EVENT_ATHKAR, &p.manifest).is_some());
+        assert_eq!(
+            effective_mode(EVENT_ATHKAR, &p, &audio),
+            PlaybackMode::Shuffle
+        );
+        // The athan's manifest default is the neutral fallback mode, not
+        // the athkar sequence's shuffle.
+        assert_eq!(
+            effective_mode(EVENT_ATHAN, &p, &audio),
+            PlaybackMode::Sequential
+        );
+    }
+
+    #[test]
+    fn a_removed_iqamah_choice_still_falls_to_the_builtin_chime() {
+        // AUD-16: Some("gone") used to skip the chime floor and fall through
+        // the default chain to the athan pack — a full athan for iqamah.
+        let packs = [
+            pack("athan-pack", PlaybackMode::Sequential, false),
+            pack("other-pack", PlaybackMode::Sequential, false),
+        ];
+        let mut audio = audio_with(EVENT_IQAMAH, Some("gone"), None);
+        audio.default_pack = Some("athan-pack".into());
+        assert_eq!(
+            resolve_voice(EVENT_IQAMAH, &audio, &packs),
+            Some(ResolvedVoice::BuiltinChime)
+        );
+        // Same for the chime event with a removed explicit choice.
+        let chime_audio = audio_with(EVENT_CHIME, Some("gone"), None);
+        assert_eq!(
+            resolve_voice(EVENT_CHIME, &chime_audio, &packs),
+            Some(ResolvedVoice::BuiltinChime)
+        );
+        // An installed iqamah choice still wins over the floor.
+        let audio = audio_with(EVENT_IQAMAH, Some("other-pack"), None);
+        match resolve_voice(EVENT_IQAMAH, &audio, &packs) {
+            Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "other-pack"),
+            other => panic!("expected the explicit iqamah pack, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_athan_chime_floor_is_an_explicit_fallback_flag() {
+        let packs = [pack("athan-pack", PlaybackMode::Sequential, false)];
+        let audio = AudioSettings::default();
+        // UI path (flag off): the athan's empty state stays honest.
+        assert!(resolve_voice(EVENT_ATHAN, &audio, &[]).is_none());
+        // Player path (flag on): no pack → the built-in chime floor.
+        assert_eq!(
+            resolve_voice_with_floor(EVENT_ATHAN, &audio, &[], true),
+            Some(ResolvedVoice::BuiltinChime)
+        );
+        // A pack that can voice the athan still wins over the floor.
+        match resolve_voice_with_floor(EVENT_ATHAN, &audio, &packs, true) {
+            Some(ResolvedVoice::Pack { pack, .. }) => assert_eq!(pack.id, "athan-pack"),
+            other => panic!("expected the pack, got {other:?}"),
+        }
+        // Athkar has no floor: the flag changes nothing there.
+        assert!(resolve_voice_with_floor(EVENT_ATHKAR, &audio, &[], true).is_none());
     }
 
     // ---- mode-override precedence (decision 7) ----
