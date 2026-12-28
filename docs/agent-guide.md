@@ -17,15 +17,22 @@ audio with voice packs, mosque iqamah profiles, athkar, Hijri calendar, tray +
 notifications. Rust workspace with a Slint desktop UI. No network, no account,
 no telemetry.
 
-**Plan of record — read these next, in this order:**
+**Current release v0.2.0.** What is next is [`ROADMAP.md`](ROADMAP.md) §7 and
+nothing else.
 
-1. [`ROADMAP.md`](ROADMAP.md) — phases, principles, pitfalls, known debt,
-   immediate next steps. Section 1 is the honest status.
-2. [`phase6-5-clarity-plan.md`](phase6-5-clarity-plan.md) — the active UX plan
-   (Phase 6.5). §7.1 is the phase table; §5.8 records what actually landed and
-   every deviation. **Find the next unlanded phase there.**
-3. [`architecture.md`](architecture.md) — core concepts, correctness rules,
+**Read these next, in this order:**
+
+1. [`ROADMAP.md`](ROADMAP.md) — §1 is the current state, §7 is the only
+   next-steps list, §4 is the pitfalls, §6 is the open debt.
+2. [`architecture.md`](architecture.md) — core concepts, correctness rules,
    Slint gotchas, `TAWADU_DEBUG_*` knobs, and the app module map.
+3. [`README.md`](README.md) — the documentation index: every doc, and whether
+   it is canonical, reference or archive.
+
+Phase 6.5 (`archive/phase6-5-clarity-plan.md`) is **complete and archived** —
+land/decision history only, released as v0.2.0; do not pick work from it. The
+delivered phases are tabulated in [`ROADMAP.md`](ROADMAP.md) §3, and the
+release-by-release record is [`../CHANGELOG.md`](../CHANGELOG.md).
 
 When a document and the code disagree, the code wins — and fix the document in
 the same change.
@@ -83,7 +90,9 @@ assets/                 bundled fonts, athkar corpus, cities.db, voices, licence
 design/                 brand tokens + style-guide.html (look & feel is a feature)
 screenshots/            visual-gate captures (phase6/rtl/…)
 packaging/              Windows NSIS installer + build script
+docs/README.md          documentation index (canonical | reference | archive)
 docs/ROADMAP.md, docs/architecture.md, docs/adr/0001-0002
+docs/archive/           superseded proposals, audits and plans — history, not plans
 
 Scratch / generated (gitignored): target/, scratch/, dist/, artifacts/, *.log
 ```
@@ -109,8 +118,11 @@ cargo test --workspace
 - CI runs the same three steps on ubuntu / windows / macOS
   (`.github/workflows/ci.yml`); the tray lifecycle test launches the real GUI
   binary, so on Linux it runs under xvfb with a stub SNI watcher.
-- Baseline (kept in sync with the count printed by `cargo test --workspace`):
-  **345 tests** (138 core + 108 audio + 99 app incl. 1 tray lifecycle + i18n wiring).
+- **Run the gate; CI is the source of truth.** No document in this repo carries a
+  hardcoded test count — it goes stale the moment a test is added. The count is
+  whatever `cargo test --workspace` prints and whatever the CI badge in
+  [`../README.md`](../README.md) reports. When a test is added or removed, nothing
+  in the docs needs updating; if you find a hardcoded count, delete it.
 
 **Windows pitfalls**
 
@@ -124,21 +136,22 @@ cargo test --workspace
 - **Blank window in a screenshot capture** is usually the GPU renderer on this
   desktop, not your change: verify against the committed build before
   debugging, and launch the app with `SLINT_BACKEND=winit-software` for QA
-  captures (pixel-identical for static screens). `scratch/capture_athkar.py`
-  does this and supports `--view athkar --screen start|session|complete|review`.
+  captures (pixel-identical for static screens). Combine it with the
+  `TAWADU_DEBUG_VIEW` / `TAWADU_DEBUG_ATHKAR_SCREEN` knobs to reach a specific
+  screen; QA capture scripts are not kept in the repo.
 
 ---
 
 ## 4. How a change is done here
 
-1. **Pick the task from the plan**, not from your imagination. Current work is
-   Phase 6.5 (`docs/phase6-5-clarity-plan.md` §7.1) is **complete** — all five
-   phases landed, released as **v0.2.0** (see `CHANGELOG.md`). Open work is
-   what `docs/ROADMAP.md` §7 lists next: T4 first-run + about/licences page,
-   remaining performance budgets, then Phase 7 (mobile) once the desktop has
-   settled.
-2. **Write the pure logic in core first with tests** (RED → GREEN). Each plan
-   phase lists its required tests in §8.1 and the acceptance in §5.x.
+1. **Pick the task from the plan**, not from your imagination. The current
+   release is **v0.2.0** (see [`../CHANGELOG.md`](../CHANGELOG.md)); the only
+   next-steps list is [`ROADMAP.md`](ROADMAP.md) §7. Phase 6.5 and the other
+   delivered phases are history — the plan that drove them is in
+   `docs/archive/` and is not a source of work.
+2. **Write the pure logic in core first with tests** (RED → GREEN). The task
+   description says what to assert; the "Definition of done" lives in the task,
+   not in an archived plan.
 3. **Then the app wiring**: state (`state.rs`) → callback(s) (`callbacks.rs`)
    → renderer (`*_ui.rs`) → Slint (`ui/main.slint`, `ui/types.slint`).
 4. **Strings**: never hardcode a visible English/Arabic literal in Rust or
@@ -153,10 +166,12 @@ cargo test --workspace
 5. **Run the gate**, then **look at the UI** (a real desktop or the
    `TAWADU_DEBUG_VIEW=…` screenshot capture) in English and Arabic, Plaster and
    Ink. Slint RTL/Arabic shaping is only true when you see it.
-6. **Update the records in the same change**: tick the phase row in
-   `docs/phase6-5-clarity-plan.md` §7.1 / §5.8 (date + deviations), refresh
-   `docs/ROADMAP.md` status, bump the test count in `README.md` §Status if it
-   changed.
+6. **Update the records in the same change**: add the user-visible change to
+   `CHANGELOG.md` under `[Unreleased]`; refresh `docs/ROADMAP.md` §1 (current
+   state) and, if you closed or opened something, §6/§7; update
+   `docs/architecture.md` when a concept, module or rule moved; update
+   `docs/attribution.md` for any new asset. Never write a test count into a
+   document.
 7. **Commit** small and green: `feat(phase6.5): phase 3 — athkar session` style.
    The repo convention is branch → PR → CI ×3 → merge; the maintainer may also
    land commits directly on `main`.
@@ -214,11 +229,20 @@ They live in `runtime.rs` / `debug_hooks.rs`; `docs/architecture.md` has the tab
 9. **Assets need a licence entry** before they are committed.
 10. **Data migrations are additive** (`serde(default)` / SQLite schema step),
     with a test loading the old blob/DB.
-11. **No new runtime dependency** without a note in the plan; no network call
+11. **No new runtime dependency** without a note in the change; no network call
     in any default path.
 12. **Don't commit runtime artefacts** (`dist/`, `target/`, `scratch/`, logs,
     screenshots taken by a throwaway probe) — `.gitignore` covers the usual
     suspects; check `git status` before `git add -A`.
+13. **Tests must never pair a fixed calendar date with wall-clock-relative
+    production code.** Prefer injectable time: pass `now` / `day` in. A test that
+    asserts `day = "2026-12-04"` while production prunes against `date('now')`
+    passes on the day it is written and fails 30 days later — that is exactly
+    how the athkar retention bug shipped (SQLite's UTC `date('now')` deleting rows
+    written with a fixed day). If a code path needs "today", it takes it as an
+    argument.
+14. **Retention and pruning are relative to the caller's day**, never the wall
+    clock: storage keeps what the caller says is today.
 
 ---
 

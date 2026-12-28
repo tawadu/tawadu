@@ -10,9 +10,9 @@
 > runs, no fabricated values, calm فصحى, no religious overclaiming.
 >
 > Sources: [`docs/ROADMAP.md`](ROADMAP.md) Phase 5 ·
-> [`docs/phase5-city-sources.md`](phase5-city-sources.md) (Scout's ledger +
-> Atlas decisions §10) · [`docs/phase5-ui-proposal.md`](phase5-ui-proposal.md)
-> (Prism's design contract) · [`docs/architecture.md`](architecture.md) ·
+> [`docs/phase5-city-sources.md`](phase5-city-sources.md) (licence ledger +
+> audit §10) · [`docs/archive/phase5-ui-proposal.md`](archive/phase5-ui-proposal.md)
+> (archived design contract) · [`docs/architecture.md`](architecture.md) ·
 > `crates/tawadu-core/src/prayer.rs` · `adhan` 0.2 `calculation.rs`.
 >
 > Status: **ACCEPTED by Atlas 2026-11-20 01:2x AST** (112 keys verified; F1 one-word
@@ -534,8 +534,10 @@ changes — the label stays.
 | **Total** | **208** |
 
 208 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
-row is excluded) plus the audio, athkar and credits tables = **321 keys per
-locale** (642 total in `locales/manifest.json`), full en/ar parity. Phase 6.5
+row is excluded) plus the audio, athkar and credits tables. **The current total
+is generated, not stated here:** 343 keys per locale / 686 in
+`locales/manifest.json` at v0.2.0 (the manifest's `counts` block is the only
+place the number should come from — see `scripts/gen_locales.py`). Phase 6.5
 added the new mosque/reminder/settings strings (mosque intro, migration card,
 legacy label, saving status, readable offset summary) and redefined the
 pre-alert keys without renaming them.

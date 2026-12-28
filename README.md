@@ -13,9 +13,9 @@
 
 ## Download
 
-**Windows:** grab the latest release — an installer (Start menu + uninstall) or a portable zip. → **[Download Tawadu](../../releases/latest)** · what changed: [`CHANGELOG.md`](CHANGELOG.md)
+**Windows:** grab the latest release — an installer (Start menu + uninstall) or a portable zip. → **[Download Tawadu](https://github.com/tawadu/tawadu/releases/latest)** · what changed: [`CHANGELOG.md`](CHANGELOG.md)
 
-macOS and Linux builds are on the roadmap (CI builds them; not yet signed/notarized).
+macOS and Linux are **not released yet**: CI compiles and tests both, but there are no installers or archives for them and nothing is signed or notarised. Windows is the only platform with release assets (unsigned).
 
 ---
 
@@ -77,22 +77,32 @@ A quiet, warm, spacious identity — the mark abstracts the mihrab niche and the
 
 ---
 
+## Documentation
+
+The full index — every document in `docs/`, marked canonical, reference or
+archive — is [`docs/README.md`](docs/README.md). The short path for someone
+working on the code: [`docs/agent-guide.md`](docs/agent-guide.md) (repo map, gate
+command, hard rules) and [`docs/architecture.md`](docs/architecture.md).
+
+---
+
 ## Status
+
+Current release **v0.2.0**.
 
 | | |
 |---|---|
-| Core (prayer, hijri, locations, scheduler, storage, CLI; qibla as a library module) | **done** |
-| Home + settings surfaces, notifications + tray | **done** (merged) |
-| Audio (packs, trim/fade/sequence/shuffle, import/export) | **built** |
-| Coverage (city picker, high-latitude honesty, Ramadan, calendar) | **built** |
-| i18n + RTL (Fluent en/ar, 343 keys per locale — full parity, RTL layout) | **gate pass** — residual rows recorded as accepted risk in [`docs/phase6-rtl-gate.md`](docs/phase6-rtl-gate.md) |
-| Phase 6.5 clarity — all five phases (immediate stop, 12/24h format, mosque editor, reminders preview, settings IA + one save model, iqamah migration, athkar session + Today summary, Sound master-detail, release polish) | **done — v0.2.0** ([`CHANGELOG.md`](CHANGELOG.md), [`docs/phase6-5-clarity-plan.md`](docs/phase6-5-clarity-plan.md)) |
-| Packaging (Windows installer + portable) | **v0.2.0 built** (`cargo build --release`; installer/portable zip via `packaging/build_windows.ps1` on a `v0.2.0` tag); previous release v0.1.2 in [Releases](../../releases/latest) |
-| Tests | 345 workspace tests green; `fmt` + `clippy -D warnings` + CI ×3 green. Perf re-check on the release build: 0.26 s cold start, ~91–105 MB, idle CPU ≈ 1.5 % of one core |
+| Core (prayer, hijri, locations, scheduler, storage, CLI; qibla as a library module with no desktop surface) | **done** |
+| Home, settings (two-pane, auto-save), Sound page, mosque editor, Reminders, calendar, tray + notifications | **done** |
+| Audio (voice packs: import, remove, preview, trim/fade/sequence/shuffle; one player, one master volume, built-in chime) | **done** |
+| Coverage (city picker over 172,046 bundled cities, high-latitude honesty, Ramadan, calendar) | **done** |
+| i18n + RTL (Fluent en/ar, 686 keys — 343 per locale, full parity, RTL layout) | **gate pass** on Windows — residual rows recorded as accepted risk in [`docs/archive/phase6-rtl-gate.md`](docs/archive/phase6-rtl-gate.md); macOS/Linux shaping not gated |
+| Phase 6.5 clarity — all five phases (immediate stop, 12/24 h format, mosque editor, reminders preview, settings IA + one save model, iqamah migration, athkar session + Today summary, Sound master-detail, release polish) | **done — v0.2.0** ([`CHANGELOG.md`](CHANGELOG.md), [`docs/archive/phase6-5-clarity-plan.md`](docs/archive/phase6-5-clarity-plan.md)) |
+| Packaging | **Windows only, v0.2.0 built** — installer + portable zip via `packaging/build_windows.ps1`, produced by `.github/workflows/release.yml` on a `v*` tag; all releases in [Releases](https://github.com/tawadu/tawadu/releases) |
+| Perf (release build) | 0.26 s cold start (to the backend log line), ~91–105 MB steady, idle CPU ≈ 1.5 % of one core — see [`docs/phase6-performance-budgets.md`](docs/phase6-performance-budgets.md) |
+| Tests & CI | `fmt`, `clippy --workspace --all-targets -D warnings` and `cargo test --workspace` on ubuntu / windows / macOS. The **CI badge above is the source of truth for the test count** — run `cargo test --workspace` to see it locally |
 
-The plan of record — phases, pitfalls, known debt and open decisions — is [`docs/ROADMAP.md`](docs/ROADMAP.md).
-
----
+Current state, known debt and the only next-steps list: [`docs/ROADMAP.md`](docs/ROADMAP.md) (§1, §6, §7).
 
 ## Build from source
 
@@ -106,7 +116,7 @@ cargo run -p tawadu-app -- cities
 
 On Linux, Slint needs `libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev libx11-dev libxdo-dev` (the CI workflow lists the same set). Release build: `cargo build --release --bin tawadu-app`.
 
-Working on the code — human or AI agent? Start with [`docs/agent-guide.md`](docs/agent-guide.md) (repo map, the gate command, hard rules); the architecture reference is [`docs/architecture.md`](docs/architecture.md).
+Working on the code — human or AI agent? Start with [`docs/agent-guide.md`](docs/agent-guide.md) (repo map, the gate command, hard rules); the architecture reference is [`docs/architecture.md`](docs/architecture.md). Every doc, with its status, is indexed in [`docs/README.md`](docs/README.md).
 
 ---
 

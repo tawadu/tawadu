@@ -75,11 +75,12 @@ much easier to use. No new runtime dependencies; settings stay additive
 
 - `docs/agent-guide.md` — the contributor/AI-agent front door (repo map, the
   gate command, workflow, hard rules, troubleshooting).
-- `docs/phase6-5-clarity-plan.md` (§5.8–§5.11 record what actually landed and
-  every deviation), `docs/ROADMAP.md`, `docs/architecture.md` updated.
-- 345 workspace tests (core + audio + app including the real-GUI tray
-  lifecycle test); `fmt` and `clippy -D warnings` clean; i18n parity guard
-  (343 keys per locale, en = ar).
+- `docs/archive/phase6-5-clarity-plan.md` (§5.8–§5.11 record what actually
+  landed and every deviation), `docs/ROADMAP.md`, `docs/architecture.md`
+  updated.
+- The workspace suite (core + audio + app, including the real-GUI tray
+  lifecycle test) green; `fmt` and `clippy -D warnings` clean; i18n parity
+  guard (343 keys per locale, en = ar).
 - Performance re-check on the release build: 0.26 s cold start, ~91–105 MB
   steady, idle CPU ≈ 1.5 % of one core — no regression.
 - New captures in `screenshots/phase6-5/` (EN + AR, Plaster + Ink): home
@@ -93,8 +94,66 @@ much easier to use. No new runtime dependencies; settings stay additive
   Mosques → *Use as default mosque* (or leave them as the fallback).
 - Nothing is sent anywhere; no account; no telemetry.
 
-## [0.1.2] — earlier
+## [0.1.2] — 2026-12-06
 
-Initial packaged desktop release: prayer times, adhan audio with voice packs,
-athkar, Hijri calendar, tray + notifications (Windows installer + portable
-zip).
+Everything in 0.1.1, plus two fixes to how the app starts and how the installer
+is built:
+
+- The app launches **without a console window**; logs go to a file and stderr
+  without panicking when there is no console.
+- Packaging builds the release binary **before** checking that it exists (the
+  installer no longer ships a stale or missing exe).
+
+## [0.1.1] — 2026-12-05
+
+- The Tawadu mark is embedded as the **Windows exe icon**.
+- Formatting fix restoring a green `cargo fmt --check` in CI.
+
+## [0.1.0] — 2026-12-05
+
+First packaged public build: **Windows installer (NSIS) + portable zip**,
+produced by the release workflow on a `v*` tag. It carried the Phase 6 feature
+set: prayer times (all methods, high-latitude rules, per-prayer adjustments),
+adhan audio with voice packs, athkar, Hijri calendar, tray + notifications,
+offline-first with no account and no telemetry.
+
+## [Unreleased]
+
+### Refactor & correctness
+
+- **Athkar retention no longer reads the wall clock.** `record_athkar_repeat`
+  prunes relative to the **caller-supplied local day** instead of SQLite's UTC
+  `date('now')`, and the day just written is never deleted. This fixes the
+  time bomb that turned 5 app tests and 2 core tests red on 2026-12-20 — fixed
+  calendar dates in tests paired with wall-clock-relative production code.
+- **Prayer times are computed per civil day.** `prayer::compute_local` anchors on
+  local noon so date-line zones (UTC+14, UTC−12) stay on the requested civil
+  date; the app call sites use it.
+- **Nested settings defaults.** Container-level `serde(default)` on the nested
+  settings structs, so adding a field can no longer turn an old settings blob
+  into `LoadOutcome::Corrupt`.
+- **Schema downgrade guard.** A database written by a newer schema version is
+  refused instead of being silently downgraded, its version marker is left
+  untouched, and the marker is parsed strictly.
+- **`parse_time` no longer guesses.** Ambiguous unmarked 12-hour input (`12:30`)
+  is rejected instead of being read as `00:30`.
+- **City search ordering.** The population `ORDER BY` now runs before the `LIMIT`
+  in the prefix and `LIKE` scans.
+- **The stored location is the single source of truth.** The legacy name lookup
+  that could map `Paris, TX` to Paris, FR is gone.
+
+### Documentation
+
+- `docs/README.md` — a documentation index (canonical | reference | archive).
+- Superseded proposals, audits and plans moved to `docs/archive/` with a banner
+  naming what superseded them; `docs/athkar-ui-strings-needed.md` removed.
+- `docs/ROADMAP.md` §1 rewritten as current state; `docs/architecture.md` core
+  concepts rewritten to the shipped model (single player, no ducking/snooze/JSON
+  export); `docs/agent-guide.md`, `SECURITY.md` and `docs/attribution.md`
+  corrected.
+
+[Unreleased]: https://github.com/tawadu/tawadu/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tawadu/tawadu/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/tawadu/tawadu/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/tawadu/tawadu/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/tawadu/tawadu/releases/tag/v0.1.0

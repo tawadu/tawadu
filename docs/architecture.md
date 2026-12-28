@@ -5,15 +5,15 @@ Tawadu is three crates plus a Slint interface. The rule that shapes everything:
 future mobile shell.**
 
 > New here (human or AI agent)? Start with [`agent-guide.md`](agent-guide.md):
-> where the plan lives, the one gate command, and the hard rules. This file is
-> the architecture reference behind it.
+> the repo map, the gate command, the hard rules. The full document list is
+> [`README.md`](README.md). This file is the architecture reference behind it.
 
 ```
 crates/tawadu-core     pure logic        (prayer, scheduler, locations, hijri, qibla, athkar, settings, storage)
-crates/tawadu-audio    audio engine      (mixer, fades, voice-pack editor)
+crates/tawadu-audio    audio engine      (one player, render cache, voice-pack routing/import/edit, chime)
 crates/tawadu-app      desktop shell     (Slint UI, tray, notifications, scheduler wiring)
 ui/                    .slint components and themes
-assets/                voices, athkar corpus, sounds, fonts, licences
+assets/                voices, athkar corpus, fonts, licences, cities.db
 design/                brand & visual style (tokens are the source of truth)
 ```
 
@@ -24,15 +24,45 @@ design/                brand & visual style (tokens are the source of truth)
   (morning / evening / sleep / after-prayer) and pre-alerts (`−N` minutes).
 - **Scheduler** — computes the next event, sleeps until it, fires it, recomputes.
   Recomputes on start-up, location/method change, settings change, system clock
-  change, **wake from sleep**, and every midnight.
-- **Athan state machine** — `idle → pre-alert → playing → (post-athan dua/athkar) → idle`,
-  with snooze / dismiss / manual play.
-- **Audio engine** — one mixer, channels `athan` / `athkar` / `chime`; per-channel
-  volume, fade envelopes, ducking, output-device selection, hard stop.
+  change, **wake from sleep**, and every midnight. `Timeline::due` sweeps
+  `(watermark, now]` after a wake, so an alert missed while asleep is not
+  dropped; a fired-event ledger (SQLite table `fired`) prevents double-firing
+  and repeat-firing after a restart.
+- **Prayer times per civil day** — `prayer::compute_local` anchors each day on
+  local noon so date-line zones (UTC+14, UTC−12) stay on the requested civil
+  date. `adhan` returns bare UTC clock readings, so `prayer.rs` resolves each
+  reading to the right absolute instant (see *Calculation backend*).
+- **Playback session** — one session at a time, owned by the shell
+  (`PlaybackSession` in `state.rs`): `idle → playing → stopped`. Stop is a hard
+  stop that silences the player immediately; the configured trim is a
+  **maximum length**, not the stop. There is no snooze, dismiss or post-athan
+  dua step — the model is start, stop, done.
+- **Audio engine (`tawadu-audio`)** — a **single** `rodio` player driven by a
+  command channel (`play`, `stop`, `set-volume`, `shutdown`) with **one master
+  volume**. It is not a multi-channel mixer: nothing ducks, nothing mixes, and
+  there is no output-device selection. Clips are rendered non-destructively on
+  demand (trim / fade) into a cache keyed by
+  `(source sha256, edit, stop_after_ms)`, so edits never rewrite a pack's bytes.
+  Routing is pure over `(AudioSettings, &[InstalledPack])`; the **alert chime
+  and iqamah have a licence-free floor** — the built-in generated chime
+  (`crates/tawadu-audio/src/chime.rs`, synthesised, no asset) — so an iqamah
+  never silently falls through to an adhan pack.
 - **Voice-pack editor** — decode → trim → fade → (resample) → concatenate → encode,
   entirely offline. See [voice-pack-format.md](voice-pack-format.md).
-- **Persistence** — SQLite for settings, history, athkar progress, pack metadata
-  and mosque profiles; JSON export for portability.
+- **Persistence** — SQLite (`meta`, `settings`, `fired`, `athkar_progress`,
+  `mosque_profiles`). There is no history table and no JSON export; settings are
+  a versioned JSON blob with `serde(default)` on the whole nested structure, so
+  an older blob still loads when a field is added. A database written by a newer
+  schema version is refused rather than downgraded.
+- **Storage never consults a wall clock for retention.** Athkar retention prunes
+  relative to the **caller-supplied local day** (`record_athkar_repeat(…, day)`),
+  not SQLite's UTC `date('now')` — the day being written is never deleted. The
+  only clock read in the storage layer stamps `updated_at` metadata; it never
+  decides what is kept.
+- **Qibla (`tawadu-core/src/qibla.rs`) — intentional, not yet wired.** The
+  module is public API (`bearing_to_kaaba`, `cardinal`) kept for the future
+  mobile shell. The desktop UI has no Qibla row or screen; do not expect a
+  surface for it.
 
 ## Desktop shell module map (`tawadu-app`)
 
@@ -46,7 +76,7 @@ window, timers, event loop). Everything else lives in one module per concern:
 | `debug_hooks.rs` | `TAWADU_DEBUG_*` startup view override + timed QA knobs |
 | `runtime.rs` | Controlled clock (`now()`), scheduler thread, notifications, fonts, logging, single instance |
 | `home.rs` | Home render + pure helpers (`hhmm`, `day`, `next_iqamah_text`, `reminder_preview`, `iqamah_helper`) |
-| `settings_ui.rs` | Settings/audio/credits renderers, pack/voice rows, import worker, removed-pack fallback |
+| `settings_ui.rs` | Settings / Sound / credits renderers, pack & voice rows, import worker, removed-pack fallback |
 | `athkar_ui.rs` | Athkar tick/refresh + view model builder + localized context labels |
 | `calendar_ui.rs` | Hijri/Gregorian calendar view model |
 | `mosque.rs` | Mosque drafts, debounced writes, activation, legacy-iqamah migration |
@@ -55,7 +85,7 @@ window, timers, event loop). Everything else lives in one module per concern:
 | `theme.rs` | Theme tokens → `Palette` global + `TAWADU_DEBUG_THEME` override |
 | `i18n.rs` / `i18n_apply.rs` | Fluent service / pushing every `AppI18n` string |
 | `tray.rs`, `autostart.rs`, `gps.rs`, `restore.rs`, `cli.rs`, `util.rs` | Platform integrations and small helpers |
-| `tests.rs` | Unit tests for the shell (`#[cfg(test)] mod tests`) |
+| `tests.rs` | Unit tests for the shell (`#[cfg(test)] mod tests`); `tests/i18n_wiring.rs` and `tests/tray_lifecycle.rs` are integration tests |
 
 Rules for new code: pure helpers that can be tested headlessly go in the
 module that owns the concern (not in `callbacks.rs`); state lives in `state.rs`;
@@ -65,18 +95,28 @@ a renderer never persists; `main.rs` never grows a feature.
 
 `adhan` 0.2 computes the times. It exposes every knob — method, madhab,
 high-latitude rule, rounding, shafaq, polar-circle resolution — so `PrayerConfig`
-maps onto it directly.
+maps onto it directly. Twelve named methods plus `Custom` (own Fajr/Isha angles).
 
 `adhan` returns UTC **clock readings with no date attached**, so `prayer.rs`
 reconstructs the absolute instant by anchoring each reading to the day's transit:
 a reading that belongs to the previous UTC day (anywhere far enough east, e.g.
 Auckland) steps back, and one that belongs to the next day steps forward.
+`compute_local` builds on that to keep the whole day on the local civil date.
 
 ## Known limitations
 
-- The city database is a small bundled list; the full GeoNames set is a later addition.
+- **The city database is the full bundled GeoNames derivation** — 172,046 cities,
+  807,552 search aliases, IANA timezones (see
+  [`phase5-city-sources.md`](phase5-city-sources.md)). Search is offline over
+  that bundle; there is no online lookup.
+- **macOS and Linux are compile-and-test only.** CI builds and tests both; there
+  are no release assets and no visual/RTL gate on those platforms.
 - Inside the polar circles a time can be genuinely undefined (the midnight sun has
-  no sunrise). `PrayerTimes` holds `Option`s for exactly that reason.
+  no sunrise). `PrayerTimes` holds `Option`s for exactly that reason and the UI
+  shows `—`.
+- **Qibla has no desktop surface** (see above).
+- Cold start is measured to the backend's log line, not first paint; there is no
+  first-frame instrumentation.
 
 ## Correctness rules (non-negotiable)
 
@@ -87,8 +127,11 @@ Auckland) steps back, and one that belongs to the next day steps forward.
 5. Everything fails soft: no audio device → notification only; no city database →
    manual entry; no network → fully functional.
 6. **Never announce stale prayers**: events more than 120 s late are intentionally
-   dropped, never announced (Sentinel confirmed, Atlas ratified). A 20-min-late
-   athan is worse than silence; the home screen still shows the correct next prayer.
+   dropped, never announced. A 20-min-late athan is worse than silence; the home
+   screen still shows the correct next prayer.
+7. **Time is injected** into calculation and storage paths: "now" is a parameter,
+   never a clock read inside a module. A fixed-date test must never depend on the
+   wall clock — see [`ROADMAP.md`](ROADMAP.md) §4.
 
 ## Platform integration
 
@@ -119,7 +162,9 @@ Auckland) steps back, and one that belongs to the next day steps forward.
   `TextInput.edited` takes **no arguments** and you read `self.text`; use `SharedString`
   in callback closures; callbacks must be registered on the **strong** handle while
   closures capture a `Weak`.
-- The settings page is inside a `Flickable` because the cards outgrow the window.
+- The settings page is inside a `Flickable` because the cards outgrow the window; the
+  Sound page scrolls only its voice list so selecting a voice never reflows the page.
+- RTL screens are written as separate `if (AppI18n.rtl)` / `if (!AppI18n.rtl)` blocks.
 
 ## Controlled clock (testing notifications)
 
@@ -141,11 +186,19 @@ fires the athan and iqamah while correctly dropping the stale pre-alert.
 
 ## Testing
 
-- **Reference fixtures** — captured prayer times for ~20 cities × 12 months × all
-  methods; assert within 1 minute.
-- Unit tests for methods, madhabs, high-latitude, DST, Hijri, iqamah offsets.
-- Property tests: timeline is monotonic; no overlapping athan; offsets ≥ 0.
-- Manual QA: sleep/wake, clock change, DST, timezone travel, no-audio, no-network,
-  125/150% DPI.
+- **Reference checks** for a handful of city/method pairs (Riyadh and Makkah
+  Umm al-Qura, London ISNA), plus Hanafi vs Shafi Asr, per-prayer adjustments,
+  ordering, far-east UTC-day anchoring, high-latitude rules, and polar day/night
+  (Tromsø June and December, Oslo June).
+- Unit tests for methods, madhabs, DST/timezones, Hijri, iqamah offsets, settings
+  migrations (`serde(default)` on an old blob), storage schema steps and the
+  downgrade guard, and the athkar retention day maths.
+- Shell: `crates/tawadu-app/src/tests.rs`, plus `tests/i18n_wiring.rs` (every
+  `AppI18n.*` read by Slint has a setter) and `tests/tray_lifecycle.rs` (launches
+  the real GUI binary; under xvfb on Linux).
+- Shell behaviour that needs eyes is checked with the `TAWADU_DEBUG_*` view
+  overrides and a screenshot, in English and Arabic.
+- **The gate is the source of truth for the count**: `cargo test --workspace`
+  (three OSes in CI). Do not hardcode a test number in a document.
 
 See [adr/](adr/) for decision records.

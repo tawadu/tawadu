@@ -304,8 +304,9 @@ entry → the pack is rejected at import.* The message says so plainly.
    the pack's `licenses/` file, unedited.
 4. **Fonts** — `credits-fonts-heading`; one row per font (IBM Plex Sans,
    IBM Plex Sans Arabic, Amiri) with its SIL OFL 1.1 entry.
-5. **Software libraries** — `credits-libraries-heading`; one row per crate from
-   `docs/attribution.md` §Rust dependencies.
+5. **Software libraries** — `credits-libraries-heading`; one row per crate the app
+   links (licence metadata from each crate's own `Cargo.toml`; there is no
+   hand-maintained crate table in `docs/attribution.md`).
 6. **Footer** — `credits-empty` when there is nothing to show; otherwise a line
    pointing to `docs/attribution.md` as the fuller record.
 

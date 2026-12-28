@@ -1,10 +1,9 @@
 # Phase 6 — performance budgets (measured)
 
-Companion to [`ROADMAP.md`](ROADMAP.md) Phase 6 task 4 (*"Measure the budgets …
-Enforce with a benchmark, not a claim"*) and gap #9 (*"Performance budgets
-unmeasured"*). Phase 5 routed two UI-thread costs here as **N10** and **N11**;
-this document records what they actually cost, the design that closes them, and
-how the budget gets enforced.
+The measured record behind the **Performance** row of [`ROADMAP.md`](ROADMAP.md)
+§1. Phase 5 routed two UI-thread costs here as **N10** and **N11**; this document
+records what they actually cost, the design that closes them, and what is still
+owed to enforce the budgets (see §4 and [`ROADMAP.md`](ROADMAP.md) §6).
 
 ---
 
@@ -38,10 +37,15 @@ costs Phase 5 found; both now have a measured baseline and a merged fix.
 
 ### Method
 
-Probe scripts `scratch/n10_probe.py`, `scratch/n10_probe2.py` (timings) against
-`assets/cities.db` — 172,046 records, 807,552 aliases, the exact bundle the app
-ships. The probe reproduces `CityDb::search` step for step (prefix range scans →
-substring fallback when the prefix pass is sparse → per-id lookup loop).
+A throwaway local probe timed the search against `assets/cities.db` — 172,046
+records, 807,552 aliases, the exact bundle the app ships — reproducing
+`CityDb::search` step for step (prefix range scans → substring fallback when the
+prefix pass is sparse → per-id lookup loop). That probe was not kept in the
+repository: treat the timings below as magnitudes that located the problem, not
+as a reproducible benchmark. The reproducible harness for the shipped budgets
+(B1–B4) is [`scripts/bench_budgets.py`](../scripts/bench_budgets.py) and
+[`scripts/bench_athan.py`](../scripts/bench_athan.py); an asserting benchmark for
+B5/B6 is still owed (§4).
 
 **Caveat:** the probe runs Python's `sqlite3` (SQLite **3.53.1**); the app bundles
 SQLite **3.46.0** via `rusqlite` 0.32.1 (`bundled` feature). Treat the numbers as
@@ -67,7 +71,7 @@ The per-id lookup loop alone, for a sparse query yielding 572 ids:
 
 ### Findings
 
-1. **Search is already debounced.** A 150 ms `Timer` (Prism §3) drains a pending
+1. **Search is already debounced.** A 150 ms `Timer` drains a pending
    query, so the scan runs once per pause, not per keystroke. The "~110 ms per
    keystroke" framing in the routing note is stale on that point.
 2. **The cost is the substring fallback, and it is the common case.** It runs
@@ -88,7 +92,7 @@ Implemented in **PR #10** (`07b87cc`):
 
 - **(a) Escape the substring pattern.** ✅ `like_literal()` escapes `%`, `_`
   and the escape character; the fallback carries `ESCAPE '\'`. A unit test
-  pins `%`, `_` and `\` as literals. Prism §3's prefix + substring behaviour
+  pins `%`, `_` and `\` as literals. The prefix + substring behaviour
   is unchanged.
 - **(b) Collapse the N+1.** ✅ one `IN (…)` per 500-id chunk through a shared
   `hit_from_row` mapper (which also de-duplicates `by_id`). Measured 16.3 ms →
@@ -104,10 +108,11 @@ Implemented in **PR #10** (`07b87cc`):
 
 ### Method
 
-`scratch/n11_probe.py` against a **copy** of the live
+The measurement ran against a **copy** of the live
 `%APPDATA%/tawadu/tawadu.db`, running the app's exact UPSERT
 (`save_mosque`, `storage.rs:246`) with a commit per statement — which is what a
-keystroke does.
+keystroke does. The probe was a local throwaway and is not kept in the repo; the
+design conclusion is pinned by tests instead (§3, Design).
 
 ### Measured
 
@@ -159,7 +164,7 @@ Implemented in **PR #11**:
 
 ## 4. Enforcing
 
-ROADMAP task 4 requires a benchmark, not a claim. **Still owed:** B5 and B6 are
+"Measure with a benchmark, not a claim." **Still owed:** B5 and B6 are
 closed by the fixes above rather than by an assertion, and the harness that
 would stop them regressing has not been built. Concretely, when it is:
 
@@ -175,7 +180,7 @@ Both belong with the B1–B4 harness.
 
 ## 5. B1–B3 measurements (this session)
 
-Harness: `scratch/bench_budgets.py` — launches the release binary with a fresh
+Harness: [`scripts/bench_budgets.py`](../scripts/bench_budgets.py) — launches the release binary with a fresh
 throwaway APPDATA/LOCALAPPDATA (fresh install path), `RUST_LOG=info`, debug clock
 (`TAWADU_DEBUG_NOW=2026-12-04T09:00:00Z`), `TAWADU_DEBUG_AUTOQUIT_MS=22000`, sample
 `psutil` every 250 ms; quits at the autoquit timer.
