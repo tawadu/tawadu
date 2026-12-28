@@ -180,7 +180,9 @@ pub(crate) fn reminder_preview(
             let prefix = if local_date == today {
                 String::new()
             } else {
-                format!("{} · ", local_date.format("%a %d"))
+                // Localised weekday + day ("Tue 29" / "الثلاثاء 29"), never
+                // chrono's English `%a` inside the Arabic preview.
+                format!("{} · ", localized_date(i18n, local_date, false))
             };
             let mut bits = vec![format!(
                 "{athan_label} {}",

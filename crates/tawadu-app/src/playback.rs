@@ -51,7 +51,7 @@ pub(crate) fn begin_playback(
 /// plan), clear the playback session, and make the bar/tray agree. Lock
 /// order is state → playback everywhere; this is the only other lock.
 pub(crate) fn stop_playback(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
-    let guard = state.lock().unwrap();
+    let guard = state_lock(state);
     if let Some(engine) = &guard.engine {
         engine.stop();
     }

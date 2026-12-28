@@ -32,4 +32,5 @@ phase5-mosque-done = Done
 phase5-mosque-home-caption = {$name} · {$offsets}
 phase5-mosque-home-empty = Set your mosque's iqamah offsets
 phase5-mosque-removed-status = Mosque removed — no active mosque.
+phase5-mosque-not-found = Mosque not found. Close the dialog and try again.
 phase5-mosque-edit = Edit

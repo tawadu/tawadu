@@ -2,6 +2,44 @@
 
 use crate::*;
 
+/// Compact weekday keys, Monday first (`chrono::Weekday::num_days_from_monday`).
+const WEEKDAY_KEYS: [&str; 7] = [
+    "phase5-date-weekday-mon",
+    "phase5-date-weekday-tue",
+    "phase5-date-weekday-wed",
+    "phase5-date-weekday-thu",
+    "phase5-date-weekday-fri",
+    "phase5-date-weekday-sat",
+    "phase5-date-weekday-sun",
+];
+/// English fallbacks (the catalog's own EN values) for an unresolvable key.
+const WEEKDAY_FALLBACK: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTH_FALLBACK: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// A compact Gregorian date in the active script: "Sun 29 Dec 2026" in
+/// English, "الأحد 29 ديسمبر 2026" in Arabic. `chrono`'s `%a`/`%b` are
+/// English-only, so the weekday and month come from the catalog (§4.10) —
+/// the Arabic UI never shows an English weekday. `with_year` adds the year
+/// (the calendar's selected-day header); the reminders preview shows only
+/// weekday + day.
+pub(crate) fn localized_date(catalog: &i18n::I18n, date: NaiveDate, with_year: bool) -> String {
+    let weekday = date.weekday().num_days_from_monday() as usize;
+    let month = date.month() as usize; // 1..=12
+    let weekday_name = catalog
+        .tr(WEEKDAY_KEYS[weekday], None)
+        .unwrap_or_else(|| WEEKDAY_FALLBACK[weekday].to_string());
+    let month_name = catalog
+        .tr(&format!("phase5-date-month-{month:02}"), None)
+        .unwrap_or_else(|| MONTH_FALLBACK[month - 1].to_string());
+    if with_year {
+        format!("{weekday_name} {} {month_name} {}", date.day(), date.year())
+    } else {
+        format!("{weekday_name} {} {month_name}", date.day())
+    }
+}
+
 /// Render the calendar month: dual numbering (both engine values), today
 /// anchor, engine-bound navigation (Umm al-Qura table 1343–1500 AH — never
 /// an extrapolated guess), selected-day times with the same —/estimated
@@ -142,7 +180,7 @@ pub(crate) fn build_calendar(
         .tr("phase5-cal-day-strip", None)
         .unwrap_or_else(|| "Times for this day".to_string());
     ui.set_selected_day_strip(day_strip.into());
-    ui.set_selected_day_date(sel.format("%a %d %b %Y").to_string().into());
+    ui.set_selected_day_date(localized_date(&state.i18n, sel, true).into());
 
     // Ramadan banner: offer during Ramadan when off; gentle end notice.
     let cur_ramadan = from_gregorian(today)
@@ -167,4 +205,66 @@ pub(crate) fn build_calendar(
         }
         .into(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog(locale: i18n::Locale) -> i18n::I18n {
+        let mut catalog = i18n::I18n::load().expect("catalogs load (build invariant)");
+        catalog.set_locale(locale);
+        catalog
+    }
+
+    #[test]
+    fn localized_date_never_uses_chrono_english_in_arabic() {
+        // 2026-12-29 is a Tuesday.
+        let date = NaiveDate::from_ymd_opt(2026, 12, 29).expect("valid date");
+        assert_eq!(
+            localized_date(&catalog(i18n::Locale::English), date, true),
+            "Tue 29 Dec 2026"
+        );
+        assert_eq!(
+            localized_date(&catalog(i18n::Locale::English), date, false),
+            "Tue 29 Dec"
+        );
+        assert_eq!(
+            localized_date(&catalog(i18n::Locale::Arabic), date, true),
+            "الثلاثاء 29 ديسمبر 2026"
+        );
+        assert_eq!(
+            localized_date(&catalog(i18n::Locale::Arabic), date, false),
+            "الثلاثاء 29 ديسمبر"
+        );
+    }
+
+    #[test]
+    fn every_weekday_and_month_resolves_in_both_locales() {
+        let ar = catalog(i18n::Locale::Arabic);
+        let en = catalog(i18n::Locale::English);
+        // Monday-first week covers all seven weekday keys.
+        let monday = NaiveDate::from_ymd_opt(2026, 1, 5).expect("valid date");
+        for offset in 0..7 {
+            let date = monday + chrono::Duration::days(offset);
+            let ar_text = localized_date(&ar, date, true);
+            assert!(
+                !ar_text.chars().any(|c| c.is_ascii_alphabetic()),
+                "Arabic date carries Latin letters: {ar_text:?}"
+            );
+            assert!(
+                !localized_date(&en, date, true).is_empty(),
+                "English date is empty for {date}"
+            );
+        }
+        // The first of every month covers all twelve month keys.
+        for month in 1..=12 {
+            let date = NaiveDate::from_ymd_opt(2026, month, 1).expect("valid date");
+            let ar_text = localized_date(&ar, date, false);
+            assert!(
+                !ar_text.chars().any(|c| c.is_ascii_alphabetic()),
+                "Arabic date carries Latin letters: {ar_text:?}"
+            );
+        }
+    }
 }

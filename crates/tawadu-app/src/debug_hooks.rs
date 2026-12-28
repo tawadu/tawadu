@@ -167,7 +167,7 @@ pub(crate) fn install_debug_timers(
             Duration::from_millis(ms),
             move || {
                 log::info!("debug: quitting event loop");
-                quit_state.lock().unwrap().flush_save();
+                state_lock(&quit_state).flush_save();
                 let _ = slint::quit_event_loop();
             },
         );
@@ -182,7 +182,7 @@ pub(crate) fn install_debug_timers(
             move || {
                 // Mutate through the same path as a UI handler: marks the
                 // debounce window, no immediate save.
-                let mut state = touch_state.lock().unwrap();
+                let mut state = state_lock(&touch_state);
                 // Contract with tray_lifecycle phase 5: default + 5 (= 15).
                 state.settings.pre_alert_minutes =
                     tawadu_core::settings::Settings::default().pre_alert_minutes + 5;
@@ -202,7 +202,7 @@ pub(crate) fn install_debug_timers(
             Duration::from_millis(ms),
             move || {
                 if let Some(ui) = weak.upgrade() {
-                    let s = modal_state.lock().unwrap();
+                    let s = state_lock(&modal_state);
                     *s.ramadan_confirm.borrow_mut() = 1;
                     ui.set_ramadan_confirm(1);
                     log::info!("debug: ramadan confirm modal opened");
@@ -222,7 +222,7 @@ pub(crate) fn install_debug_timers(
             Duration::from_millis(ms),
             move || {
                 if let Some(ui) = weak.upgrade() {
-                    let mut s = ramadan_state.lock().unwrap();
+                    let mut s = state_lock(&ramadan_state);
                     *s.ramadan_confirm.borrow_mut() = 0;
                     ui.set_ramadan_confirm(0);
                     s.settings.pre_ramadan_theme = Some(s.settings.theme);

@@ -2,12 +2,86 @@
 
 use crate::*;
 
+/// Manual-coordinates range error for one axis (`latitude`/`longitude`), from
+/// the catalog so the Arabic UI gets Arabic copy; the English sentence stays
+/// the honest fallback when the key cannot be resolved.
+fn bounds_error(catalog: &i18n::I18n, key: &str, min: i64, max: i64, fallback: &str) -> String {
+    let mut args = fluent::FluentArgs::new();
+    args.set("min", min);
+    args.set("max", max);
+    catalog
+        .tr(key, Some(&args))
+        .unwrap_or_else(|| fallback.to_string())
+}
+
+/// Both coordinate fields failed to parse: one sentence naming both ranges,
+/// each with its own bounds (lat ±90, lon ±180).
+fn both_bounds_error(catalog: &i18n::I18n) -> String {
+    let mut args = fluent::FluentArgs::new();
+    args.set("latMin", -90);
+    args.set("latMax", 90);
+    args.set("lonMin", -180);
+    args.set("lonMax", 180);
+    catalog
+        .tr("phase5-city-manual-error-both", Some(&args))
+        .unwrap_or_else(|| {
+            "Latitude must be between -90 and 90. Longitude must be between -180 and 180."
+                .to_string()
+        })
+}
+
+/// Quiet-hours rejection copy: the field keeps its old time and the settings
+/// footer says what a valid time looks like (never a silent drop).
+fn quiet_invalid_text(catalog: &i18n::I18n) -> String {
+    catalog
+        .tr("phase5-quiet-invalid", None)
+        .unwrap_or_else(|| "Use a time like 22:00 or 10:00 PM.".to_string())
+}
+
+/// Applies one quiet-hours field edit. An unparseable value is NOT applied —
+/// the field keeps its old time — but it is never silent either: the settings
+/// footer shows `phase5-quiet-invalid` through the existing `state.status` +
+/// `apply_settings` path. A valid edit clears that hint again.
+fn apply_quiet_edit(weak: &slint::Weak<MainWindow>, state: &mut AppState, value: &str, from: bool) {
+    match parse_time(
+        value,
+        state.settings.time_format,
+        state.settings.language == Language::Arabic,
+    ) {
+        Some(time) => {
+            if from {
+                state.settings.notifications.quiet_from = time;
+            } else {
+                state.settings.notifications.quiet_to = time;
+            }
+            // Correcting the field clears the rejection hint it raised.
+            let mut refresh_footer = false;
+            if state.status == quiet_invalid_text(&state.i18n) {
+                state.status.clear();
+                refresh_footer = true;
+            }
+            state.changed();
+            if refresh_footer {
+                if let Some(ui) = weak.upgrade() {
+                    apply_settings(&ui, state);
+                }
+            }
+        }
+        None => {
+            state.status = quiet_invalid_text(&state.i18n);
+            if let Some(ui) = weak.upgrade() {
+                apply_settings(&ui, state);
+            }
+        }
+    }
+}
+
 pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
     {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_open_settings(move || {
-            let state = state.lock().unwrap();
+            let state = state_lock(&state);
             if let Some(ui) = weak.upgrade() {
                 // Opening Settings is read-only: no debounce, so the footer
                 // does not flash "Saving…" unless the user edits something.
@@ -23,7 +97,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             if let Some(ui) = weak.upgrade() {
                 // Leaving Settings commits any write still inside its debounce
                 // window; the status is already persisted for the next open.
-                state.lock().unwrap().flush_save();
+                state_lock(&state).flush_save();
                 ui.set_page("home".into());
             }
         });
@@ -33,7 +107,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_open_athkar(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 {
                     let mut a = s.athkar.borrow_mut();
                     a.screen = AthkarScreen::Start;
@@ -58,7 +132,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_switch_context(move |key| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 if let Some(ctx) = Context::from_key(&key) {
                     let mut a = s.athkar.borrow_mut();
                     a.manual = true;
@@ -75,7 +149,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_follow_window(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut a = s.athkar.borrow_mut();
                 a.manual = false;
                 a.loaded_ctx = None;
@@ -89,7 +163,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_repeat(move |category, item| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 if athkar_record_repeat(&s, category as u32, item as u32) {
                     apply_home(&ui, &s);
                 }
@@ -101,7 +175,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_open_city_picker(move || {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 ui.set_recent_cities(recents_model(&s));
                 ui.set_city_query("".into());
                 ui.set_manual_error("".into());
@@ -117,7 +191,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_open_calendar(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let location = s.location();
                 let today = location.local(now()).date_naive();
                 {
@@ -143,7 +217,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_calendar_nav(move |delta| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let location = s.location();
                 {
                     let mut cal = s.calendar.borrow_mut();
@@ -164,7 +238,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_calendar_today(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let location = s.location();
                 let today = location.local(now()).date_naive();
                 {
@@ -181,7 +255,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_set_calendar_primary(move |key| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 s.settings.calendar_hijri_primary = key.as_str() == "hijri";
                 s.changed();
                 let location = s.location();
@@ -194,7 +268,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_pick_day(move |iso| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 if let Ok(d) = NaiveDate::parse_from_str(iso.as_str(), "%Y-%m-%d") {
                     s.calendar.borrow_mut().selected = Some(d);
                     let location = s.location();
@@ -208,7 +282,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_set_ramadan_mode(move |on| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 // N7: reached only from the confirm card — clear it, then
                 // apply all three effects together.
                 *s.ramadan_confirm.borrow_mut() = 0;
@@ -242,7 +316,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_request_ramadan_mode(move |on| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 *s.ramadan_confirm.borrow_mut() = if on { 1 } else { 2 };
                 ui.set_ramadan_confirm(if on { 1 } else { 2 });
             }
@@ -253,7 +327,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_cancel_ramadan_confirm(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 *s.ramadan_confirm.borrow_mut() = 0;
                 ui.set_ramadan_confirm(0);
             }
@@ -263,7 +337,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_high_lat(move |key| {
-            let mut s = state.lock().unwrap();
+            let mut s = state_lock(&state);
             if let Some(rule) = decode::<HighLatitudeRule>(&key) {
                 s.settings.config.high_latitude_rule = rule;
                 s.changed();
@@ -281,7 +355,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_fine_tune(move |prayer, value| {
-            let mut s = state.lock().unwrap();
+            let mut s = state_lock(&state);
             let v = value.clamp(-30, 30) as i64;
             let adj = &mut s.settings.config.adjustments;
             match prayer.as_str() {
@@ -339,7 +413,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_search_cities(move |text| {
             if weak.upgrade().is_some() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 s.picker.borrow_mut().pending_query = Some(text.to_string());
             }
         });
@@ -349,7 +423,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_pick_city(move |id| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 let hit = id
                     .parse::<u32>()
                     .ok()
@@ -366,7 +440,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_pick_recent(move |id| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 let stored = id
                     .parse::<usize>()
                     .ok()
@@ -383,7 +457,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_nav_result(move |delta| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut p = s.picker.borrow_mut();
                 let len = p.results.len() as i32;
                 if len > 0 {
@@ -405,7 +479,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             }
             ui.set_gps_busy(true);
             ui.set_gps_confirm_visible(false);
-            let state = state_clone.lock().unwrap();
+            let state = state_lock(&state_clone);
             // Privacy caption doubles as the busy line (existing Quill key).
             if let Some(s) = state.i18n.tr("phase5-city-use-location-privacy", None) {
                 ui.set_picker_message(s.into());
@@ -471,7 +545,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 ui.set_manual_lon(ui.get_gps_lon());
                 ui.set_coords_open(true);
                 ui.set_gps_confirm_visible(false);
-                let state = state_clone.lock().unwrap();
+                let state = state_lock(&state_clone);
                 if let Some(s) = state.i18n.tr("phase5-city-coords-filled", None) {
                     ui.set_picker_message(s.into());
                 }
@@ -492,33 +566,66 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_apply_coords(move |lat, lon, tz, name| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
-                let lat = lat.trim().parse::<f64>();
-                let lon = lon.trim().parse::<f64>();
-                let (lat, lon) = match (lat, lon) {
+                let mut s = state_lock(&state);
+                let lat_parsed = lat.trim().parse::<f64>();
+                let lon_parsed = lon.trim().parse::<f64>();
+                let (lat, lon) = match (lat_parsed, lon_parsed) {
                     (Ok(a), Ok(b)) => (a, b),
-                    _ => {
-                        ui.set_manual_error(
-                            "Latitude must be between -90 and 90. Longitude must be between -180 and 180.".into(),
-                        );
+                    (lat_parsed, lon_parsed) => {
+                        // Say WHICH field failed: one unparseable field names
+                        // its own range, both say both — never the same
+                        // bounds for latitude and longitude.
+                        let msg = match (lat_parsed.is_ok(), lon_parsed.is_ok()) {
+                            (false, true) => bounds_error(
+                                &s.i18n,
+                                "phase5-city-manual-error-lat",
+                                -90,
+                                90,
+                                "Latitude must be between -90 and 90.",
+                            ),
+                            (true, false) => bounds_error(
+                                &s.i18n,
+                                "phase5-city-manual-error-lon",
+                                -180,
+                                180,
+                                "Longitude must be between -180 and 180.",
+                            ),
+                            _ => both_bounds_error(&s.i18n),
+                        };
+                        ui.set_manual_error(msg.into());
                         return;
                     }
                 };
                 if let Err(which) = validate_coordinates(lat, lon) {
-                    ui.set_manual_error(
-                        if which == "latitude" {
-                            "Latitude must be between -90 and 90."
-                        } else {
-                            "Longitude must be between -180 and 180."
-                        }
-                        .into(),
-                    );
+                    let msg = if which == "latitude" {
+                        bounds_error(
+                            &s.i18n,
+                            "phase5-city-manual-error-lat",
+                            -90,
+                            90,
+                            "Latitude must be between -90 and 90.",
+                        )
+                    } else {
+                        bounds_error(
+                            &s.i18n,
+                            "phase5-city-manual-error-lon",
+                            -180,
+                            180,
+                            "Longitude must be between -180 and 180.",
+                        )
+                    };
+                    ui.set_manual_error(msg.into());
                     return;
                 }
                 let zone: chrono_tz::Tz = match tz.trim().parse() {
                     Ok(z) => z,
                     Err(_) => {
-                        ui.set_manual_error("Choose a timezone.".into());
+                        ui.set_manual_error(
+                            s.i18n
+                                .tr("phase5-city-manual-error-timezone", None)
+                                .unwrap_or_else(|| "Choose a timezone.".to_string())
+                                .into(),
+                        );
                         return;
                     }
                 };
@@ -571,7 +678,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_promote_default_mosque(move || {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 promote_legacy_iqamah(&mut s, &ui);
             }
         });
@@ -581,7 +688,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_open_mosque_editor(move |id: SharedString| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let (title, empty_fields) = if id.is_empty() {
                     (
                         s.i18n
@@ -611,10 +718,15 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                             m.offsets.isha as i32,
                         ),
                         None => {
+                            let msg =
+                                s.i18n
+                                    .tr("phase5-mosque-not-found", None)
+                                    .unwrap_or_else(|| {
+                                        "Mosque not found. Close the dialog and try again."
+                                            .to_string()
+                                    });
                             drop(s);
-                            ui.set_mosque_editor_error(
-                                "Mosque not found. Close the dialog and try again.".into(),
-                            );
+                            ui.set_mosque_editor_error(msg.into());
                             return;
                         }
                     }
@@ -648,7 +760,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                   maghrib: i32,
                   isha: i32| {
                 if let Some(ui) = weak.upgrade() {
-                    let mut guard = state.lock().unwrap();
+                    let mut guard = state_lock(&state);
                     let s = &mut *guard;
                     let name = name.trim().to_string();
                     if name.is_empty() {
@@ -665,7 +777,11 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                     let maghrib = maghrib.clamp(0, 60) as i64;
                     let isha = isha.clamp(0, 60) as i64;
                     let Some(storage) = &s.storage else {
-                        ui.set_mosque_editor_error("Saving is unavailable.".into());
+                        let msg = s
+                            .i18n
+                            .tr("phase5-home-save-unavailable", None)
+                            .unwrap_or_else(|| "Saving is unavailable".to_string());
+                        ui.set_mosque_editor_error(msg.into());
                         return;
                     };
                     let result = if id.is_empty() {
@@ -772,7 +888,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_cancel_mosque_remove(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 *s.mosque_confirm.borrow_mut() = String::new();
                 refresh_mosques_ui(&ui, &s);
             }
@@ -783,7 +899,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_activate_mosque(move |id| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 if s.mosques
                     .iter()
                     .any(|m| m.id == id.as_str() && m.is_named())
@@ -804,7 +920,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_remove_mosque(move |id| {
             if let Some(ui) = weak.upgrade() {
-                let mut s = state.lock().unwrap();
+                let mut s = state_lock(&state);
                 let confirming = s.mosque_confirm.borrow().clone();
                 if confirming != id.as_str() {
                     // First click: arm the two-step confirm (Prism §4) with
@@ -870,7 +986,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_reset(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut a = s.athkar.borrow_mut();
                 // Two-step: this only opens the inline confirm.
                 a.reset_confirm = true;
@@ -885,7 +1001,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_reset_yes(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut a = s.athkar.borrow_mut();
                 if let Some(storage) = &s.storage {
                     if let Err(e) = storage.reset_athkar_context(a.ctx.key(), &a.day) {
@@ -910,7 +1026,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_reset_no(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 s.athkar.borrow_mut().reset_confirm = false;
                 s.athkar.borrow_mut().dirty = true;
                 apply_home(&ui, &s);
@@ -924,7 +1040,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         // itself is derived (first incomplete) when the view builds.
         ui.on_athkar_start(move |key: SharedString| {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 if let Some(ctx) = Context::from_key(&key) {
                     let mut a = s.athkar.borrow_mut();
                     a.manual = true;
@@ -946,7 +1062,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_review(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut a = s.athkar.borrow_mut();
                 a.screen = AthkarScreen::Review;
                 a.advance_at = None;
@@ -962,7 +1078,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_review_all(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut a = s.athkar.borrow_mut();
                 a.screen = AthkarScreen::Review;
                 a.dirty = true;
@@ -976,7 +1092,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_athkar_back(move || {
             if let Some(ui) = weak.upgrade() {
-                let s = state.lock().unwrap();
+                let s = state_lock(&state);
                 let mut a = s.athkar.borrow_mut();
                 a.screen = AthkarScreen::Start;
                 a.reset_confirm = false;
@@ -1001,7 +1117,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             // Home summary row: open the athkar page straight into that set.
             ui.on_athkar_open_set(move |key: SharedString| {
                 if let Some(ui) = weak.upgrade() {
-                    let s = state.lock().unwrap();
+                    let s = state_lock(&state);
                     if let Some(ctx) = Context::from_key(&key) {
                         {
                             let mut a = s.athkar.borrow_mut();
@@ -1036,11 +1152,16 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_select_city(move |name: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(location) = find_city(&name) {
                 state.settings.location =
                     tawadu_core::settings::StoredLocation::from_location(&location);
-                state.status = format!("Location: {}", location.name);
+                let mut args = fluent::FluentArgs::new();
+                args.set("label", location.name.as_str());
+                state.status = state
+                    .i18n
+                    .tr("phase5-home-location-set", Some(&args))
+                    .unwrap_or_else(|| format!("Location set to {}.", location.name));
             }
             if let Some(ui) = weak.upgrade() {
                 apply_home(&ui, &state);
@@ -1054,7 +1175,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_method(move |key: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(method) = decode::<Method>(&key) {
                 state.settings.config.method = method;
             }
@@ -1070,7 +1191,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_madhab(move |key: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(madhab) = decode::<Madhab>(&key) {
                 state.settings.config.madhab = madhab;
             }
@@ -1086,7 +1207,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_high_latitude(move |key: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(rule) = decode::<HighLatitudeRule>(&key) {
                 state.settings.config.high_latitude_rule = rule;
             }
@@ -1102,7 +1223,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_rounding(move |key: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(rounding) = decode::<Rounding>(&key) {
                 state.settings.config.rounding = rounding;
             }
@@ -1118,7 +1239,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_theme(move |key: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(theme) = decode::<Theme>(&key) {
                 state.settings.theme = theme;
             }
@@ -1133,10 +1254,13 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_language(move |key: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(language) = decode::<Language>(&key) {
                 state.settings.language = language;
                 state.i18n.set_locale(language.into());
+                // The tray (tooltip + menu) is painted in the old language;
+                // the 1 s tick in main() owns the platform icon, so flag it.
+                state.tray_refresh.store(true, Ordering::SeqCst);
             }
             if let Some(ui) = weak.upgrade() {
                 apply_settings(&ui, &state);
@@ -1154,7 +1278,7 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 "12" => TimeFormat::Hour12,
                 _ => return,
             };
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             state.settings.time_format = format;
             if let Some(ui) = weak.upgrade() {
                 apply_settings(&ui, &state);
@@ -1166,8 +1290,11 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_pre_alert(move |minutes: i32| {
-            let mut state = state.lock().unwrap();
-            state.settings.pre_alert_minutes = minutes.max(0) as u32;
+            let mut state = state_lock(&state);
+            // Same 0..=60 window the stepper and the mosque offsets enforce —
+            // a typed/out-of-contract value can never push a reminder past
+            // the hour or negative.
+            state.settings.pre_alert_minutes = minutes.clamp(0, 60) as u32;
             if let Some(ui) = weak.upgrade() {
                 apply_home(&ui, &state);
                 state.changed();
@@ -1189,7 +1316,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_notif_kind(move |key: SharedString, on: bool| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(kind) = decode::<NotificationKind>(&key) {
                 state.settings.notifications.set_enabled(kind, on);
             }
@@ -1203,7 +1330,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_quiet_enabled(move |on: bool| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             state.settings.notifications.quiet_hours_enabled = on;
             if let Some(ui) = weak.upgrade() {
                 apply_settings(&ui, &state);
@@ -1215,7 +1342,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_start_at_login(move |on: bool| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             state.settings.start_at_login = on;
             // Apply the registration immediately; the flag itself persists
             // through the debounced save-on-change like every other setting.
@@ -1227,31 +1354,19 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         });
     }
     {
+        let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_quiet_from(move |value: SharedString| {
-            let mut state = state.lock().unwrap();
-            if let Some(time) = parse_time(
-                value.as_str(),
-                state.settings.time_format,
-                state.settings.language == Language::Arabic,
-            ) {
-                state.settings.notifications.quiet_from = time;
-                state.changed();
-            }
+            let mut state = state_lock(&state);
+            apply_quiet_edit(&weak, &mut state, value.as_str(), true);
         });
     }
     {
+        let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_quiet_to(move |value: SharedString| {
-            let mut state = state.lock().unwrap();
-            if let Some(time) = parse_time(
-                value.as_str(),
-                state.settings.time_format,
-                state.settings.language == Language::Arabic,
-            ) {
-                state.settings.notifications.quiet_to = time;
-                state.changed();
-            }
+            let mut state = state_lock(&state);
+            apply_quiet_edit(&weak, &mut state, value.as_str(), false);
         });
     }
 
@@ -1277,7 +1392,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             let Some(ui) = weak.upgrade() else {
                 return;
             };
-            let state = state.lock().unwrap();
+            let state = state_lock(&state);
             // One preview at a time: clicking the active card stops it.
             if ui.get_previewing_pack_id() == id {
                 if let Some(engine) = &state.engine {
@@ -1351,7 +1466,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             let Some(ui) = weak.upgrade() else {
                 return;
             };
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             let Some(library) = state.library.clone() else {
                 return;
             };
@@ -1403,7 +1518,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_show_attribution(move |_id: SharedString| {
             if let Some(ui) = weak.upgrade() {
-                let state = state.lock().unwrap();
+                let state = state_lock(&state);
                 apply_credits(&ui, &state);
                 ui.set_page("credits".into());
             }
@@ -1421,7 +1536,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_pick_event_voice(move |kind: SharedString, id: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             set_event_voice(&mut state.settings.audio, &kind, &id);
             if let Some(ui) = weak.upgrade() {
                 state.changed();
@@ -1435,7 +1550,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_event_mode(move |kind: SharedString, mode: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             if let Some(mode) = decode::<PlaybackMode>(&mode) {
                 state
                     .settings
@@ -1455,7 +1570,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_reset_event_mode(move |kind: SharedString| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             routing::reset_mode_override(&kind, &mut state.settings.audio);
             if let Some(ui) = weak.upgrade() {
                 state.changed();
@@ -1481,7 +1596,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_audio_volume(move |value: i32| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             let value = value.clamp(0, 100);
             state.settings.athan_volume = value as f32 / 100.0;
             if let Some(engine) = &state.engine {
@@ -1497,7 +1612,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         let state = Arc::clone(state);
         ui.on_set_athan_trim(move |value: i32| {
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             state.settings.audio.athan_stop_after_s = value.clamp(0, 300) as u32;
             if let Some(ui) = weak.upgrade() {
                 state.changed();
@@ -1523,7 +1638,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_open_sound(move || {
             if let Some(ui) = weak.upgrade() {
-                let state = state.lock().unwrap();
+                let state = state_lock(&state);
                 ui.set_sound_show_packs(false);
                 ui.set_page("sound".into());
                 apply_audio(&ui, &state);
@@ -1553,7 +1668,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                     stop_playback(&ui, &state);
                     ui.set_sound_previewing(false);
                 }
-                let state = state.lock().unwrap();
+                let state = state_lock(&state);
                 *state.sound_event.borrow_mut() = kind.to_string();
                 apply_audio(&ui, &state);
             }
@@ -1566,7 +1681,7 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             let Some(ui) = weak.upgrade() else {
                 return;
             };
-            let state = state.lock().unwrap();
+            let state = state_lock(&state);
             let (Some(engine), Some(library)) = (&state.engine, &state.library) else {
                 return;
             };
@@ -1624,5 +1739,76 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 ui.set_sound_previewing(false);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog(locale: i18n::Locale) -> i18n::I18n {
+        let mut catalog = i18n::I18n::load().expect("catalogs load (build invariant)");
+        catalog.set_locale(locale);
+        catalog
+    }
+
+    #[test]
+    fn coordinate_errors_render_one_script_in_both_locales() {
+        let en = catalog(i18n::Locale::English);
+        let ar = catalog(i18n::Locale::Arabic);
+        assert_eq!(
+            bounds_error(&en, "phase5-city-manual-error-lat", -90, 90, "fallback"),
+            "Latitude must be between -90 and 90."
+        );
+        assert_eq!(
+            bounds_error(&ar, "phase5-city-manual-error-lat", -90, 90, "fallback"),
+            "يجب أن يكون خط العرض بين -90 و 90."
+        );
+        assert_eq!(
+            bounds_error(&ar, "phase5-city-manual-error-lon", -180, 180, "fallback"),
+            "يجب أن يكون خط الطول بين -180 و 180."
+        );
+        // The combined parse error names EACH bound with its own range.
+        assert_eq!(
+            both_bounds_error(&en),
+            "Latitude must be between -90 and 90. Longitude must be between -180 and 180."
+        );
+        let both_ar = both_bounds_error(&ar);
+        assert!(
+            both_ar.contains("-90") && both_ar.contains("-180"),
+            "each bound keeps its own range: {both_ar:?}"
+        );
+        assert!(
+            !both_ar.chars().any(|c| c.is_ascii_alphabetic()),
+            "Arabic copy carries no Latin letters: {both_ar:?}"
+        );
+    }
+
+    #[test]
+    fn quiet_rejection_copy_is_localized() {
+        assert_eq!(
+            quiet_invalid_text(&catalog(i18n::Locale::English)),
+            "Use a time like 22:00 or 10:00 PM."
+        );
+        assert_eq!(
+            quiet_invalid_text(&catalog(i18n::Locale::Arabic)),
+            "استخدم وقتاً مثل 22:00 أو 10:00 م."
+        );
+    }
+
+    #[test]
+    fn mosque_errors_are_localized() {
+        let ar = catalog(i18n::Locale::Arabic);
+        let not_found = ar
+            .tr("phase5-mosque-not-found", None)
+            .expect("phase5-mosque-not-found is catalogued");
+        assert!(
+            !not_found.chars().any(|c| c.is_ascii_alphabetic()),
+            "Arabic mosque error carries Latin letters: {not_found:?}"
+        );
+        let unavailable = ar
+            .tr("phase5-home-save-unavailable", None)
+            .expect("phase5-home-save-unavailable is catalogued");
+        assert_eq!(unavailable, "الحفظ غير متاح");
     }
 }

@@ -122,8 +122,14 @@ def module_for(key: str) -> str:
         return "common"
     if key.startswith("phase5-settings-") or key.startswith("phase5-reminder-"):
             return "common"
-    if key.startswith(("phase5-cal-", "phase5-ramadan-", "phase5-notify-")):
+    if key.startswith("phase5-quiet-"):
+        # Quiet-hours validation feedback: settings chrome → common.
+        return "common"
+    if key.startswith(("phase5-cal-", "phase5-ramadan-", "phase5-notify-", "phase5-date-")):
         return "calendar"
+    if key.startswith("tray-"):
+        # App-shell tray strings (tooltip + menu): shared chrome → common.
+        return "common"
     if key == "phase5-cancel" or key.startswith("phase5-error-"):
         return "common"
     raise ValueError(f"no module mapping for key {key!r}")

@@ -841,6 +841,7 @@ mod behaviour_tests {
             }),
             sound_event: std::cell::RefCell::new("athan".to_string()),
             i18n: i18n::I18n::load_or_empty(),
+            tray_refresh: Arc::new(AtomicBool::new(false)),
             athkar: std::cell::RefCell::new(AthkarUi {
                 ctx,
                 loaded_ctx: Some(ctx),

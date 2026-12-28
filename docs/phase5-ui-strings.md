@@ -34,6 +34,12 @@
 > comment 7034283246) + `crates/tawadu-core/src/prayer.rs::explain_strip` and
 > `crates/tawadu-app/src/main.rs` **as shipped**. AR coverage gap (18/111 values
 > rendered) recorded in §10; new AR wording flagged for native review in §12.
+>
+> **App-shell pass:** tray tooltip/menu strings and compact weekday/month names
+> (§4.10), `phase5-quiet-invalid` (§4.9) and `phase5-mosque-not-found` (§4.2)
+> added — 343 → **370** keys per locale (§10). The manual-coordinates errors now
+> reuse the catalog rows that already existed; `phase5-city-manual-error-both`
+> gained four distinct bound placeholders.
 
 ---
 
@@ -181,6 +187,7 @@ tokens arrive as `{ $… }` placeholders.
 | `phase5-mosque-home-caption` | { $name } · { $offsets } | { $name } · { $offsets } | home NEXT IQAMAH caption; both values are precomposed runs |
 | `phase5-mosque-home-empty` | Set your mosque's iqamah offsets | اضبط فروق إقامة مسجدك | evolves the current honest empty state |
 | `phase5-mosque-removed-status` | Mosque removed — no active mosque. | أُزيل المسجد — لا يوجد مسجد مفعّل. | status line after removing the active profile; never a silent reassignment |
+| `phase5-mosque-not-found` | Mosque not found. Close the dialog and try again. | لم يُعثر على ملف المسجد. أغلق النافذة وحاول مرة أخرى. | mosque editor open failure (the id is no longer in the profile list) |
 
 ### 4.3 High-latitude honesty
 
@@ -272,7 +279,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-error-db-missing-body` | The app could not read its bundled city database. Reinstall the app to restore it. | تعذّرت قراءة قاعدة بيانات المدن المدمجة. أعد تثبيت التطبيق لاستعادتها. | bundled — no network implied |
 | `phase5-error-generic-title` | Something went wrong | حدث خطأ غير متوقع | |
 | `phase5-error-generic-body` | Try again; if it keeps happening, reinstall the app. | أعد المحاولة؛ فإن تكرر الخطأ فأعد تثبيت التطبيق. | |
-| `phase5-city-manual-error-both` | Latitude must be between { $min } and { $max }. Longitude must be between { $min } and { $max }. | يجب أن يكون خط العرض بين { $min } و { $max }. ويجب أن يكون خط الطول بين { $min } و { $max }. | combined parse error (both fields invalid) |
+| `phase5-city-manual-error-both` | Latitude must be between { $latMin } and { $latMax }. Longitude must be between { $lonMin } and { $lonMax }. | يجب أن يكون خط العرض بين { $latMin } و { $latMax }. ويجب أن يكون خط الطول بين { $lonMin } و { $lonMax }. | combined parse error (both fields unparseable); distinct placeholders so each bound renders its own range |
 
 ### 4.6 Notification titles
 
@@ -373,6 +380,55 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | `phase5-settings-warn-corrupt` | Your saved settings could not be read — using defaults. | تعذّرت قراءة إعداداتك المحفوظة — جارٍ استخدام القيم الافتراضية. | startup warning, unreadable blob (auto-save model: no Save button) |
 | `phase5-settings-warn-failed` | Could not read your saved settings ({ $message }). Using defaults. | تعذّرت قراءة إعداداتك المحفوظة ({ $message }). جارٍ استخدام القيم الافتراضية. | startup warning, read failure (auto-save model: no Save button) |
 | `phase5-settings-saving` | Saving… | جارٍ الحفظ… | settings footer status while a debounced write is pending |
+| `phase5-quiet-invalid` | Use a time like 22:00 or 10:00 PM. | استخدم وقتاً مثل 22:00 أو 10:00 م. | quiet-hours rejection: the field keeps its old time and the settings footer says why (never a silent drop) |
+
+---
+
+### 4.10 Tray and compact dates
+
+The tray lives outside the window, so its strings are catalog keys too — the
+tooltip and the menu must follow the language switch like every other surface.
+Both placeholder values in `tray-tooltip-next` are pre-localised runs: the
+prayer name in the active script and the already-formatted local time, so the
+tooltip is never an English name beside an Arabic time.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `tray-tooltip-next` | Next: { $prayer } · { $time } | الصلاة القادمة: { $prayer } · { $time } | tray tooltip; both values pre-localised runs |
+| `tray-tooltip-none` | Tawadu · — | تواضع · — | tray tooltip when no next prayer is defined (polar day) — never an invented time |
+| `tray-show` | Show Tawadu | إظهار تواضع | tray menu item |
+| `tray-stop` | Stop | إيقاف | tray menu item, enabled while audio plays |
+| `tray-quit` | Quit | إنهاء | tray menu item |
+| `tray-quit-app` | Quit Tawadu | إنهاء تواضع | macOS app-menu Quit item (same `quit` id as the tray) |
+
+**Compact Gregorian dates.** `chrono`'s `%a`/`%b` are English-only, so the
+selected-day header and the reminders preview compose from these short weekday
+and month names in the active script (never `Sun 29 Dec 2026` in the Arabic
+UI). Arabic has no unambiguous shorter weekday form, so the standard weekday
+names are used; the month names are the short Gregorian forms and match the
+engine's full names in §7.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-date-weekday-mon` | Mon | الاثنين | compact date weekday; Monday-first, matching the calendar grid |
+| `phase5-date-weekday-tue` | Tue | الثلاثاء | compact date weekday |
+| `phase5-date-weekday-wed` | Wed | الأربعاء | compact date weekday |
+| `phase5-date-weekday-thu` | Thu | الخميس | compact date weekday |
+| `phase5-date-weekday-fri` | Fri | الجمعة | compact date weekday |
+| `phase5-date-weekday-sat` | Sat | السبت | compact date weekday |
+| `phase5-date-weekday-sun` | Sun | الأحد | compact date weekday |
+| `phase5-date-month-01` | Jan | يناير | compact Gregorian month |
+| `phase5-date-month-02` | Feb | فبراير | compact Gregorian month |
+| `phase5-date-month-03` | Mar | مارس | compact Gregorian month |
+| `phase5-date-month-04` | Apr | أبريل | compact Gregorian month |
+| `phase5-date-month-05` | May | مايو | compact Gregorian month |
+| `phase5-date-month-06` | Jun | يونيو | compact Gregorian month |
+| `phase5-date-month-07` | Jul | يوليو | compact Gregorian month |
+| `phase5-date-month-08` | Aug | أغسطس | compact Gregorian month |
+| `phase5-date-month-09` | Sep | سبتمبر | compact Gregorian month |
+| `phase5-date-month-10` | Oct | أكتوبر | compact Gregorian month |
+| `phase5-date-month-11` | Nov | نوفمبر | compact Gregorian month |
+| `phase5-date-month-12` | Dec | ديسمبر | compact Gregorian month |
 
 ---
 
@@ -386,7 +442,11 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | `{ $timezone }` | string | GeoNames IANA id | own Latin run |
 | `{ $country }` | string | country name | own Latin run |
 | `{ $lat }`, `{ $lon }` | string | the resolved coordinates | own Latin run |
-| `{ $min }`, `{ $max }` | number | coordinate bounds | own Latin run |
+| `{ $min }`, `{ $max }` | number | coordinate bounds (one axis) | own Latin run |
+| `{ $latMin }`, `{ $latMax }` | number | latitude bounds (±90) | own Latin run |
+| `{ $lonMin }`, `{ $lonMax }` | number | longitude bounds (±180) | own Latin run |
+| `{ $prayer }` | string | the prayer name in the active script (الفجر / Fajr) | own run |
+| `{ $time }` | string | the already-formatted local time | own run |
 | `{ $name }` | string | city or mosque name | own run |
 | `{ $offsets }` | string | precomposed offsets summary | own run |
 | `{ $credit }` | string | the licence entry | own Latin run |
@@ -461,14 +521,19 @@ numeral is dropped, which is correct Arabic.
 
 ---
 
-## 7. Gregorian month names — deliberately **not** catalogue keys
+## 7. Gregorian month names — the full names are **not** catalogue keys
 
 Atlas's brief asked for both calendars. The twelve Hijri names above are keys
 because they are already hardcoded in `crates/tawadu-core/src/hijri.rs`
-(`month_name_ar`) and must be pinned. The **Gregorian** names are not keys: the
-engine already provides them in both languages from one table
+(`month_name_ar`) and must be pinned. The **full Gregorian** names are not keys:
+the engine already provides them in both languages from one table
 (`hijridate::Gregorian::month_name()` and `month_name_in(Language::Arabic)`), and
 a second copy in a catalogue would be a second source of truth that can drift.
+
+The **compact** dates (`phase5-date-month-01…12`, §4.10) are the one amendment:
+`chrono`'s `%b`/`%a` are English-only and the engine publishes no short forms or
+weekday names at all, so the short month names and the weekday names are
+catalogue keys. They must stay the short forms of the table below.
 
 Reference values (must match the engine, and the engine wins):
 
@@ -523,24 +588,30 @@ changes — the label stays.
 | Group | Keys |
 |---|---|
 | 4.1 City search & selection | 34 |
-| 4.2 Mosque profiles | 31 |
+| 4.2 Mosque profiles | 32 |
 | 4.3 High-latitude honesty | 33 |
 | 4.4 Calendar & Ramadan mode | 33 |
 | 4.5 Shared actions & errors | 6 |
 | 4.6 Notification titles | 10 |
 | 4.7 Home screen | 5 |
 | 4.8 Settings chrome | 46 |
-| 4.9 Status messages and startup warnings | 10 |
-| **Total** | **208** |
+| 4.9 Status messages and startup warnings | 11 |
+| 4.10 Tray and compact dates | 25 |
+| **Total** | **235** |
 
-208 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
+235 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
 row is excluded) plus the audio, athkar and credits tables. **The current total
-is generated, not stated here:** 343 keys per locale / 686 in
+is generated, not stated here:** 370 keys per locale / 740 in
 `locales/manifest.json` at v0.2.0 (the manifest's `counts` block is the only
 place the number should come from — see `scripts/gen_locales.py`). Phase 6.5
 added the new mosque/reminder/settings strings (mosque intro, migration card,
 legacy label, saving status, readable offset summary) and redefined the
-pre-alert keys without renaming them.
+pre-alert keys without renaming them. The app-shell pass added the tray strings
+(§4.10), the compact weekday/month names (§4.10), `phase5-quiet-invalid` (§4.9)
+and `phase5-mosque-not-found` (§4.2), and gave
+`phase5-city-manual-error-both` distinct latitude/longitude placeholders so
+each bound renders its own range. `tray-*` and `phase5-quiet-*` generate into
+`common.ftl`, `phase5-date-*` into `calendar.ftl`.
 
 **AR-run coverage (N6).** 18 of the 111 pre-N6 catalog values are rendered in
 Arabic in the shipped app — the EN-primary-until-Phase-6 convention. Prism §5.2
@@ -584,5 +655,8 @@ feature — never a dependency of the bundled path.
 | `phase5-highlat-sun-never-reaches` / `-sun-computed` | New N6 keys; the trailing `{ $estimated }` is a composed run, so the Arabic connector "لذا" must agree with whatever follows. Confirm. |
 | `phase5-notify-suhur` / `-iftar` | New N6 keys; "تذكير بالسحور · …" / "تذكير بالإفطار · …" — confirm the · separator and the base-title hand-off. |
 | `phase5-city-tz-search-placeholder` | AR deliberately drops the "IANA" acronym (rule 1); confirm "ابحث عن منطقة زمنية" is clear without it. |
-| `phase5-city-manual-error-both` | Two sentences in one string; confirm the repeated `{ $min }`/`{ $max }` values read cleanly in Arabic. |
+| `phase5-city-manual-error-both` | Two sentences in one string; the bounds are now four distinct placeholders, so each latitude/longitude range renders its own values. Confirm the pair reads cleanly in Arabic. |
+| `tray-tooltip-next` / `tray-quit-app` / `tray-show` | New app-shell keys; confirm "الصلاة القادمة: …" in the tray tooltip and the infinitive menu verbs (إظهار / إنهاء / إيقاف) read naturally. |
+| `phase5-quiet-invalid` | New key with a literal example time; confirm "استخدم وقتاً مثل 22:00 أو 10:00 م." reads as a calm hint and that the Arabic `م` example matches what the field accepts. |
+| `phase5-date-weekday-*` / `phase5-date-month-*` | New compact-date keys; the Arabic weekday names are the standard (non-abbreviated) forms because Arabic has no unambiguous short form — confirm they read well inside "السبت 29 ديسمبر 2026". |
 

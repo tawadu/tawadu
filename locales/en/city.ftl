@@ -39,4 +39,4 @@ phase5-city-coords-filled = Coordinates filled in — choose a timezone, then ap
 phase5-city-attribution-label = City data:
 phase5-city-attribution-credit = {$credit}
 phase5-city-tz-search-placeholder = Search IANA timezones
-phase5-city-manual-error-both = Latitude must be between {$min} and {$max}. Longitude must be between {$min} and {$max}.
+phase5-city-manual-error-both = Latitude must be between {$latMin} and {$latMax}. Longitude must be between {$lonMin} and {$lonMax}.

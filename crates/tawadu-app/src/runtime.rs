@@ -282,7 +282,7 @@ pub(crate) fn spawn_scheduler(
             let mut watermark = now();
             loop {
                 let (location, settings, mosques, catalog) = {
-                    let guard = state.lock().unwrap();
+                    let guard = state_lock(&state);
                     (
                         guard.location(),
                         guard.settings.clone(),
@@ -315,7 +315,7 @@ pub(crate) fn spawn_scheduler(
                 // (kind, prayer, scheduled instant). Read errors fail open
                 // (false -> fire): a broken ledger must never silence.
                 let fireable = scheduler::fireable(due, |event| {
-                    let guard = state.lock().unwrap();
+                    let guard = state_lock(&state);
                     let fired = guard
                         .storage
                         .as_ref()
@@ -342,7 +342,7 @@ pub(crate) fn spawn_scheduler(
                         // identity and suppress the true event later. Write
                         // failure is logged and fails open (alert still goes).
                         {
-                            let guard = state.lock().unwrap();
+                            let guard = state_lock(&state);
                             if let Some(storage) = guard.storage.as_ref() {
                                 if let Err(error) =
                                     storage.record_fired(event.kind.key(), event.label, event.at)
@@ -362,7 +362,7 @@ pub(crate) fn spawn_scheduler(
                         // athan-essential exemption. There is no separate
                         // audio gate to drift out of sync.
                         {
-                            let guard = state.lock().unwrap();
+                            let guard = state_lock(&state);
                             if let (Some(engine), Some(library)) = (&guard.engine, &guard.library) {
                                 let lib = library.lock().unwrap();
                                 if let Some(plan) = engine::plan_for_event(

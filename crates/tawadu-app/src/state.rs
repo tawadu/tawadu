@@ -2,6 +2,23 @@
 
 use crate::*;
 
+/// Locks the shared `AppState`, recovering from a poisoned mutex instead of
+/// panicking. The mutex is shared by every callback, the scheduler and the
+/// ticks: one panicking holder must not brick all of them (`.lock().unwrap()`
+/// turns a single panic into a permanently dead app). The state is still
+/// readable — a `RefCell` borrow panic unwinds without leaving data half
+/// written — so recovering with `into_inner` and an error log is the honest
+/// floor. Locks on OTHER mutexes (the pack library, the playback session,
+/// the missing-key dedup set) deliberately keep their own handling.
+pub(crate) fn state_lock(m: &Mutex<AppState>) -> std::sync::MutexGuard<'_, AppState> {
+    m.lock().unwrap_or_else(|poisoned| {
+        log::error!(
+            "AppState mutex was poisoned by a panicking thread; recovering the shared state"
+        );
+        poisoned.into_inner()
+    })
+}
+
 /// Debounce decision for save-on-change: a save is due once `delay` has
 /// passed since the LAST change; every change restarts the window. Pure
 /// logic (injectable instants) so the policy is unit-testable; the UI thread
@@ -155,6 +172,11 @@ pub(crate) struct AppState {
     /// show an honest fallback. Replacing the hardcoded `main.slint` strings
     /// is Phase 6B.
     pub(crate) i18n: i18n::I18n,
+    /// Set by `on_set_language`: the tray's menu labels and tooltip are in
+    /// the old language and must be rebuilt. `Tray` is `!Send` (it owns the
+    /// platform icon), so it stays on the UI thread in `main()`; the 1 s tick
+    /// there swaps this flag and relabels.
+    pub(crate) tray_refresh: Arc<AtomicBool>,
 }
 
 pub(crate) struct CalendarUi {
