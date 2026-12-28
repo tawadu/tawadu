@@ -18,7 +18,7 @@ mod iqamah_tests {
         let mosques = vec![mosque];
         let location = settings.location.resolve();
         let today = location.local(Utc::now()).date_naive();
-        let today_times = prayer::compute(today, location.coordinates, &settings.config);
+        let today_times = prayer::compute_local(today, &location, &settings.config);
         let isha = today_times.isha.expect("today's Isha");
         let now = isha + chrono::Duration::hours(1);
         let i18n = i18n::I18n::load().expect("catalogs load");
@@ -863,7 +863,7 @@ mod behaviour_tests {
         let state = athkar_fixture("2026-11-19", Context::Morning, false);
         let location = state.location();
         let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
-        let times = prayer::compute(date, location.coordinates, &state.settings.config);
+        let times = prayer::compute_local(date, &location, &state.settings.config);
         let dhuhr = times.dhuhr.expect("Riyadh Dhuhr is always defined");
         let storage = state.storage.as_ref().unwrap();
         storage
@@ -906,7 +906,7 @@ mod behaviour_tests {
         let state = athkar_fixture("2026-11-19", Context::Sleep, true);
         let location = state.location();
         let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
-        let times = prayer::compute(date, location.coordinates, &state.settings.config);
+        let times = prayer::compute_local(date, &location, &state.settings.config);
         let dhuhr = times.dhuhr.unwrap();
         // The user picked Sleep mid-morning and is mid-count.
         state.athkar.borrow_mut().done.insert((28, 1), 2);
@@ -961,7 +961,7 @@ mod behaviour_tests {
         // midnight), so ONLY the day changes. The tick computes the NEW day's
         // times, exactly as the wired 1 s tick does.
         let date20 = chrono::NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
-        let times20 = prayer::compute(date20, location.coordinates, &state.settings.config);
+        let times20 = prayer::compute_local(date20, &location, &state.settings.config);
         let just_after_midnight = location
             .timezone
             .with_ymd_and_hms(2026, 11, 20, 0, 0, 30)
@@ -998,7 +998,7 @@ mod behaviour_tests {
         let state = athkar_fixture("2026-11-19", Context::Morning, false);
         let location = state.location();
         let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
-        let times = prayer::compute(date, location.coordinates, &state.settings.config);
+        let times = prayer::compute_local(date, &location, &state.settings.config);
         let fajr = times.fajr.unwrap();
         let storage = state.storage.as_ref().unwrap();
         storage
@@ -1102,9 +1102,9 @@ mod behaviour_tests {
         s.settings.language = Language::English;
         s.settings.time_format = TimeFormat::Hour24;
         let (location, now) = riyadh_noon_local();
-        let fajr = prayer::compute(
+        let fajr = prayer::compute_local(
             chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap(),
-            location.coordinates,
+            &location,
             &s.settings.config,
         )
         .fajr
@@ -1227,9 +1227,9 @@ mod behaviour_tests {
             &s.mosques,
             now,
             en(),
-            &prayer::compute(
+            &prayer::compute_local(
                 chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap(),
-                location.coordinates,
+                &location,
                 &s.settings.config,
             ),
         )

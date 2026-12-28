@@ -50,6 +50,7 @@ pub struct Event {
 
 /// Iqamah offsets in minutes after each prayer's adhan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct IqamahOffsets {
     pub fajr: i64,
     pub dhuhr: i64,

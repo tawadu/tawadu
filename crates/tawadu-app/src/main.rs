@@ -493,9 +493,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             tray.set_playing(playing);
         }
         let location = guard.location();
-        let times = prayer::compute(
+        let times = prayer::compute_local(
             location.local(now()).date_naive(),
-            location.coordinates,
+            &location,
             &guard.settings.config,
         );
         apply_athkar(&ui, &guard, &location, &times);

@@ -97,13 +97,28 @@ pub enum TimeFormat {
 }
 
 /// A location in a form that can be serialised.
+// Container-level default: only used to fill fields absent from an older
+// blob; `Settings::default()` still supplies the real Riyadh location.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct StoredLocation {
     pub name: String,
     pub name_ar: String,
     pub latitude: f64,
     pub longitude: f64,
     pub timezone: String,
+}
+
+impl Default for StoredLocation {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            name_ar: String::new(),
+            latitude: 0.0,
+            longitude: 0.0,
+            timezone: "UTC".to_string(),
+        }
+    }
 }
 
 impl StoredLocation {
@@ -279,6 +294,34 @@ mod tests {
         let loc = s.location.resolve();
         assert_eq!(loc.name, "Riyadh");
         assert_eq!(loc.timezone_name(), "Asia/Riyadh");
+    }
+
+    #[test]
+    fn nested_missing_fields_default_instead_of_corrupting() {
+        // Hard rule 10: adding a field to a NESTED struct must not turn every
+        // existing settings blob into LoadOutcome::Corrupt.
+        let mut value = serde_json::to_value(Settings::default()).unwrap();
+        value["notifications"]
+            .as_object_mut()
+            .unwrap()
+            .remove("quiet_to");
+        value["config"].as_object_mut().unwrap().remove("rounding");
+        value["config"]["adjustments"]
+            .as_object_mut()
+            .unwrap()
+            .remove("asr");
+        value["iqamah"].as_object_mut().unwrap().remove("isha");
+        value["location"].as_object_mut().unwrap().remove("name_ar");
+        let back: Settings =
+            serde_json::from_value(value).expect("nested missing keys must default");
+        assert_eq!(back.location.name, "Riyadh");
+        assert_eq!(back.location.name_ar, "");
+        assert_eq!(
+            back.notifications.quiet_to,
+            NotificationSettings::default().quiet_to
+        );
+        assert_eq!(back.config.adjustments.asr, 0);
+        assert_eq!(back.iqamah.isha, 0);
     }
 
     #[test]

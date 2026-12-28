@@ -173,8 +173,11 @@ pub(crate) struct PlaybackSession {
 }
 
 impl AppState {
+    /// The active location. The STORED coordinates/timezone are the single
+    /// source of truth: resolving by name against the legacy 28-city table
+    /// silently turned a GeoNames pick like "Paris, TX" into Paris, France.
     pub(crate) fn location(&self) -> Location {
-        find_city(&self.settings.location.name).unwrap_or_else(|| self.settings.location.resolve())
+        self.settings.location.resolve()
     }
 
     /// Persist the settings; records whether it worked.

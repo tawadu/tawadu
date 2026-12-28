@@ -66,13 +66,15 @@ fn parse_hour_minute(body: &str, hour12: bool, marker: Option<&str>) -> Option<N
                 return None;
             }
         }
-        (true, None) => {
-            if hour > 12 {
-                hour
-            } else {
-                hour % 12
-            }
-        }
+        (true, None) => match hour {
+            // Unmarked 12-hour hours 0..=11 read literally; 13..=23 are the
+            // unambiguous 24-hour form. A bare "12:30" is ambiguous (noon or
+            // midnight?) — return None rather than silently picking 00:30.
+            12 => return None,
+            0..=11 => hour,
+            13..=23 => hour,
+            _ => return None,
+        },
         (false, _) => hour,
     };
     if hour > 23 {
@@ -177,6 +179,30 @@ mod tests {
         assert_eq!(
             parse_time("٢٣:٥٩", TimeFormat::Hour24, false),
             Some(t(23, 59))
+        );
+    }
+
+    #[test]
+    fn unmarked_twelve_is_ambiguous_and_rejected() {
+        // "12:30" with no AM/PM marker could be noon or midnight: never guess.
+        assert_eq!(parse_time("12:30", TimeFormat::Hour12, false), None);
+        assert_eq!(parse_time("12:30", TimeFormat::Hour12, true), None);
+        // With a marker it is unambiguous, and 24-hour mode reads it as noon.
+        assert_eq!(
+            parse_time("12:30 am", TimeFormat::Hour12, false),
+            Some(t(0, 30))
+        );
+        assert_eq!(
+            parse_time("12:30 pm", TimeFormat::Hour12, false),
+            Some(t(12, 30))
+        );
+        assert_eq!(
+            parse_time("12:30", TimeFormat::Hour24, false),
+            Some(t(12, 30))
+        );
+        assert_eq!(
+            parse_time("0:30", TimeFormat::Hour12, false),
+            Some(t(0, 30))
         );
     }
 

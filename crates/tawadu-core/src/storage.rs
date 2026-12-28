@@ -5,7 +5,7 @@
 
 use crate::settings::Settings;
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 
 /// Current schema version. Bump on every migration.
@@ -86,12 +86,29 @@ impl Storage {
     }
 
     fn migrate(&self) -> Result<(), rusqlite::Error> {
+        // The meta table first, so the downgrade guard can read the version a
+        // newer build recorded BEFORE this build touches anything. Opening a
+        // newer database must fail loudly and leave it byte-for-byte alone —
+        // silently re-stamping schema_version destroys the only signal.
         self.conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS meta (
                  key TEXT PRIMARY KEY,
                  value TEXT NOT NULL
-             );
-             CREATE TABLE IF NOT EXISTS settings (
+             );",
+        )?;
+        if let Some(found) = self.read_schema_version()? {
+            if found > SCHEMA_VERSION {
+                return Err(rusqlite::Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                    Some(format!(
+                        "database schema version {found} is newer than this build supports \
+                         ({SCHEMA_VERSION}); upgrade Tawadu instead of downgrading"
+                    )),
+                ));
+            }
+        }
+        self.conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS settings (
                  id INTEGER PRIMARY KEY CHECK (id = 1),
                  json TEXT NOT NULL,
                  updated_at TEXT NOT NULL
@@ -140,8 +157,6 @@ impl Storage {
     /// which is why later fires could vanish from the ledger. Copy the old
     /// rows first, then rebuild; idempotent (a correct schema is a no-op).
     fn migrate_legacy_fired(&self) -> Result<(), rusqlite::Error> {
-        use rusqlite::OptionalExtension;
-
         let sql: Option<String> = self
             .conn
             .query_row(
@@ -174,14 +189,32 @@ impl Storage {
         Ok(())
     }
 
-    /// Schema version recorded in the database.
+    /// The recorded schema version, or `None` when the row is absent (a brand
+    /// new database). A present-but-unparseable value is an error, never `0`:
+    /// guessing 0 would make a corrupt marker look like an ancient database.
+    fn read_schema_version(&self) -> Result<Option<i32>, rusqlite::Error> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = 'schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match value {
+            None => Ok(None),
+            Some(raw) => raw.trim().parse::<i32>().map(Some).map_err(|_| {
+                rusqlite::Error::SqliteFailure(
+                    rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_ERROR),
+                    Some(format!("schema_version is not an integer: {raw:?}")),
+                )
+            }),
+        }
+    }
+
+    /// Schema version recorded in the database (0 when no database exists yet).
     pub fn schema_version(&self) -> Result<i32, rusqlite::Error> {
-        let value: String = self.conn.query_row(
-            "SELECT value FROM meta WHERE key = 'schema_version'",
-            [],
-            |row| row.get::<_, String>(0),
-        )?;
-        Ok(value.parse().unwrap_or(0))
+        Ok(self.read_schema_version()?.unwrap_or(0))
     }
 
     /// Record that an event was actually announced. Identity is the EXACT
@@ -244,10 +277,18 @@ impl Storage {
             params![context, category, item, day],
             |row| row.get(0),
         )?;
-        self.conn.execute(
-            "DELETE FROM athkar_progress WHERE day < date('now', '-30 days')",
-            [],
-        )?;
+        // Prune by the CALLER'S local day, never the wall clock: `day` is the
+        // civil date the app is working in. `date('now')` is UTC and ignores an
+        // injected clock, so it deleted rows written with a fixed or skewed
+        // date (and could delete the row just written). A row is kept for 30
+        // days after its own day; the day being written is never touched.
+        if let Ok(day_date) = chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d") {
+            let cutoff = (day_date - chrono::Duration::days(30))
+                .format("%Y-%m-%d")
+                .to_string();
+            self.conn
+                .execute("DELETE FROM athkar_progress WHERE day < ?1", [cutoff])?;
+        }
         Ok(done)
     }
 
@@ -659,6 +700,98 @@ mod tests {
         drop(storage);
         let reopened = Storage::open(&path).unwrap();
         assert!(reopened.has_fired("prayer", "Fajr", at).unwrap());
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn athkar_retention_is_relative_to_the_supplied_day() {
+        let storage = Storage::open_in_memory().unwrap();
+        // 31 days before the day being written: pruned on the write below.
+        storage
+            .record_athkar_repeat("morning", 1, 1, "2024-02-29", 1)
+            .unwrap();
+        // Exactly 30 days before: kept (the window is inclusive of the edge).
+        storage
+            .record_athkar_repeat("morning", 1, 1, "2024-03-01", 1)
+            .unwrap();
+        // The day being written: written and kept — never deleted by the
+        // prune that runs in the same call.
+        for _ in 0..3 {
+            storage
+                .record_athkar_repeat("morning", 1, 1, "2024-03-31", 3)
+                .unwrap();
+        }
+        assert!(storage
+            .athkar_progress("morning", "2024-02-29")
+            .unwrap()
+            .is_empty());
+        assert!(!storage
+            .athkar_progress("morning", "2024-03-01")
+            .unwrap()
+            .is_empty());
+        assert_eq!(
+            storage
+                .athkar_progress("morning", "2024-03-31")
+                .unwrap()
+                .get(&(1, 1)),
+            Some(&3)
+        );
+    }
+
+    #[test]
+    fn athkar_rows_far_from_the_wall_clock_survive() {
+        // Regression: pruning used SQLite's `date('now')`, so any day more
+        // than 30 days before the wall clock was deleted right after being
+        // written (fixed-date tests went red with no code change, and a
+        // skewed device clock lost real progress).
+        let storage = Storage::open_in_memory().unwrap();
+        for _ in 0..3 {
+            storage
+                .record_athkar_repeat("morning", 27, 1, "2020-01-01", 3)
+                .unwrap();
+        }
+        assert_eq!(
+            storage
+                .athkar_progress("morning", "2020-01-01")
+                .unwrap()
+                .get(&(27, 1)),
+            Some(&3)
+        );
+    }
+
+    #[test]
+    fn a_newer_schema_version_is_refused_and_left_untouched() {
+        let path = std::env::temp_dir().join(format!(
+            "tawadu-newer-schema-{}.db",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_file(&path);
+        {
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);")
+                .unwrap();
+            old.execute(
+                "INSERT INTO meta (key, value) VALUES ('schema_version', ?1)",
+                [((SCHEMA_VERSION + 1).to_string())],
+            )
+            .unwrap();
+        }
+        assert!(Storage::open(&path).is_err(), "a newer DB must not open");
+        {
+            let check = Connection::open(&path).unwrap();
+            let version: String = check
+                .query_row(
+                    "SELECT value FROM meta WHERE key = 'schema_version'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(
+                version,
+                (SCHEMA_VERSION + 1).to_string(),
+                "the newer version marker must be left untouched"
+            );
+        }
         let _ = std::fs::remove_file(&path);
     }
 }

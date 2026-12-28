@@ -147,6 +147,7 @@ pub enum Rounding {
 
 /// Per-prayer manual adjustment in minutes (positive or negative).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct Adjustments {
     pub fajr: i64,
     pub sunrise: i64,
@@ -157,7 +158,10 @@ pub struct Adjustments {
 }
 
 /// Everything needed to compute one day of prayer times.
+// Container-level default so a new field never turns an existing settings
+// blob into LoadOutcome::Corrupt (hard rule 10: additive migrations).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct PrayerConfig {
     pub method: Method,
     pub madhab: Madhab,
@@ -366,6 +370,96 @@ pub fn compute(date: NaiveDate, coordinates: Coordinates, config: &PrayerConfig)
         isha,
         qiyam,
     }
+}
+
+/// Compute the prayer times of a CIVIL date at a location: the instants that
+/// fall on `date` in the location's own timezone.
+///
+/// [`compute`] anchors the day to the solar day of the date it is handed, which
+/// agrees with the civil date everywhere EXCEPT where the official timezone is
+/// ~24 h away from solar time (e.g. Kiritimati, UTC+14 at longitude -157°).
+/// There the crate's readings land one civil day late. This wrapper gives the
+/// crate the UTC date of local noon and then places every reading nearest that
+/// noon, so the returned instants are the ones a clock on the wall in `date`
+/// actually shows.
+pub fn compute_local(
+    date: NaiveDate,
+    location: &crate::locations::Location,
+    config: &PrayerConfig,
+) -> PrayerTimes {
+    use chrono::TimeZone;
+
+    let coordinates = location.coordinates;
+    let Some(noon_local) = date.and_hms_opt(12, 0, 0) else {
+        return compute(date, coordinates, config);
+    };
+    // Local noon as an absolute instant. `.earliest()` is well-defined because
+    // no modern zone skips noon; if a historical zone does, fall back to the
+    // plain solar-day computation.
+    let Some(noon_utc) = location
+        .timezone
+        .from_local_datetime(&noon_local)
+        .earliest()
+        .map(|local| local.with_timezone(&Utc))
+    else {
+        return compute(date, coordinates, config);
+    };
+
+    // The UTC date whose solar day contains that local noon.
+    let solar_date = noon_utc.date_naive();
+    let params = config.to_parameters();
+    let raw = adhan::prayer_times(
+        solar_date.year(),
+        solar_date.month(),
+        solar_date.day(),
+        coordinates.latitude,
+        coordinates.longitude,
+        &params,
+    );
+
+    let placed = |reading| nearest(noon_utc, solar_date, reading);
+    let fajr = raw.fajr.map(placed);
+    let sunrise = raw.sunrise.map(placed);
+    let dhuhr = raw.dhuhr.map(placed);
+    let asr = raw.asr.map(placed);
+    let maghrib = raw.maghrib.map(placed);
+    let isha = raw.isha.map(placed);
+
+    let qiyam = adhan::sunnah_times(
+        solar_date.year(),
+        solar_date.month(),
+        solar_date.day(),
+        coordinates.latitude,
+        coordinates.longitude,
+        &params,
+    )
+    .last_third_of_the_night
+    .and_then(|reading| maghrib.map(|sunset| after(solar_date, reading, sunset)));
+
+    PrayerTimes {
+        fajr,
+        sunrise,
+        dhuhr,
+        asr,
+        maghrib,
+        isha,
+        qiyam,
+    }
+}
+
+/// The instant carrying this clock reading on `date` or `date ± 1` that falls
+/// nearest to `target`. Prayer readings sit within half a day of noon, so the
+/// nearest candidate is the right one.
+fn nearest(target: DateTime<Utc>, date: NaiveDate, reading: (i64, u32, u32)) -> DateTime<Utc> {
+    let base = at(date, reading);
+    let mut best = base;
+    for days in [-1_i64, 1] {
+        let candidate = base + Duration::days(days);
+        if (candidate - target).num_seconds().abs() < (best - target).num_seconds().abs() {
+            best = candidate;
+        }
+    }
+    best
 }
 
 /// Where a displayed time came from (Phase 5, Prism §5): the sun itself,
@@ -1181,5 +1275,74 @@ mod tests {
         assert_eq!(Prayer::Isha.name_ar(), "العشاء");
         assert!(!Prayer::Sunrise.is_prayer());
         assert!(Prayer::Dhuhr.is_prayer());
+    }
+
+    #[test]
+    fn date_line_timezones_keep_the_civil_day() {
+        // Kiritimati (UTC+14 at longitude -157°) and UTC-12 are the two
+        // extremes where the official zone is ~24 h from solar time. The
+        // solar-day computation put every time one civil day late there; the
+        // local computation must land each instant inside the requested date.
+        let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
+        let config = PrayerConfig::default();
+        for (tz_name, lat, lon) in [
+            ("Pacific/Kiritimati", 1.87_f64, -157.4_f64),
+            ("Etc/GMT+12", 0.19, -176.5),
+        ] {
+            let tz: chrono_tz::Tz = tz_name.parse().unwrap();
+            let location = crate::locations::Location::new("X", "", Coordinates::new(lat, lon), tz);
+            let times = compute_local(date, &location, &config);
+            for (name, instant) in [
+                ("fajr", times.fajr),
+                ("sunrise", times.sunrise),
+                ("dhuhr", times.dhuhr),
+                ("asr", times.asr),
+                ("maghrib", times.maghrib),
+                ("isha", times.isha),
+            ] {
+                let local = instant
+                    .unwrap_or_else(|| panic!("{tz_name} {name} must be defined"))
+                    .with_timezone(&tz);
+                assert_eq!(
+                    local.date_naive(),
+                    date,
+                    "{tz_name} {name} must fall on the requested local date"
+                );
+            }
+            let order = [
+                times.fajr,
+                times.sunrise,
+                times.dhuhr,
+                times.asr,
+                times.maghrib,
+                times.isha,
+                times.qiyam,
+            ];
+            for pair in order.windows(2) {
+                assert!(pair[0] < pair[1], "{tz_name}: the day must run in order");
+            }
+            let dhuhr_local = times.dhuhr.unwrap().with_timezone(&tz);
+            assert!(
+                (11..=13).contains(&dhuhr_local.hour()),
+                "{tz_name}: Dhuhr should sit near local noon, got {:?}",
+                dhuhr_local.time()
+            );
+        }
+    }
+
+    #[test]
+    fn compute_local_matches_solar_compute_away_from_the_date_line() {
+        let date = NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
+        let config = PrayerConfig::default();
+        let coords = Coordinates::new(24.7136, 46.6753);
+        let location = crate::locations::Location::new(
+            "Riyadh",
+            "الرياض",
+            coords,
+            "Asia/Riyadh".parse().unwrap(),
+        );
+        let solar = compute(date, coords, &config);
+        let local = compute_local(date, &location, &config);
+        assert_eq!(solar, local, "Riyadh's civil day is its solar day");
     }
 }

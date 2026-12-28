@@ -39,11 +39,11 @@ pub(crate) fn day(
     // (effective_iqamah never silently reassigns — core-tested).
     let iqamah = effective_iqamah(settings, mosques);
 
-    let times = prayer::compute(date, location.coordinates, &settings.config);
+    let times = prayer::compute_local(date, location, &settings.config);
     let mut events = scheduler::build(times.clone(), &iqamah, settings.pre_alert_minutes).events;
 
     let yesterday = date - chrono::Duration::days(1);
-    let ytimes = prayer::compute(yesterday, location.coordinates, &settings.config);
+    let ytimes = prayer::compute_local(yesterday, location, &settings.config);
     events.extend(scheduler::build(ytimes, &iqamah, settings.pre_alert_minutes).events);
 
     events.sort_by(|a, b| {
@@ -94,7 +94,7 @@ pub(crate) fn next_iqamah_text(
 ) -> Option<String> {
     next_iqamah_text_for(location, settings, mosques, now, i18n, today).or_else(|| {
         let tomorrow = location.local(now).date_naive() + chrono::Duration::days(1);
-        let times = prayer::compute(tomorrow, location.coordinates, &settings.config);
+        let times = prayer::compute_local(tomorrow, location, &settings.config);
         next_iqamah_text_for(location, settings, mosques, now, i18n, &times)
     })
 }
@@ -140,7 +140,7 @@ pub(crate) fn reminder_preview(
     let mut rows: Vec<(NaiveDate, &'static str, ReminderRow)> = Vec::new();
     for offset in 0..=1 {
         let date = today + chrono::Duration::days(offset);
-        let times = prayer::compute(date, location.coordinates, &settings.config);
+        let times = prayer::compute_local(date, location, &settings.config);
         let timeline = scheduler::build(times, &iqamah, settings.pre_alert_minutes);
         for event in timeline.events {
             if event.at <= now {
@@ -234,11 +234,7 @@ pub(crate) fn iqamah_helper(
             .tr("phase5-mosque-no-offsets", None)
             .unwrap_or_else(|| "No offsets set".to_string());
     }
-    let today = prayer::compute(
-        location.local(now).date_naive(),
-        location.coordinates,
-        &settings.config,
-    );
+    let today = prayer::compute_local(location.local(now).date_naive(), location, &settings.config);
     let next = next_iqamah_text(location, settings, mosques, now, i18n, &today);
     if let Some(active) = mosques
         .iter()
@@ -273,7 +269,7 @@ pub(crate) fn next_prayer(
         return Some(next);
     }
     let tomorrow = location.local(now()).date_naive() + chrono::Duration::days(1);
-    let times = prayer::compute(tomorrow, location.coordinates, &settings.config);
+    let times = prayer::compute_local(tomorrow, location, &settings.config);
     times.fajr.map(|at| (Prayer::Fajr, at))
 }
 
@@ -281,9 +277,9 @@ pub(crate) fn next_prayer(
 pub(crate) fn apply_home(ui: &MainWindow, state: &AppState) {
     let location = state.location();
     let now = now();
-    let times = prayer::compute(
+    let times = prayer::compute_local(
         location.local(now).date_naive(),
-        location.coordinates,
+        &location,
         &state.settings.config,
     );
     let next = next_prayer(&times, &location, &state.settings);
