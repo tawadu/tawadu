@@ -47,18 +47,28 @@ fn dist_to_arch(p: (f64, f64)) -> f64 {
     let dx = p.0 - c.0;
     let dy = p.1 - c.1;
     let theta = dy.atan2(dx); // SVG y-down: up is theta < 0, normalized below
-    let theta_norm = if theta < 0.0 { theta + 2.0 * std::f64::consts::PI } else { theta };
+    let theta_norm = if theta < 0.0 {
+        theta + 2.0 * std::f64::consts::PI
+    } else {
+        theta
+    };
     let arc_dist = if (std::f64::consts::PI..=2.0 * std::f64::consts::PI).contains(&theta_norm) {
         (dx.hypot(dy) - ARCH_RADIUS).abs()
     } else {
         // Wrong half: the nearest arch points are the two arc endpoints.
-        (p.0 - 16.0).hypot(p.1 - 30.0).min((p.0 - 48.0).hypot(p.1 - 30.0))
+        (p.0 - 16.0)
+            .hypot(p.1 - 30.0)
+            .min((p.0 - 48.0).hypot(p.1 - 30.0))
     };
     let vertical_left = dist_to_segment(p, (16.0, 30.0), (16.0, 52.0));
     let vertical_right = dist_to_segment(p, (48.0, 30.0), (48.0, 52.0));
     let cap_left = (p.0 - 16.0).hypot(p.1 - 52.0);
     let cap_right = (p.0 - 48.0).hypot(p.1 - 52.0);
-    arc_dist.min(vertical_left).min(vertical_right).min(cap_left).min(cap_right)
+    arc_dist
+        .min(vertical_left)
+        .min(vertical_right)
+        .min(cap_left)
+        .min(cap_right)
 }
 
 /// The Tawadu "niche" mark — an arch over a dot (the worshipper in the mihrab),
@@ -336,7 +346,11 @@ mod tests {
     #[test]
     fn icon_gap_between_the_legs_is_transparent() {
         let rgba = icon_rgba(32);
-        assert_eq!(pixel(&rgba, 32, 16, 27), [0, 0, 0, 0], "gap between the legs");
+        assert_eq!(
+            pixel(&rgba, 32, 16, 27),
+            [0, 0, 0, 0],
+            "gap between the legs"
+        );
         assert_eq!(pixel(&rgba, 32, 16, 30), [0, 0, 0, 0], "below the legs");
     }
 

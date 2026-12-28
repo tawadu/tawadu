@@ -12,7 +12,9 @@ fn main() {
         let mut res = winres::WindowsResource::new();
         res.set_icon("../../assets/icons/tawadu.ico");
         if let Err(error) = res.compile() {
-            eprintln!("warning: could not embed the brand icon ({error}); the exe keeps its default icon");
+            eprintln!(
+                "warning: could not embed the brand icon ({error}); the exe keeps its default icon"
+            );
         }
     }
 }
