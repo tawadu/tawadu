@@ -1,5 +1,7 @@
 # Phase 6 prep — Sentinel audit
 
+> **Archived** — land/decision history. Superseded by [ROADMAP.md](../ROADMAP.md) §7 (next steps) and [CHANGELOG.md](../../CHANGELOG.md).
+
 > **Note:** citations to `PIPELINE.md` refer to the team's internal pipeline log,
 > removed from the public repo on 2026-12-09 (it contained local paths and account
 > details). A backup is held outside the repo by the maintainer.

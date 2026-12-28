@@ -1,8 +1,10 @@
 # Phase 5 — Accuracy & coverage: UI proposal
 
+> **Archived** — land/decision history. Superseded by the shipped Phase 5 surfaces: see [phase5-ui-strings.md](../phase5-ui-strings.md) and [architecture.md](../architecture.md).
+
 > Author: Prism (Brand & UI/UX) · 2026-11-19 · status: **proposal, no code touched**
-> Plan of record: [`ROADMAP.md`](ROADMAP.md) Phase 5 · Honesty rules: [`architecture.md`](architecture.md)
-> Sketch: [`../design/phase5-sketch.html`](../design/phase5-sketch.html) — views: City picker · Settings (mosques + rules) · Tromsø home · Calendar; theme toggle Plaster/Ink/Ramadan; state toggles per view.
+> Plan of record: [`ROADMAP.md`](../ROADMAP.md) Phase 5 · Honesty rules: [`architecture.md`](../architecture.md)
+> Sketch: [`../design/phase5-sketch.html`](../../design/phase5-sketch.html) — views: City picker · Settings (mosques + rules) · Tromsø home · Calendar; theme toggle Plaster/Ink/Ramadan; state toggles per view.
 > Predecessor: [`audio-ui-proposal.md`](audio-ui-proposal.md) — same band language, same RTL rule, same gate style.
 > All copy is **provisional** (Quill's catalog is the string source of truth). All times/dates in the sketch are **engine-shaped examples**; the calendar's Hijri numbers are computed live via Umm al-Qura (`Intl` islamic-umalqura) so the sketch itself never fabricates a date.
 
@@ -96,7 +98,7 @@ a city is a *task with an end* — enter, search, choose, return — which match
   deduped). Empty history → the row simply doesn't render (no "No recents" box).
 - **Search behavior**: prefix + substring over EN **and** AR names (core already
   does this for 28 cities; same contract, bigger table). **Resolved by Scout's
-  ledger** ([`phase5-city-sources.md`](phase5-city-sources.md) §10): the table is
+  ledger** ([`phase5-city-sources.md`](../phase5-city-sources.md) §10): the table is
   GeoNames **cities1000** (172,038 rows) as a derived **SQLite** DB (17.3 MB
   measured), index built **off the UI thread**; Arabic display names are
   **curated** for shipped cities — GeoNames Arabic alternatenames are *search

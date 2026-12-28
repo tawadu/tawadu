@@ -5,7 +5,7 @@
 //! the docs and re-run the generator. `locales/manifest.json` is the key
 //! inventory that the parity tests below pin against the shipped files.
 //!
-//! Contract (docs/phase6-fluent-plan.md):
+//! Contract (docs/archive/phase6-fluent-plan.md):
 //! * a missing key, a missing argument, or a failed resolution all yield
 //!   `None` — the caller shows an honest fallback and never renders a raw
 //!   key id to the user;
@@ -553,8 +553,8 @@ mod parity {
 
     const MANIFEST: &str = include_str!("../../../locales/manifest.json");
 
-    /// Total active keys (310 doc keys − 1 retired).
-    const ACTIVE_KEY_COUNT: usize = 343;
+    /// Total active keys (the manifest's single inventory; 372 doc keys − 1 retired).
+    const ACTIVE_KEY_COUNT: usize = 373;
 
     fn parse_all() -> Vec<(Locale, ast::Resource<&'static str>)> {
         CATALOGS

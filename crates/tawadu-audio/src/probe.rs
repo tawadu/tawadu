@@ -22,6 +22,11 @@ pub struct DecodedAudio {
     pub samples: Vec<f32>,
     pub sample_rate: u32,
     pub channels: u16,
+    /// `false` when the decoder skipped or aborted on a packet before the
+    /// stream's end: the sample count is then only what survived (a
+    /// truncated file decodes "successfully" into less audio), so it is a
+    /// lower bound, never the clip's real length.
+    pub complete: bool,
 }
 
 fn unsupported(path: &Path) -> ImportError {
@@ -52,7 +57,9 @@ fn probe_format(path: &Path) -> Result<symphonia::core::probe::ProbeResult, Impo
 
 /// Decode every packet of the first decodable track into interleaved f32.
 /// Corrupt individual packets are skipped (the container already validated);
-/// a file that yields no audio at all is `UnsupportedAudio`.
+/// a file that yields no audio at all is `UnsupportedAudio`. Skipped or
+/// aborted packets are COUNTED so callers can tell a complete decode from a
+/// truncated one ([`DecodedAudio::complete`]).
 pub fn decode_file(path: &Path) -> Result<DecodedAudio, ImportError> {
     let probed = probe_format(path)?;
     let mut format = probed.format;
@@ -71,6 +78,8 @@ pub fn decode_file(path: &Path) -> Result<DecodedAudio, ImportError> {
         .ok_or_else(|| unsupported(path))?;
     let mut samples: Vec<f32> = Vec::new();
     let mut channels: u16 = 0;
+    let mut skipped_packets: u64 = 0;
+    let mut aborted = false;
     loop {
         let packet = match format.next_packet() {
             Ok(packet) => packet,
@@ -83,15 +92,27 @@ pub fn decode_file(path: &Path) -> Result<DecodedAudio, ImportError> {
                 decoder.reset();
                 continue;
             }
-            Err(_) => break,
+            Err(_) => {
+                // The demuxer gave up before a clean end: the stream was cut.
+                aborted = true;
+                break;
+            }
         };
         if packet.track_id() != track.id {
             continue;
         }
         let buf = match decoder.decode(&packet) {
             Ok(buf) => buf,
-            Err(SymphoniaError::DecodeError(_)) => continue,
-            Err(_) => break,
+            Err(SymphoniaError::DecodeError(_)) => {
+                // A packet that does not decode (e.g. cut mid-frame) is
+                // skipped — and remembered, so the count is not trusted.
+                skipped_packets += 1;
+                continue;
+            }
+            Err(_) => {
+                aborted = true;
+                break;
+            }
         };
         if channels == 0 {
             channels = buf.spec().channels.count() as u16;
@@ -107,6 +128,10 @@ pub fn decode_file(path: &Path) -> Result<DecodedAudio, ImportError> {
         samples,
         sample_rate,
         channels,
+        // A cut stream may abort, skip packets, or simply end early with the
+        // same `UnexpectedEof` as a clean end — the container's own end
+        // marker is the third witness (see `container_end_marker_seen`).
+        complete: !aborted && skipped_packets == 0 && container_end_marker_seen(path),
     })
 }
 
@@ -135,13 +160,85 @@ pub fn probe_duration_ms(path: &Path) -> Result<Option<u64>, ImportError> {
     }
     drop(format);
     // No recorded frame count (Ogg Vorbis): decode and count. This is a real
-    // probed value — never the file size, never a manifest claim.
+    // probed value — never the file size, never a manifest claim. An
+    // INCOMPLETE decode (truncated/corrupt stream) would hand back a partial
+    // count as if it were the duration, so the honest answer is unknown.
     let decoded = decode_file(path)?;
+    if !decoded.complete {
+        return Ok(None);
+    }
     let frames = decoded.samples.len() as u64 / u64::from(decoded.channels);
     if frames == 0 {
         return Ok(None);
     }
     Ok(Some(frames * 1000 / u64::from(decoded.sample_rate)))
+}
+
+/// The Ogg capture pattern and the header-type "end of stream" bit.
+const OGG_CAPTURE: &[u8; 4] = b"OggS";
+const OGG_EOS_FLAG: u8 = 0x04;
+/// Ogg's largest page: 27 (header) + 255 (lacing) + 255×255 (body).
+const OGG_MAX_PAGE_LEN: u64 = 27 + 255 + 255 * 255;
+
+/// Did the file carry the container's own end-of-stream marker? An Ogg
+/// stream ends with a page whose header-type byte has the EOS bit; a
+/// TRUNCATED ogg has no such page, yet symphonia reports a cut stream and a
+/// clean end as the same `UnexpectedEof` — so packets alone cannot tell a
+/// cut file from a complete one. Containers that declare their frame count
+/// never reach the decode-count path and answer `true` here: nothing to
+/// check.
+fn container_end_marker_seen(path: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut file = match File::open(path) {
+        Ok(file) => file,
+        Err(_) => return false,
+    };
+    let mut magic = [0u8; 4];
+    if file.read_exact(&mut magic).is_err() {
+        return false;
+    }
+    if &magic != OGG_CAPTURE {
+        return true;
+    }
+    let Ok(len) = file.metadata().map(|meta| meta.len()) else {
+        return false;
+    };
+    let window = len.min(OGG_MAX_PAGE_LEN);
+    if window < 27 || file.seek(SeekFrom::Start(len - window)).is_err() {
+        return false;
+    }
+    let mut tail = vec![0u8; window as usize];
+    if file.read_exact(&mut tail).is_err() {
+        return false;
+    }
+    // Walk candidate page starts from the end. The final page must parse
+    // exactly to the file's end (version 0, lacing table + body complete);
+    // a candidate inside audio data will not satisfy that shape.
+    let mut search_end = tail.len();
+    while let Some(pos) = tail[..search_end]
+        .windows(4)
+        .rposition(|window| window == OGG_CAPTURE)
+    {
+        let page = &tail[pos..];
+        if page.len() >= 27 && page[4] == 0 {
+            let segments = usize::from(page[26]);
+            if page.len() >= 27 + segments {
+                let body: usize = page[27..27 + segments]
+                    .iter()
+                    .map(|&len| usize::from(len))
+                    .sum();
+                if page.len() == 27 + segments + body {
+                    return page[5] & OGG_EOS_FLAG != 0;
+                }
+            }
+        }
+        if pos == 0 {
+            break;
+        }
+        search_end = pos;
+    }
+    false
 }
 
 #[cfg(test)]
@@ -203,5 +300,42 @@ mod tests {
         let err = probe_duration_ms(&dir.join("nope.wav")).unwrap_err();
         assert!(matches!(err, ImportError::Generic));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Copy the bundled A2 ogg to `dir`, cut to `fraction` of its bytes.
+    fn truncated_bundled_ogg(dir: &std::path::Path, fraction: f64) -> std::path::PathBuf {
+        let source = repo_asset("assets/voices/starter-adhan-announcement/athan/adhan.ogg");
+        let bytes = std::fs::read(&source).expect("read the bundled ogg");
+        let keep = ((bytes.len() as f64) * fraction) as usize;
+        let path = dir.join("truncated.ogg");
+        std::fs::write(&path, &bytes[..keep]).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_truncated_ogg_is_an_honest_unknown_not_a_partial_count() {
+        // AUD-14: the decode-count fallback returned "what survived" as the
+        // duration. A cut stream is incomplete → None (غير متاح).
+        let dir = temp_dir("probe-truncated");
+        let path = truncated_bundled_ogg(&dir, 0.6);
+        let decoded = decode_file(&path).expect("the surviving packets still decode");
+        assert!(
+            !decoded.complete,
+            "a cut ogg must be flagged incomplete (decoded {} frames)",
+            decoded.samples.len()
+        );
+        assert_eq!(
+            probe_duration_ms(&path).unwrap(),
+            None,
+            "a partial count must never be reported as the duration"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_complete_bundled_ogg_is_flagged_complete() {
+        let path = repo_asset("assets/voices/starter-adhan-announcement/athan/adhan.ogg");
+        let decoded = decode_file(&path).expect("decode");
+        assert!(decoded.complete, "an intact file must be complete");
     }
 }

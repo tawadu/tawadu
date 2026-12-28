@@ -20,6 +20,9 @@ pub enum ImportError {
     ChecksumMismatch { file: String },
     /// The decoder cannot play this file's format.
     UnsupportedAudio { file: String },
+    /// A `.tawadupack` archive is past the import bounds (too many entries,
+    /// or an entry / the whole archive decompresses past the size limits).
+    TooLarge,
     /// Anything else.
     Generic,
 }
@@ -46,30 +49,6 @@ impl ImportError {
             | ImportError::ChecksumMismatch { file }
             | ImportError::UnsupportedAudio { file } => Some(file),
             _ => None,
-        }
-    }
-
-    /// Quill catalogue key for the title (§4.6).
-    pub fn title_key(&self) -> &'static str {
-        match self {
-            ImportError::ManifestMissing => "audio-error-manifest-missing-title",
-            ImportError::ManifestInvalid { .. } => "audio-error-manifest-invalid-title",
-            ImportError::LicenseMissing { .. } => "audio-error-license-missing-title",
-            ImportError::ChecksumMismatch { .. } => "audio-error-checksum-title",
-            ImportError::UnsupportedAudio { .. } => "audio-error-unsupported-audio-title",
-            ImportError::Generic => "audio-error-generic-title",
-        }
-    }
-
-    /// Quill catalogue key for the body (§4.6).
-    pub fn body_key(&self) -> &'static str {
-        match self {
-            ImportError::ManifestMissing => "audio-error-manifest-missing-body",
-            ImportError::ManifestInvalid { .. } => "audio-error-manifest-invalid-body",
-            ImportError::LicenseMissing { .. } => "audio-error-license-missing-body",
-            ImportError::ChecksumMismatch { .. } => "audio-error-checksum-body",
-            ImportError::UnsupportedAudio { .. } => "audio-error-unsupported-audio-body",
-            ImportError::Generic => "audio-error-generic-body",
         }
     }
 
@@ -139,6 +118,15 @@ impl ImportError {
                     .to_string(),
                 "تعذّر استيراد الحزمة",
                 "حدث خطأ غير متوقع. أعد المحاولة، وإن تكرر الخطأ فتحقّق من ملفات الحزمة.",
+                "",
+            ),
+            ImportError::TooLarge => (
+                "Pack is too large",
+                "The pack is larger than the importer accepts. Choose a smaller pack and try \
+                 again."
+                    .to_string(),
+                "الحزمة أكبر من المسموح",
+                "الحزمة تتجاوز الحجم الذي يقبله المستورد. اختر حزمة أصغر ثم أعد المحاولة.",
                 "",
             ),
         };
@@ -229,15 +217,14 @@ mod tests {
         let err = ImportError::ChecksumMismatch {
             file: "athan/dhuhr.mp3".into(),
         };
-        assert_eq!(err.title_key(), "audio-error-checksum-title");
-        assert_eq!(err.body_key(), "audio-error-checksum-body");
         let msg = err.message();
+        assert_eq!(msg.title_en, "Checksum mismatch");
         assert!(msg.body_en.starts_with("athan/dhuhr.mp3 does not match"));
         assert_eq!(msg.arg, "athan/dhuhr.mp3");
     }
 
     #[test]
-    fn every_variant_maps_to_a_quill_key_pair() {
+    fn every_variant_has_both_languages_and_no_latin_in_arabic_runs() {
         let variants = [
             ImportError::ManifestMissing,
             ImportError::ManifestInvalid {
@@ -252,18 +239,31 @@ mod tests {
             ImportError::UnsupportedAudio {
                 file: "a.xyz".into(),
             },
+            ImportError::TooLarge,
             ImportError::Generic,
         ];
         for err in variants {
-            assert!(err.title_key().starts_with("audio-error-"));
-            assert!(err.title_key().ends_with("-title"));
-            assert!(err.body_key().ends_with("-body"));
             let msg = err.message();
             assert!(!msg.title_en.is_empty());
             assert!(!msg.body_en.is_empty());
             assert!(!msg.title_ar.is_empty());
             assert!(!msg.body_ar_before.is_empty());
+            for run in [&msg.title_ar, &msg.body_ar_before, &msg.body_ar_after] {
+                assert!(
+                    !run.chars().any(|c| c.is_ascii_alphabetic()),
+                    "Latin leaked into an Arabic run for {err:?}: {run}"
+                );
+            }
         }
+    }
+
+    #[test]
+    fn too_large_asks_for_a_smaller_pack_and_has_no_placeholder() {
+        let msg = ImportError::TooLarge.message();
+        assert_eq!(msg.title_en, "Pack is too large");
+        assert!(msg.body_en.contains("smaller pack"));
+        assert!(msg.arg.is_empty());
+        assert!(msg.body_ar_after.is_empty());
     }
 
     #[test]

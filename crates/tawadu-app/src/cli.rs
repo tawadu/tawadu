@@ -93,7 +93,7 @@ fn run_times(
         method,
         ..Default::default()
     };
-    let times = prayer::compute(date, location.coordinates, &config);
+    let times = prayer::compute_local(date, &location, &config);
 
     println!(
         "{} · {} · {}",

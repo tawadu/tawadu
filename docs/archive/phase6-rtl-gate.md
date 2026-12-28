@@ -1,5 +1,7 @@
 # Phase 6 — RTL / i18n visual gate (falsifiable)
 
+> **Archived** — land/decision history. Superseded by the shipped en/ar catalogs (343 keys per locale) and [README.md](../../README.md) §Status.
+
 > **Gate contract for Forge's Phase 6 slice 1 (Fluent catalogs + RTL layout).**
 > Atlas verifies; a failure of any `[ ]` item blocks the merge. This document
 > extends — never replaces — Prism's Phase 5 §9 gate in

@@ -33,6 +33,7 @@ pub(crate) struct ThemeColors {
     accent_soft: (u8, u8, u8),
     accent_ink: (u8, u8, u8),
     gold: (u8, u8, u8),
+    danger: (u8, u8, u8),
 }
 
 pub(crate) fn colors(theme: Theme) -> ThemeColors {
@@ -48,6 +49,7 @@ pub(crate) fn colors(theme: Theme) -> ThemeColors {
             accent_soft: (0xE3, 0xEE, 0xE9),
             accent_ink: (0xFF, 0xFF, 0xFF),
             gold: (0xB0, 0x8A, 0x4A),
+            danger: (0x9C, 0x3B, 0x2E),
         },
         Theme::Ink => ThemeColors {
             bg: (0x14, 0x11, 0x0D),
@@ -60,6 +62,7 @@ pub(crate) fn colors(theme: Theme) -> ThemeColors {
             accent_soft: (0x24, 0x35, 0x2E),
             accent_ink: (0x0F, 0x1A, 0x15),
             gold: (0xD0, 0xA4, 0x5C),
+            danger: (0xE0, 0x80, 0x6C),
         },
         Theme::Ramadan => ThemeColors {
             bg: (0x17, 0x12, 0x09),
@@ -72,6 +75,7 @@ pub(crate) fn colors(theme: Theme) -> ThemeColors {
             accent_soft: (0x33, 0x27, 0x0F),
             accent_ink: (0x1A, 0x12, 0x06),
             gold: (0xD0, 0xA4, 0x5C),
+            danger: (0xE5, 0x98, 0x7F),
         },
     }
 }
@@ -109,5 +113,6 @@ pub(crate) fn apply_theme(ui: &MainWindow, theme: Theme) {
         c.accent_ink.2,
     ));
     palette.set_gold(Color::from_rgb_u8(c.gold.0, c.gold.1, c.gold.2));
+    palette.set_danger(Color::from_rgb_u8(c.danger.0, c.danger.1, c.danger.2));
     palette.set_gold_is_accent(matches!(theme, Theme::Ramadan));
 }

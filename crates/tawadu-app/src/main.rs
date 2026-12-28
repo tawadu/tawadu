@@ -32,8 +32,7 @@ use tawadu_core::locations::{push_recent, timezone_list, validate_coordinates};
 use tawadu_core::mosques::effective_iqamah;
 use tawadu_core::notify::{self, NotificationKind};
 use tawadu_core::prayer::{
-    self, explain_strip, provenance, HighLatitudeRule, Madhab, Method, Prayer, PrayerTimes,
-    Rounding, TimeSource,
+    self, HighLatitudeRule, Madhab, Method, Prayer, PrayerTimes, Rounding, TimeSource,
 };
 use tawadu_core::scheduler::{self, EventKind, Timeline};
 use tawadu_core::settings::{
@@ -131,13 +130,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tray::register_aumid();
     log::info!("Tawadu starting (core v{})", tawadu_core::VERSION);
 
-    let storage = Storage::open_default();
-    let mut settings = Settings::default();
-    // The corrupt/failed paths cannot read the user's language: the blob is
-    // unreadable by definition, so the warning is rendered in the default
-    // (English) catalog — honest, never a raw key.
+    // Open the database explicitly instead of `Storage::open_default()`: that
+    // helper maps ANY error to None, which would silently turn a refused
+    // newer-schema database into factory-default Riyadh settings with no
+    // warning (the exact failure storage's own contract forbids).
     let warning_i18n = i18n::I18n::load_or_empty();
     let mut warning: Option<String> = None;
+    let storage = match Storage::default_db_path() {
+        None => None,
+        Some(path) => match Storage::open(&path) {
+            Ok(store) => Some(store),
+            Err(error) => {
+                log::error!("could not open the database at {}: {error}", path.display());
+                let message = error.to_string();
+                let mut args = fluent::FluentArgs::new();
+                args.set("message", message.as_str());
+                warning = Some(
+                    warning_i18n
+                        .tr("phase5-settings-warn-failed", Some(&args))
+                        .unwrap_or_else(|| {
+                            format!("Could not open your saved data ({error}). Using defaults.")
+                        }),
+                );
+                None
+            }
+        },
+    };
+    let mut settings = Settings::default();
     if let Some(store) = storage.as_ref() {
         match store.load_settings() {
             LoadOutcome::Fresh => {}
@@ -203,8 +222,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         status: String::new(),
         wake: None,
         debounce: std::cell::RefCell::new(SaveDebounce::new(Duration::from_millis(800))),
-        mosque_debounce: std::cell::RefCell::new(SaveDebounce::new(Duration::from_millis(800))),
-        mosque_write_pending: std::cell::RefCell::new(Vec::new()),
         library,
         engine,
         playback: Arc::new(Mutex::new(None)),
@@ -244,6 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         mosques: initial_mosques,
         mosque_confirm: std::cell::RefCell::new(String::new()),
+        preview: std::cell::RefCell::new(None),
         ramadan_confirm: std::cell::RefCell::new(0),
         calendar: std::cell::RefCell::new(CalendarUi {
             anchor: Utc::now().date_naive(),
@@ -251,15 +269,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         sound_event: std::cell::RefCell::new("athan".to_string()),
         i18n: i18n::I18n::load_or_empty(),
+        tray_refresh: Arc::new(AtomicBool::new(false)),
     }));
 
     let (wake_tx, wake_rx) = mpsc::channel::<()>();
-    state.lock().unwrap().wake = Some(Arc::new(wake_tx));
+    state_lock(&state).wake = Some(Arc::new(wake_tx));
 
     // Phase 6A: the i18n service answers from the persisted language; a
     // smoke translation proves the catalogs loaded (UI binding is 6B).
     {
-        let mut state = state.lock().unwrap();
+        let mut state = state_lock(&state);
         let locale = i18n::Locale::from(state.settings.language);
         // TAWADU_DEBUG_LANG overrides the locale for headless screenshots —
         // a dev knob, mirroring TAWADU_DEBUG_NOW/SCALE.
@@ -279,7 +298,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Opt-in autostart: reconcile the registration against the setting on
     // every launch (on-but-missing → register; off-but-stale → unregister).
-    autostart::reconcile_at_startup(state.lock().unwrap().settings.start_at_login);
+    autostart::reconcile_at_startup(state_lock(&state).settings.start_at_login);
 
     let ui = MainWindow::new()?;
     // ADR 0002: hide() drops the window's keepalive; without this held
@@ -289,18 +308,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _keepalive = tray::hold_event_loop()?;
     // TAWADU_DEBUG_THEME overrides the persisted theme for headless
     // screenshots — a dev knob, mirroring TAWADU_DEBUG_LANG.
-    let startup_theme = effective_theme(&state.lock().unwrap().settings);
+    let startup_theme = effective_theme(&state_lock(&state).settings);
     apply_theme(&ui, startup_theme);
     if debug_theme_override().is_some() {
         log::warn!("TAWADU_DEBUG_THEME override: {startup_theme:?}");
     }
     ui.set_gps_available(cfg!(target_os = "windows"));
-    apply_home(&ui, &state.lock().unwrap());
-    apply_settings(&ui, &state.lock().unwrap());
-    apply_i18n(&ui, &state.lock().unwrap());
+    apply_home(&ui, &state_lock(&state));
+    apply_settings(&ui, &state_lock(&state));
+    apply_i18n(&ui, &state_lock(&state));
 
     {
-        let mut guard = state.lock().unwrap();
+        let mut guard = state_lock(&state);
         debug_hooks::debug_view_override(&ui, &mut guard);
     }
 
@@ -312,7 +331,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // band when it lands: first-run duration probing never blocks the UI,
     // and the packs appear as soon as they are really installed.
     {
-        let library = state.lock().unwrap().library.clone();
+        let library = state_lock(&state).library.clone();
         if let Some(library) = library {
             let weak = ui.as_weak();
             let refresh_state = Arc::clone(&state);
@@ -322,7 +341,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     library.lock().unwrap().install_bundled();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = weak.upgrade() {
-                            let state = refresh_state.lock().unwrap();
+                            let state = state_lock(&refresh_state);
                             apply_audio(&ui, &state);
                         }
                     });
@@ -336,29 +355,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ---- tray (ADR 0002) ----
     let hidden = Arc::new(AtomicBool::new(false));
     let initial_target = {
-        let guard = state.lock().unwrap();
+        let guard = state_lock(&state);
         let location = guard.location();
         let (times, _) = day(&location, &guard.settings, &guard.mosques);
         next_prayer(&times, &location, &guard.settings)
     };
     let initial_tooltip = match initial_target {
         Some((prayer, at)) => {
-            let location = state.lock().unwrap().location();
-            let (time_format, ar) = {
-                let guard = state.lock().unwrap();
-                (
+            let guard = state_lock(&state);
+            let location = guard.location();
+            // Fully localised: prayer name in the active script AND the
+            // language's time format — never "Next: Fajr · ٤:٤٩ م".
+            tray::next_tooltip(
+                &guard.i18n,
+                prayer,
+                &hhmm(
+                    &location,
+                    at,
                     guard.settings.time_format,
                     guard.settings.language == Language::Arabic,
-                )
-            };
-            tray::tooltip_text(Some((
-                prayer.name_en(),
-                &hhmm(&location, at, time_format, ar),
-            )))
+                ),
+            )
         }
-        None => tray::tooltip_text(None),
+        None => tray::idle_tooltip(&state_lock(&state).i18n),
     };
-    let mut tray = match tray::build_tray(&initial_tooltip) {
+    let initial_labels = tray::labels(&state_lock(&state).i18n);
+    let mut tray = match tray::build_tray(&initial_tooltip, &initial_labels) {
         Ok(tray) => Some(tray),
         Err(error) => {
             log::warn!("tray unavailable ({error}); closing will keep the window shown");
@@ -373,7 +395,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if tray_ok {
                 // Flush the trailing debounced write before hiding: the
                 // process may stay hidden for days, or be killed outright.
-                flush_state.lock().unwrap().flush_save();
+                state_lock(&flush_state).flush_save();
                 hidden.store(true, Ordering::SeqCst);
                 log::info!("hidden to tray");
             }
@@ -420,7 +442,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     "quit" => {
                         log::info!("quitting (tray menu)");
-                        quit_state.lock().unwrap().flush_save();
+                        state_lock(&quit_state).flush_save();
                         let _ = slint::quit_event_loop();
                     }
                     _ => {}
@@ -438,9 +460,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Some(ui) = save_handle.upgrade() else {
             return;
         };
-        let mut state = save_state.lock().unwrap();
-        // N11: deferred mosque writes ride the same tick.
-        flush_mosque_writes_if_due(&mut state);
+        let mut state = state_lock(&save_state);
         let due = state.debounce.borrow_mut().take_if_due(Instant::now());
         if due {
             state.save();
@@ -472,15 +492,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let handle = ui.as_weak();
     let timer = Timer::default();
     let timer_state = Arc::clone(&state);
+    let tray_refresh = Arc::clone(&state_lock(&state).tray_refresh);
     let mut target = initial_target.map(|(_, at)| at);
     timer.start(TimerMode::Repeated, Duration::from_secs(1), move || {
         let Some(ui) = handle.upgrade() else {
             return;
         };
-        let guard = timer_state.lock().unwrap();
+        let guard = state_lock(&timer_state);
+        // A language switch flags the tray (on_set_language): repaint the
+        // menu labels in place and force the tooltip to recompute below —
+        // both the prayer name and the time format are language-dependent.
+        if tray_refresh.swap(false, Ordering::SeqCst) {
+            if let Some(tray) = &mut tray {
+                tray.set_labels(&tray::labels(&guard.i18n));
+            }
+            target = None;
+        }
         // The playback bar and the tray Stop item mirror the shared session;
         // the tick also clears the bar when the plan's probed length ends.
         let playback = guard.playback.lock().unwrap().clone();
+        // A preview's Stop state lives exactly as long as the playback
+        // generation that started it: clear it once that session ended or a
+        // newer playback (scheduler or another preview) took over. No preview
+        // thread races the flag any more.
+        let active_playback_id = playback.as_ref().map(|session| session.id);
+        let stale_preview = stale_preview_flag(guard.preview.borrow().as_ref(), active_playback_id);
+        if let Some(flag) = stale_preview {
+            *guard.preview.borrow_mut() = None;
+            match flag {
+                PreviewFlag::Pack(_) => ui.set_previewing_pack_id(SharedString::new()),
+                PreviewFlag::Sound => ui.set_sound_previewing(false),
+            }
+        }
         let playing = playback.is_some();
         if ui.get_playback_visible() != playing {
             ui.set_playback_visible(playing);
@@ -493,11 +536,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             tray.set_playing(playing);
         }
         let location = guard.location();
-        let times = prayer::compute(
+        let times = prayer::compute_local(
             location.local(now()).date_naive(),
-            location.coordinates,
+            &location,
             &guard.settings.config,
         );
+        // Athkar rides the same idle tick: Auto re-follows window boundaries
+        // and the day rollover reloads progress without any interaction.
         apply_athkar(&ui, &guard, &location, &times);
         let stale = match target {
             Some(at) => at <= now(),
@@ -509,22 +554,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ui.set_next_name(prayer.name_en().to_owned().into());
                     ui.set_next_name_ar(prayer.name_ar().to_owned().into());
                     if let Some(tray) = &mut tray {
-                        tray.set_tooltip(Some(tray::tooltip_text(Some((
-                            prayer.name_en(),
+                        tray.set_tooltip(Some(tray::next_tooltip(
+                            &guard.i18n,
+                            prayer,
                             &hhmm(
                                 &location,
                                 at,
                                 guard.settings.time_format,
                                 guard.settings.language == Language::Arabic,
                             ),
-                        )))));
+                        )));
                     }
                     target = Some(at);
                 }
                 None => {
                     target = None;
                     if let Some(tray) = &mut tray {
-                        tray.set_tooltip(Some(tray::tooltip_text(None)));
+                        tray.set_tooltip(Some(tray::idle_tooltip(&guard.i18n)));
                     }
                 }
             }
@@ -532,9 +578,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(at) = target {
             ui.set_countdown(countdown(at).into());
         }
-        // Athkar rides the same idle tick: Auto re-follows window boundaries
-        // and the day rollover reloads progress without any interaction.
-        apply_athkar(&ui, &guard, &location, &times);
     });
 
     // City-picker search debounce (~150 ms, Prism §3): the scan runs once
@@ -549,7 +592,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let Some(ui) = handle.upgrade() else {
                 return;
             };
-            let mut s = picker_state.lock().unwrap();
+            let mut s = state_lock(&picker_state);
             let pending = s.picker.borrow_mut().pending_query.take();
             if let Some(q) = pending {
                 if let Some(worker) = s.city_search.as_mut() {
@@ -562,7 +605,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let Some((seq, q, outcome)) = newest else {
                 return;
             };
-            let s = picker_state.lock().unwrap();
+            let s = state_lock(&picker_state);
             if seq < s.picker.borrow().applied_seq {
                 return;
             }
@@ -615,7 +658,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // inert without one. The muda app menu's Quit item shares the tray menu's
     // "quit" id, so the same poll handles both.
     #[cfg(target_os = "macos")]
-    let _app_menu = tray::macos_app_menu();
+    let _app_menu = tray::macos_app_menu(&tray::labels(&state_lock(&state).i18n));
 
     let _debug_timers = debug_hooks::install_debug_timers(&ui, &state);
 
@@ -623,13 +666,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // app level, not just propagate as main's Err.
     if let Err(error) = ui.run() {
         log::error!("event loop failed: {error}");
-        state.lock().unwrap().flush_save();
+        state_lock(&state).flush_save();
         return Err(error.into());
     }
     // Catch-all exit flush (macOS Cmd+Q and any other loop exit): the
     // trailing debounced write must survive an abrupt exit mid-debounce.
-    state.lock().unwrap().flush_save();
-    if let Some(engine) = &state.lock().unwrap().engine {
+    state_lock(&state).flush_save();
+    if let Some(engine) = &state_lock(&state).engine {
         engine.shutdown();
     }
     Ok(())

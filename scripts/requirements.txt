@@ -1,0 +1,5 @@
+# Python dependencies for the scripts/ harnesses that are not stdlib-only.
+#   pip install -r scripts/requirements.txt
+#
+# scripts/bench_budgets.py, scripts/bench_athan.py   (psutil: RSS + CPU sampling)
+psutil>=5.9

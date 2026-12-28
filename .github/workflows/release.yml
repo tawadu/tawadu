@@ -9,30 +9,104 @@ on:
         description: "Existing tag to package and release"
         required: true
 
+# Least privilege at the top; only the `windows` job that uploads assets gets
+# contents: write (and it runs only after the gate below passes).
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  windows:
-    name: Windows installer + portable zip
+  # Release gate: the same fmt / clippy / test bar as CI, plus a hard check
+  # that the tag being released is v<workspace version from Cargo.toml>.
+  # Nothing is built or uploaded unless this passes.
+  gate:
+    name: Gate (fmt + clippy + tests + tag/version guard)
     runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Rust toolchain (pinned by rust-toolchain.toml)
+        run: rustup show
 
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Assert tag matches workspace version
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $meta = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+          $versions = @($meta.packages | ForEach-Object { $_.version } | Sort-Object -Unique)
+          if ($versions.Count -ne 1) { throw "workspace packages disagree on version: $($versions -join ', ')" }
+          $version = $versions[0]
+          $expected = "v$version"
+          $tag = $env:TAG.Trim()
+          if ($tag -ne $expected) {
+            throw "tag/version mismatch: ref is '$tag' but Cargo.toml workspace version is $version (expected tag '$expected')"
+          }
+          Write-Host "tag $tag matches workspace version $version"
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+  windows:
+    name: Windows installer + portable zip
+    needs: gate
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Rust toolchain (pinned by rust-toolchain.toml)
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Pin NSIS: the installer script is compiled, not source-compatible with
+      # every future makensis. 3.13.0 is the version tested locally.
       - name: Install NSIS
-        run: choco install nsis --no-progress -y
+        run: choco install nsis --version=3.13.0 --no-progress -y
 
       - name: Build installer + portable zip
         shell: pwsh
         run: ./packaging/build_windows.ps1
 
+      - name: Generate SHA256SUMS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = Get-ChildItem -Path dist -File |
+            Where-Object { $_.Name -match '^tawadu-.*-windows-x64(-setup\.exe|\.zip)$' } |
+            Sort-Object Name
+          if (-not $files) { throw "no release artifacts found in dist/" }
+          $lines = $files | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant(), $_.Name
+          }
+          Set-Content -Path (Join-Path "dist" "SHA256SUMS") -Value $lines -Encoding ascii
+          Get-Content (Join-Path "dist" "SHA256SUMS")
+
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           files: |
             dist/tawadu-*-windows-x64-setup.exe
             dist/tawadu-*-windows-x64.zip
+            dist/SHA256SUMS
           generate_release_notes: true
           fail_on_unmatched_files: true

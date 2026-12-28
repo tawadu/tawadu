@@ -44,6 +44,7 @@ phase5-highlat-strip-undefined =
         [one] {$events} has no defined time.
        *[other] {$events} have no defined time.
     }
+phase5-highlat-events-pair = {$a} and {$b}
 phase5-highlat-moonsighting-substitution = At this latitude the Moonsighting Committee method substitutes seasonal estimates for {$events}.
 phase5-highlat-sun-never-reaches = The sun never reaches the twilight angle here today, so {$estimated}
 phase5-highlat-sun-computed = Sunrise and sunset are sun-computed.

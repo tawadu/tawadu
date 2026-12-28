@@ -1,5 +1,7 @@
 # Tawadu — Phase 6.5: clarity, calm athkar, and one source of truth
 
+> **Archived** — land/decision history. Superseded by [CHANGELOG.md](../../CHANGELOG.md) v0.2.0 and [ROADMAP.md](../ROADMAP.md).
+
 **Status:** revision 2 proposal — P0 + Phase 1 landed (`ff4f757`, 2026-12-09);
 Phase 2 landed (2026-12-17, see §5.8); Phase 3 landed (2026-12-17, see §5.9);
 Phase 4 landed (2026-12-17, see §5.10); Phase 5 (polish/release) landed
@@ -1010,7 +1012,7 @@ Decisions and deviations from §5.5:
 - **Version:** workspace `Cargo.toml` 0.1.2 → **0.2.0** (`tawadu --version`
   prints `tawadu 0.2.0`); the NSIS script reads the version from Cargo.toml.
   Release build verified (`cargo build --release -p tawadu-app`, 37 MB exe).
-- **Release notes:** new [`CHANGELOG.md`](../CHANGELOG.md) — explains the
+- **Release notes:** new [`CHANGELOG.md`](../../CHANGELOG.md) — explains the
   concepts plainly (adhan vs iqamah, alerts vs mosques), lists Added / Changed
   / Fixed / Documentation & QA, and the v0.1.x upgrade notes (settings additive;
   legacy iqamah migration card).

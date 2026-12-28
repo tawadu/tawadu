@@ -42,7 +42,10 @@ build/
 
 # --- Debug session artefacts (scratch logs, gate captures) ---
 scratch/
-/dist/
+
+# --- Python bytecode (scripts/ harnesses) ---
+__pycache__/
+*.pyc
 
 # --- Internal build outputs / session residue ---
 /artifacts/

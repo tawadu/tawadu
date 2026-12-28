@@ -67,6 +67,10 @@ const ASSETS: &[BundledAsset] = &[
 /// Ensure every bundled pack exists in `library_dir`, probing durations on
 /// first materialization (decision 8 applies to bundled packs too). Already
 /// installed packs are left untouched. Returns the bundled packs' metadata.
+///
+/// Each pack is built in a private STAGING dir and renamed into place only
+/// after `pack.json` is written, so a probe error or a crash never leaves a
+/// half-written pack where the library scanner looks.
 pub fn materialize(library_dir: &Path) -> Result<Vec<PackMeta>, ImportError> {
     std::fs::create_dir_all(library_dir).map_err(|_| ImportError::Generic)?;
     let mut metas = Vec::new();
@@ -79,13 +83,27 @@ pub fn materialize(library_dir: &Path) -> Result<Vec<PackMeta>, ImportError> {
                 continue;
             }
         }
-        std::fs::create_dir_all(&dest).map_err(|_| ImportError::Generic)?;
-        std::fs::write(dest.join("manifest.json"), asset.manifest_json)
+        metas.push(materialize_asset(library_dir, asset)?);
+    }
+    Ok(metas)
+}
+
+/// Build one bundled pack in a sibling staging dir, then rename it onto the
+/// pack's id. On any error the staging dir is removed and the library is
+/// left as it was.
+fn materialize_asset(library_dir: &Path, asset: &BundledAsset) -> Result<PackMeta, ImportError> {
+    let dest = library_dir.join(asset.id);
+    let staging = library_dir.join(format!(".{}.staging-{}", asset.id, std::process::id()));
+    // A staging dir from a killed run is garbage, never a pack.
+    let _ = std::fs::remove_dir_all(&staging);
+    let build = || -> Result<PackMeta, ImportError> {
+        std::fs::create_dir_all(&staging).map_err(|_| ImportError::Generic)?;
+        std::fs::write(staging.join("manifest.json"), asset.manifest_json)
             .map_err(|_| ImportError::Generic)?;
         let manifest = Manifest::parse(asset.manifest_json)?;
         let mut durations = std::collections::BTreeMap::new();
         for (rel, bytes) in asset.files {
-            let path = dest.join(rel);
+            let path = staging.join(rel);
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent).map_err(|_| ImportError::Generic)?;
             }
@@ -102,10 +120,34 @@ pub fn materialize(library_dir: &Path) -> Result<Vec<PackMeta>, ImportError> {
             bundled: true,
             installed_at: crate::import::install_stamp(),
         };
-        crate::import::write_pack_meta(&dest, &meta)?;
-        metas.push(meta);
+        crate::import::write_pack_meta(&staging, &meta)?;
+        Ok(meta)
+    };
+    let meta = match build() {
+        Ok(meta) => meta,
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(error);
+        }
+    };
+    // A leftover dir without a parsable pack.json (an old half-write) is
+    // replaced; a foreign FILE at the pack id path is never deleted.
+    if dest.exists() {
+        if dest.is_dir() {
+            std::fs::remove_dir_all(&dest).map_err(|_| {
+                let _ = std::fs::remove_dir_all(&staging);
+                ImportError::Generic
+            })?;
+        } else {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(ImportError::Generic);
+        }
     }
-    Ok(metas)
+    if std::fs::rename(&staging, &dest).is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err(ImportError::Generic);
+    }
+    Ok(meta)
 }
 
 /// The bundled pack's position in the v1 starter order (A1 before A2), or
@@ -149,6 +191,51 @@ mod tests {
             .join(ADHAN_ANNOUNCEMENT_ID)
             .join("athan/adhan.ogg")
             .exists());
+        // Staging dirs are internal: none may survive a successful run.
+        assert!(std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .all(|entry| !entry.file_name().to_string_lossy().starts_with('.')));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_broken_pack_dir_is_rebuilt_in_place_without_staging_leftovers() {
+        // A half-written leftover (pack.json unparsable) is replaced
+        // atomically from the embedded copies.
+        let dir = temp_dir("bundled-repair");
+        materialize(&dir).expect("first materialize");
+        std::fs::write(dir.join(BEAUTIFUL_ADHAN_ID).join("pack.json"), b"{ broken").unwrap();
+        let metas = materialize(&dir).expect("rebuild");
+        assert_eq!(metas.len(), 2);
+        let json = std::fs::read_to_string(dir.join(BEAUTIFUL_ADHAN_ID).join("pack.json")).unwrap();
+        assert!(json.contains(BEAUTIFUL_ADHAN_ID));
+        assert!(std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .all(|entry| !entry.file_name().to_string_lossy().starts_with('.')));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_foreign_file_at_the_pack_path_fails_cleanly_and_keeps_earlier_packs() {
+        // AUD-05: a failure must not leave a half-materialized dir behind,
+        // and a foreign file is never deleted to make room.
+        let dir = temp_dir("bundled-foreign");
+        let blocker = dir.join(ADHAN_ANNOUNCEMENT_ID);
+        std::fs::write(&blocker, b"not a pack dir").unwrap();
+        assert!(materialize(&dir).is_err());
+        assert_eq!(std::fs::read(&blocker).unwrap(), b"not a pack dir");
+        // A1 still landed as a complete pack (it came before the failure).
+        assert!(dir.join(BEAUTIFUL_ADHAN_ID).join("pack.json").is_file());
+        assert!(dir
+            .join(BEAUTIFUL_ADHAN_ID)
+            .join("athan/beautiful_adhan.ogg")
+            .is_file());
+        assert!(std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .all(|entry| !entry.file_name().to_string_lossy().starts_with('.')));
         std::fs::remove_dir_all(&dir).ok();
     }
 

@@ -1,5 +1,7 @@
 # Phase 6 packaging sources — installer + signing licence ledger
 
+> **Archived** — land/decision history. Superseded by [packaging/](../../packaging/) and the Windows-only [release workflow](../../.github/workflows/release.yml); see [README.md](../../README.md).
+
 > Phase 6 prep (Scout). **Research only.** No purchase, no signing decision, no
 > code, no assets. Code signing/notarisation is a **user decision** per the
 > project charter — every price below is information, never a recommendation.

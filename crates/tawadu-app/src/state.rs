@@ -2,6 +2,23 @@
 
 use crate::*;
 
+/// Locks the shared `AppState`, recovering from a poisoned mutex instead of
+/// panicking. The mutex is shared by every callback, the scheduler and the
+/// ticks: one panicking holder must not brick all of them (`.lock().unwrap()`
+/// turns a single panic into a permanently dead app). The state is still
+/// readable — a `RefCell` borrow panic unwinds without leaving data half
+/// written — so recovering with `into_inner` and an error log is the honest
+/// floor. Locks on OTHER mutexes (the pack library, the playback session,
+/// the missing-key dedup set) deliberately keep their own handling.
+pub(crate) fn state_lock(m: &Mutex<AppState>) -> std::sync::MutexGuard<'_, AppState> {
+    m.lock().unwrap_or_else(|poisoned| {
+        log::error!(
+            "AppState mutex was poisoned by a panicking thread; recovering the shared state"
+        );
+        poisoned.into_inner()
+    })
+}
+
 /// Debounce decision for save-on-change: a save is due once `delay` has
 /// passed since the LAST change; every change restarts the window. Pure
 /// logic (injectable instants) so the policy is unit-testable; the UI thread
@@ -23,11 +40,6 @@ impl SaveDebounce {
     /// A setting changed: (re)start the debounce window.
     pub(crate) fn touch(&mut self, now: Instant) {
         self.pending_since = Some(now);
-    }
-
-    /// An immediate save (حفظ) supersedes any pending debounce.
-    pub(crate) fn cancel(&mut self) {
-        self.pending_since = None;
     }
 
     /// True while a debounced write is waiting for its window to elapse.
@@ -135,13 +147,11 @@ pub(crate) struct AppState {
     pub(crate) mosques: Vec<tawadu_core::mosques::MosqueProfile>,
     /// Two-step remove confirm: the id awaiting confirmation ("" = none).
     pub(crate) mosque_confirm: std::cell::RefCell<String>,
-    /// N11: deferred mosque writes. The in-memory edit is immediate; the
-    /// SQLite write waits for a pause (800 ms, drained on the 200 ms tick) or
-    /// an explicit flush, so typing does not commit a transaction per
-    /// keystroke. The write DECISION still lives in `persist_mosque_edit`, so
-    /// the F4 invariants hold whenever the flush happens.
-    pub(crate) mosque_debounce: std::cell::RefCell<SaveDebounce>,
-    pub(crate) mosque_write_pending: std::cell::RefCell<Vec<String>>,
+    /// The preview flag (pack card / sound page Stop state) and the playback
+    /// generation that started it. The 1 s tick clears the flag only when
+    /// that generation ended or was superseded, so an older preview can never
+    /// clear a newer one's state.
+    pub(crate) preview: std::cell::RefCell<Option<PreviewHandle>>,
     /// N7: 0 = no confirm card, 1 = turn-on confirm, 2 = turn-off confirm.
     /// The mode is applied only after the user confirms (Prism §6.2).
     pub(crate) ramadan_confirm: std::cell::RefCell<u8>,
@@ -155,6 +165,11 @@ pub(crate) struct AppState {
     /// show an honest fallback. Replacing the hardcoded `main.slint` strings
     /// is Phase 6B.
     pub(crate) i18n: i18n::I18n,
+    /// Set by `on_set_language`: the tray's menu labels and tooltip are in
+    /// the old language and must be rebuilt. `Tray` is `!Send` (it owns the
+    /// platform icon), so it stays on the UI thread in `main()`; the 1 s tick
+    /// there swaps this flag and relabels.
+    pub(crate) tray_refresh: Arc<AtomicBool>,
 }
 
 pub(crate) struct CalendarUi {
@@ -173,8 +188,11 @@ pub(crate) struct PlaybackSession {
 }
 
 impl AppState {
+    /// The active location. The STORED coordinates/timezone are the single
+    /// source of truth: resolving by name against the legacy 28-city table
+    /// silently turned a GeoNames pick like "Paris, TX" into Paris, France.
     pub(crate) fn location(&self) -> Location {
-        find_city(&self.settings.location.name).unwrap_or_else(|| self.settings.location.resolve())
+        self.settings.location.resolve()
     }
 
     /// Persist the settings; records whether it worked.
@@ -208,9 +226,6 @@ impl AppState {
     /// Flush a pending debounced save immediately (quit / hide / exit), so
     /// the trailing write survives an abrupt exit mid-debounce.
     pub(crate) fn flush_save(&mut self) {
-        // N11: a pending mosque write is flushed unconditionally here — this
-        // is the quit/hide path, so the pause must not gate it.
-        flush_mosque_writes(self);
         if self.debounce.borrow_mut().flush() {
             self.save();
         }

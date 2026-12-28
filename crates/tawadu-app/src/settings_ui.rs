@@ -580,7 +580,7 @@ pub(crate) fn spawn_import(
         };
         let Some(path) = picked else {
             // Quill audio-import-cancelled — catalog in both locales.
-            let i18n = state.lock().unwrap().i18n.clone();
+            let i18n = state_lock(&state).i18n.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = weak.upgrade() {
                     let msg = i18n
@@ -596,13 +596,13 @@ pub(crate) fn spawn_import(
         };
         // Clone the library handle OUT of the state lock: the import's IO
         // and probing must not hold the AppState mutex.
-        let library = state.lock().unwrap().library.clone();
+        let library = state_lock(&state).library.clone();
         let result = library.map(|library| library.lock().unwrap().import(&path));
         let _ = slint::invoke_from_event_loop(move || {
             let Some(ui) = weak.upgrade() else {
                 return;
             };
-            let mut state = state.lock().unwrap();
+            let mut state = state_lock(&state);
             match result {
                 Some(Ok(pack)) => {
                     {
@@ -982,7 +982,9 @@ pub(crate) fn sound_resolved_voice(
     audio: &AudioSettings,
     kind: &str,
 ) -> (String, String, bool) {
-    match routing::resolve_voice(kind, audio, packs) {
+    // Same resolution the player uses (chime floor ON): the Sound page must
+    // not say the Adhan "will be silent" while the scheduler plays the chime.
+    match routing::resolve_voice_with_floor(kind, audio, packs, true) {
         None => (String::new(), String::new(), true),
         Some(ResolvedVoice::BuiltinChime) => {
             let (en, ar) = catalog

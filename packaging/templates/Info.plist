@@ -5,8 +5,8 @@
     <key>CFBundleName</key><string>Tawadu</string>
     <key>CFBundleDisplayName</key><string>Tawadu</string>
     <key>CFBundleIdentifier</key><string>org.tawadu.app</string>
-    <key>CFBundleVersion</key><string>0.1.0</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>__VERSION__</string>
+    <key>CFBundleShortVersionString</key><string>__VERSION__</string>
     <key>CFBundleExecutable</key><string>tawadu-app</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>

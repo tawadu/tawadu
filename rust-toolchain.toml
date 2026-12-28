@@ -1,0 +1,10 @@
+# Pinned Rust toolchain for local builds and CI (rustup reads this file
+# automatically — CI does NOT install "stable", so a toolchain bump is an
+# explicit reviewed diff here instead of a silent float on every run).
+#
+# Keep this in sync with the toolchain that produces release binaries.
+# (Cargo.toml rust-version = "1.82" is the MSRV floor, not the pin.)
+[toolchain]
+channel = "1.96.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

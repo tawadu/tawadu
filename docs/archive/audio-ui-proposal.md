@@ -1,8 +1,10 @@
 # Audio settings — UI proposal (Phase 3 prep)
 
+> **Archived** — land/decision history. Superseded by the shipped Sound page (v0.2.0): see [audio-ui-strings.md](../audio-ui-strings.md) and [architecture.md](../architecture.md).
+
 > Author: Prism (Brand & UI/UX) · 2026-11-19 · status: **proposal, no code touched**
-> Contract: [`voice-pack-format.md`](voice-pack-format.md) · Tokens: [`../design/brand.md`](../design/brand.md)
-> Sketch: [`../design/audio-settings-sketch.html`](../design/audio-settings-sketch.html) (theme toggle: Plaster / Ink / Ramadan; state toggle: default / empty / error)
+> Contract: [`voice-pack-format.md`](../voice-pack-format.md) · Tokens: [`../design/brand.md`](../../design/brand.md)
+> Sketch: [`../design/audio-settings-sketch.html`](../../design/audio-settings-sketch.html) (theme toggle: Plaster / Ink / Ramadan; state toggle: default / empty / error)
 > Copy in the sketch is **provisional placeholder** — Quill's `docs/audio-ui-strings.md` is the string source of truth; pack names/reciters/licences in the sketch are **examples**, real values come from Scout's `docs/audio-sources.md` + imported manifests. Nothing here invents a runtime value.
 
 ---

@@ -51,7 +51,10 @@ impl NotificationKind {
 }
 
 /// Per-kind switches plus quiet hours. One blob, persisted with the settings.
+// Container-level default: a settings blob written before a field existed
+// fills the missing field from Default instead of failing the whole load.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NotificationSettings {
     pub pre_alert: bool,
     pub athan: bool,

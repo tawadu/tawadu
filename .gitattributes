@@ -9,3 +9,11 @@ assets/licenses/*.txt -text
 # Derived city DB is a binary artifact — byte-exact on every platform
 # (provenance hash in assets/licenses/geonames-cities1000-cc-by-4.0.txt).
 assets/cities.db -text -diff
+
+# Shell + Python scripts are committed LF and checked out LF everywhere.
+# CI runs them under bash/dash on Linux, macOS and Windows (git-bash); a CRLF
+# checkout breaks the shebang ("bad interpreter") and `bash -n`. These rules
+# are additive: the byte-pinned -text rules above are untouched.
+*.sh text eol=lf
+*.py text eol=lf
+

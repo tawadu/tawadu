@@ -42,4 +42,4 @@ phase5-city-coords-filled = تم إدخال الإحداثيات — اختر ا
 phase5-city-attribution-label = بيانات المدن:
 phase5-city-attribution-credit = {$credit}
 phase5-city-tz-search-placeholder = ابحث عن منطقة زمنية
-phase5-city-manual-error-both = يجب أن يكون خط العرض بين {$min} و {$max}. ويجب أن يكون خط الطول بين {$min} و {$max}.
+phase5-city-manual-error-both = يجب أن يكون خط العرض بين {$latMin} و {$latMax}. ويجب أن يكون خط الطول بين {$lonMin} و {$lonMax}.

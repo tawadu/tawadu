@@ -4,6 +4,7 @@
 //! `.tawadupack` zip, never a URL.
 
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
@@ -11,6 +12,31 @@ use sha2::{Digest, Sha256};
 use crate::error::ImportError;
 use crate::manifest::Manifest;
 use crate::probe::probe_duration_ms;
+
+/// Zip-import bounds. A voice pack is a handful of audio files; anything
+/// past these limits is a corrupt archive or a decompression bomb, and is
+/// refused BEFORE a byte is extracted.
+pub const MAX_ENTRIES: usize = 1_024;
+pub const MAX_ENTRY_BYTES: u64 = 128 * 1024 * 1024;
+pub const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
+
+/// The limits one extraction runs under. Production always uses
+/// [`ZipLimits::DEFAULT`]; tests shrink the numbers to hit each bound
+/// without writing hundreds of megabytes.
+#[derive(Debug, Clone, Copy)]
+struct ZipLimits {
+    entries: usize,
+    entry_bytes: u64,
+    total_bytes: u64,
+}
+
+impl ZipLimits {
+    const DEFAULT: ZipLimits = ZipLimits {
+        entries: MAX_ENTRIES,
+        entry_bytes: MAX_ENTRY_BYTES,
+        total_bytes: MAX_TOTAL_BYTES,
+    };
+}
 
 /// Everything the library persists about one installed pack (`pack.json`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -111,23 +137,41 @@ pub fn import_folder(src: &Path, library_dir: &Path) -> Result<PackMeta, ImportE
 }
 
 /// Import a `.tawadupack` zip: extract to a private temp dir (rejecting any
-/// entry that would escape it), then run the folder importer.
+/// entry that would escape it, and refusing archives past the size/entry
+/// bounds), then run the folder importer.
 pub fn import_pack_file(src: &Path, library_dir: &Path) -> Result<PackMeta, ImportError> {
+    import_pack_file_with_limits(src, library_dir, ZipLimits::DEFAULT)
+}
+
+/// [`import_pack_file`] with explicit bounds (tests use tiny ones).
+fn import_pack_file_with_limits(
+    src: &Path,
+    library_dir: &Path,
+    limits: ZipLimits,
+) -> Result<PackMeta, ImportError> {
     let file = std::fs::File::open(src).map_err(|_| ImportError::Generic)?;
     let mut archive = zip::ZipArchive::new(file).map_err(|_| ImportError::ManifestInvalid {
         file: src.display().to_string(),
     })?;
-    let dir = extract_dir();
-    let result = extract_and_import(&mut archive, &dir, library_dir);
-    std::fs::remove_dir_all(&dir).ok();
-    result
+    // RAII: this dir is removed on EVERY exit path, error or panic included
+    // (the old code used a manual remove + an `.expect()` create, so a
+    // failure panicked and leaked the directory).
+    let dir = ExtractDir::create()?;
+    extract_and_import(&mut archive, dir.path(), library_dir, limits)
 }
 
 fn extract_and_import(
     archive: &mut zip::ZipArchive<std::fs::File>,
     dir: &Path,
     library_dir: &Path,
+    limits: ZipLimits,
 ) -> Result<PackMeta, ImportError> {
+    // Entry count first: a zip of a million names is refused before any
+    // entry is opened.
+    if archive.len() > limits.entries {
+        return Err(ImportError::TooLarge);
+    }
+    let mut total: u64 = 0;
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).map_err(|_| ImportError::Generic)?;
         // enclosed_name() refuses absolute paths and `..` traversal: the
@@ -135,16 +179,33 @@ fn extract_and_import(
         let Some(rel) = entry.enclosed_name() else {
             return Err(ImportError::Generic);
         };
-        let out = dir.join(&rel);
         if entry.is_dir() {
+            let out = dir.join(&rel);
             std::fs::create_dir_all(&out).map_err(|_| ImportError::Generic)?;
             continue;
         }
+        // The header's declared size first (cheap), then the ACTUAL bytes
+        // copied are capped too: an archive can lie about its own sizes.
+        if entry.size() > limits.entry_bytes {
+            return Err(ImportError::TooLarge);
+        }
+        let out = dir.join(&rel);
         if let Some(parent) = out.parent() {
             std::fs::create_dir_all(parent).map_err(|_| ImportError::Generic)?;
         }
         let mut file = std::fs::File::create(&out).map_err(|_| ImportError::Generic)?;
-        std::io::copy(&mut entry, &mut file).map_err(|_| ImportError::Generic)?;
+        let budget = limits
+            .entry_bytes
+            .min(limits.total_bytes.saturating_sub(total));
+        let written = std::io::copy(
+            &mut entry.by_ref().take(budget.saturating_add(1)),
+            &mut file,
+        )
+        .map_err(|_| ImportError::Generic)?;
+        if written > budget {
+            return Err(ImportError::TooLarge);
+        }
+        total += written;
     }
     // The manifest sits at the zip root, or inside a single top-level folder.
     let root = if dir.join("manifest.json").is_file() {
@@ -200,7 +261,13 @@ pub(crate) fn file_sha256(path: &Path) -> Result<String, ImportError> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
-/// A filesystem-safe pack id from the manifest name.
+/// Longest pack slug (folder name) the importer will create.
+pub(crate) const MAX_SLUG_LEN: usize = 40;
+
+/// A filesystem-safe pack id from the manifest name. Capped at
+/// [`MAX_SLUG_LEN`]: a long name keeps a readable head plus a short hash
+/// tail, so two long names never truncate onto the same folder and no id
+/// grows into Windows' path-length limits.
 pub(crate) fn slug(name: &str) -> String {
     let mut out = String::new();
     for ch in name.chars() {
@@ -211,25 +278,58 @@ pub(crate) fn slug(name: &str) -> String {
         }
     }
     let trimmed = out.trim_matches('-');
-    if trimmed.is_empty() {
+    let base = if trimmed.is_empty() {
         "pack".to_string()
     } else {
         trimmed.to_string()
+    };
+    if base.len() <= MAX_SLUG_LEN {
+        return base;
+    }
+    // sha256 of the ORIGINAL name, so two names sharing a 31-char head
+    // still land on different folders.
+    let mut hasher = Sha256::new();
+    hasher.update(name.as_bytes());
+    let digest = format!("{:x}", hasher.finalize());
+    let tail: String = digest.chars().take(8).collect();
+    // The base is ASCII by construction, so slicing at a byte index is safe.
+    let head = base[..MAX_SLUG_LEN - tail.len() - 1].trim_end_matches('-');
+    format!("{head}-{tail}")
+}
+
+/// The private temp dir for a zip import, removed on drop. Created without
+/// panicking: a temp dir that cannot be made is an honest `Generic` error.
+struct ExtractDir {
+    path: PathBuf,
+}
+
+impl ExtractDir {
+    fn create() -> Result<Self, ImportError> {
+        Self::create_in(&std::env::temp_dir())
+    }
+
+    fn create_in(parent: &Path) -> Result<Self, ImportError> {
+        let path = parent.join(format!(
+            "tawadu-pack-import-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&path).map_err(|_| ImportError::Generic)?;
+        Ok(Self { path })
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
     }
 }
 
-/// The extracted temp dir for a zip import (unique per call).
-pub(crate) fn extract_dir() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "tawadu-pack-import-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    ));
-    std::fs::create_dir_all(&dir).expect("create extract dir");
-    dir
+impl Drop for ExtractDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
 }
 
 #[cfg(test)]
@@ -403,5 +503,124 @@ mod tests {
         assert_eq!(slug("My Pack"), "my-pack");
         assert_eq!(slug("  Weird / Name:  "), "weird-name");
         assert_eq!(slug("حزمة"), "pack"); // non-ASCII falls back, never empty
+    }
+
+    #[test]
+    fn long_names_are_capped_with_a_hash_tail() {
+        // AUD-18: no unbounded folder names; two long names sharing a head
+        // must still land on different ids.
+        let long_a = format!("{} pack one", "a".repeat(80));
+        let long_b = format!("{} pack two", "a".repeat(80));
+        let a = slug(&long_a);
+        let b = slug(&long_b);
+        assert!(a.len() <= MAX_SLUG_LEN, "slug too long: {}", a.len());
+        assert!(b.len() <= MAX_SLUG_LEN, "slug too long: {}", b.len());
+        assert_ne!(a, b, "a shared head must not collide");
+        assert_eq!(a, slug(&long_a), "the cap is deterministic");
+        assert!(
+            a.chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-'),
+            "slug stays filesystem-safe: {a}"
+        );
+        assert!(!a.ends_with('-'), "no dangling separator: {a}");
+        // Exactly at the bound is left alone.
+        let exact = "a".repeat(MAX_SLUG_LEN);
+        assert_eq!(slug(&exact), exact);
+    }
+
+    fn write_zip(path: &Path, entries: &[(&str, &[u8])]) {
+        let file = std::fs::File::create(path).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let options: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+        for (rel, bytes) in entries {
+            zip.start_file(*rel, options).unwrap();
+            std::io::Write::write_all(&mut zip, bytes).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    fn tiny_limits() -> ZipLimits {
+        ZipLimits {
+            entries: 8,
+            entry_bytes: 1_000,
+            total_bytes: 10_000,
+        }
+    }
+
+    #[test]
+    fn a_zip_with_too_many_entries_is_too_large() {
+        // AUD-08: the entry count was unbounded.
+        let dir = temp_dir("zip-many");
+        let zip_path = dir.join("many.tawadupack");
+        let names: Vec<String> = (0..9).map(|i| format!("f{i}.txt")).collect();
+        let data: Vec<Vec<u8>> = names.iter().map(|_| vec![0u8; 4]).collect();
+        let entries: Vec<(&str, &[u8])> = names
+            .iter()
+            .zip(data.iter())
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect();
+        write_zip(&zip_path, &entries);
+        let lib = dir.join("library");
+        let err = import_pack_file_with_limits(&zip_path, &lib, tiny_limits()).unwrap_err();
+        assert_eq!(err, ImportError::TooLarge);
+        assert!(!lib.exists() || std::fs::read_dir(&lib).unwrap().count() == 0);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn an_entry_past_the_size_bound_is_too_large() {
+        let dir = temp_dir("zip-big-entry");
+        let zip_path = dir.join("big.tawadupack");
+        let big = vec![1u8; 2_000];
+        write_zip(&zip_path, &[("big.bin", big.as_slice())]);
+        let lib = dir.join("library");
+        let err = import_pack_file_with_limits(&zip_path, &lib, tiny_limits()).unwrap_err();
+        assert_eq!(err, ImportError::TooLarge);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_total_extracted_size_is_bounded() {
+        let dir = temp_dir("zip-total");
+        let zip_path = dir.join("total.tawadupack");
+        let a = vec![1u8; 60];
+        let b = vec![2u8; 60];
+        let c = vec![3u8; 60];
+        write_zip(&zip_path, &[("a.bin", &a), ("b.bin", &b), ("c.bin", &c)]);
+        let lib = dir.join("library");
+        let limits = ZipLimits {
+            entries: 8,
+            entry_bytes: 1_000,
+            total_bytes: 100,
+        };
+        let err = import_pack_file_with_limits(&zip_path, &lib, limits).unwrap_err();
+        assert_eq!(err, ImportError::TooLarge);
+        // Under the default bounds the same archive is not rejected as large.
+        assert!(!matches!(
+            import_pack_file_with_limits(&zip_path, &lib, ZipLimits::DEFAULT),
+            Err(ImportError::TooLarge)
+        ));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_extract_dir_is_removed_on_drop_and_never_panics() {
+        let dir = temp_dir("extract-dir");
+        let guard = ExtractDir::create_in(&dir).expect("a temp dir");
+        let path = guard.path().to_path_buf();
+        assert!(path.is_dir());
+        std::fs::write(path.join("a.txt"), b"x").unwrap();
+        drop(guard);
+        assert!(!path.exists(), "the RAII guard removes its directory");
+
+        // A parent that is a file cannot host a temp dir: an honest Err,
+        // never the old `.expect()` panic.
+        let not_a_dir = dir.join("not-a-dir");
+        std::fs::write(&not_a_dir, b"x").unwrap();
+        assert!(matches!(
+            ExtractDir::create_in(&not_a_dir),
+            Err(ImportError::Generic)
+        ));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

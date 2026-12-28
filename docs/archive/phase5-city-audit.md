@@ -1,5 +1,7 @@
 # Phase 5 city-source ledger — Sentinel licence audit
 
+> **Archived** — land/decision history. Superseded by [phase5-city-sources.md](../phase5-city-sources.md) and the bundled `assets/cities.db`.
+
 > Audited: **2026-11-19 21:11–21:20 UTC** (2026-11-20 00:11–00:20 AST) · Auditor: Sentinel
 > Subject: `docs/phase5-city-sources.md` @ `b2c906a` (accepted, incl. Atlas §10)
 > Scope: licence claims re-fetched LIVE, `cities1000.zip` re-downloaded to scratch and

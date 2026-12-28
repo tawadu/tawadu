@@ -97,6 +97,9 @@ pub enum TimeFormat {
 }
 
 /// A location in a form that can be serialised.
+// NOT container-defaulted on purpose: every field has existed since v1, and a
+// partial location object silently defaulting to (0, 0) UTC (Null Island)
+// would announce wrong times instead of surfacing LoadOutcome::Corrupt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredLocation {
     pub name: String,
@@ -279,6 +282,32 @@ mod tests {
         let loc = s.location.resolve();
         assert_eq!(loc.name, "Riyadh");
         assert_eq!(loc.timezone_name(), "Asia/Riyadh");
+    }
+
+    #[test]
+    fn nested_missing_fields_default_instead_of_corrupting() {
+        // Hard rule 10: adding a field to a NESTED struct must not turn every
+        // existing settings blob into LoadOutcome::Corrupt.
+        let mut value = serde_json::to_value(Settings::default()).unwrap();
+        value["notifications"]
+            .as_object_mut()
+            .unwrap()
+            .remove("quiet_to");
+        value["config"].as_object_mut().unwrap().remove("rounding");
+        value["config"]["adjustments"]
+            .as_object_mut()
+            .unwrap()
+            .remove("asr");
+        value["iqamah"].as_object_mut().unwrap().remove("isha");
+        let back: Settings =
+            serde_json::from_value(value).expect("nested missing keys must default");
+        assert_eq!(back.location.name, "Riyadh");
+        assert_eq!(
+            back.notifications.quiet_to,
+            NotificationSettings::default().quiet_to
+        );
+        assert_eq!(back.config.adjustments.asr, 0);
+        assert_eq!(back.iqamah.isha, 0);
     }
 
     #[test]

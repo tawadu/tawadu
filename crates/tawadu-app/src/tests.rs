@@ -18,7 +18,7 @@ mod iqamah_tests {
         let mosques = vec![mosque];
         let location = settings.location.resolve();
         let today = location.local(Utc::now()).date_naive();
-        let today_times = prayer::compute(today, location.coordinates, &settings.config);
+        let today_times = prayer::compute_local(today, &location, &settings.config);
         let isha = today_times.isha.expect("today's Isha");
         let now = isha + chrono::Duration::hours(1);
         let i18n = i18n::I18n::load().expect("catalogs load");
@@ -496,15 +496,6 @@ mod behaviour_tests {
     }
 
     #[test]
-    fn debounce_cancel_supersedes_pending_save() {
-        let mut d = SaveDebounce::new(Duration::from_millis(800));
-        let t0 = Instant::now();
-        d.touch(t0);
-        d.cancel();
-        assert!(!d.take_if_due(t0 + Duration::from_millis(5000)));
-    }
-
-    #[test]
     fn debounce_flush_forces_the_pending_write_once() {
         let mut d = SaveDebounce::new(Duration::from_millis(800));
         d.touch(Instant::now());
@@ -534,140 +525,7 @@ mod behaviour_tests {
 
     // ---- athkar tick refresh (Sentinel F1: idle boundary-cross + day rollover) ----
 
-    // ---- F4 (Sentinel): unnamed mosque drafts never persist ----
-
-    #[test]
-    fn add_then_dismiss_leaves_no_persisted_unnamed_profile() {
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert_eq!(s.mosques.len(), 1, "draft visible for editing");
-        assert!(
-            s.storage
-                .as_ref()
-                .unwrap()
-                .load_mosques()
-                .unwrap()
-                .is_empty(),
-            "unnamed draft must NOT be persisted"
-        );
-        discard_unnamed_mosque(&mut s, &id);
-        assert!(s.mosques.is_empty(), "dismiss discards the draft");
-        assert!(s
-            .storage
-            .as_ref()
-            .unwrap()
-            .load_mosques()
-            .unwrap()
-            .is_empty());
-    }
-
-    #[test]
-    fn named_profile_persists_and_survives_dismiss() {
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        if let Some(m) = s.mosques.iter_mut().find(|m| m.id == id) {
-            m.name = "Al-Noor".into();
-            if let Some(storage) = &s.storage {
-                storage.save_mosque(m).unwrap();
-            }
-        }
-        discard_unnamed_mosque(&mut s, &id);
-        assert_eq!(s.mosques.len(), 1, "named profile stays");
-        assert_eq!(s.storage.as_ref().unwrap().load_mosques().unwrap().len(), 1);
-    }
-
-    // ---- F4 delta (Sentinel): every mosque edit path is gated ----
-
-    #[test]
-    fn offset_edit_on_unnamed_draft_never_persists() {
-        // Sentinel F4 delta: the offset stepper must not persist an
-        // unnamed draft, and the edit stays live in memory.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert!(set_mosque_offset(&mut s, &id, "fajr", 15), "edit applies");
-        assert!(
-            s.mosques.iter().any(|m| m.id == id && m.offsets.fajr == 15),
-            "the edit is live in memory"
-        );
-        flush_mosque_writes(&mut s);
-        assert!(
-            s.storage
-                .as_ref()
-                .unwrap()
-                .load_mosques()
-                .unwrap()
-                .is_empty(),
-            "an unnamed draft must NOT reach storage via the offset stepper"
-        );
-    }
-
-    #[test]
-    fn ar_name_edit_on_unnamed_draft_never_persists() {
-        // Sentinel F4 delta: an Arabic name alone does not name a
-        // profile (activation keys on the EN name), so it must not
-        // persist either.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert!(
-            set_mosque_name_ar(&mut s, &id, "مسجد النور"),
-            "edit applies"
-        );
-        assert!(
-            s.mosques
-                .iter()
-                .any(|m| m.id == id && m.name_ar == "مسجد النور"),
-            "the edit is live in memory"
-        );
-        flush_mosque_writes(&mut s);
-        assert!(
-            s.storage
-                .as_ref()
-                .unwrap()
-                .load_mosques()
-                .unwrap()
-                .is_empty(),
-            "an unnamed draft must NOT reach storage via the Arabic name"
-        );
-    }
-
-    #[test]
-    fn named_profile_survives_ar_and_offset_edits() {
-        // Positive control: the gate must not over-block a real profile —
-        // every edit path persists once the EN name is set.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert!(set_mosque_name(&mut s, &id, "Al-Noor"));
-        assert!(set_mosque_name_ar(&mut s, &id, "مسجد النور"));
-        assert!(set_mosque_offset(&mut s, &id, "fajr", 15));
-        flush_mosque_writes(&mut s);
-        let rows = s.storage.as_ref().unwrap().load_mosques().unwrap();
-        assert_eq!(rows.len(), 1, "named profile persists");
-        assert_eq!(rows[0].name, "Al-Noor");
-        assert_eq!(rows[0].name_ar, "مسجد النور");
-        assert_eq!(rows[0].offsets.fajr, 15);
-    }
-
-    #[test]
-    fn emptying_the_name_removes_the_row_again() {
-        // Sentinel invariant: unnamed never STAYS persisted — a profile
-        // whose name is emptied after being saved is deleted, not saved.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert!(set_mosque_name(&mut s, &id, "Al-Noor"));
-        flush_mosque_writes(&mut s);
-        assert_eq!(s.storage.as_ref().unwrap().load_mosques().unwrap().len(), 1);
-        assert!(set_mosque_name(&mut s, &id, ""));
-        flush_mosque_writes(&mut s);
-        assert!(
-            s.storage
-                .as_ref()
-                .unwrap()
-                .load_mosques()
-                .unwrap()
-                .is_empty(),
-            "emptying the name deletes the persisted row"
-        );
-    }
+    // ---- F4 (Sentinel): unnamed rows never survive a load ----
 
     #[test]
     fn legacy_unnamed_rows_are_pruned_from_storage_on_load() {
@@ -709,23 +567,58 @@ mod behaviour_tests {
     }
 
     #[test]
-    fn add_discards_the_previous_unnamed_draft() {
-        // Sentinel F4 delta: Add never orphans an in-flight unnamed draft.
-        // The old draft carries an AR-name marker, so the survivor being
-        // FRESH proves discard+re-add even if both drafts land on the same
-        // millisecond id (ids are timestamp-based).
+    fn mosque_editor_save_creates_then_updates_the_same_persisted_row() {
+        // The real Done path (on_save_mosque_editor → save_mosque_editor):
+        // create persists and activates, a later save renames/retunes the
+        // same row in place instead of duplicating it.
         let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let a = begin_mosque_draft(&mut s, "");
-        assert!(s.mosques.iter().any(|m| m.id == a), "first draft is live");
-        set_mosque_name_ar(&mut s, &a, "مسجد تجريبي");
-        let b = begin_mosque_draft(&mut s, &a);
-        assert_eq!(s.mosques.len(), 1, "exactly one draft survives");
-        assert_eq!(s.mosques[0].id, b, "the survivor is the new draft");
-        assert!(
-            s.mosques[0].name_ar.is_empty(),
-            "the survivor is FRESH — the marked old draft was discarded"
+        assert_eq!(
+            save_mosque_editor(&mut s, "", "Al-Noor", "مسجد النور", [15, 0, 0, 0, 5]),
+            Ok(())
         );
-        flush_mosque_writes(&mut s);
+        assert_eq!(s.mosques.len(), 1);
+        let id = s.mosques[0].id.clone();
+        assert_eq!(
+            s.settings.active_mosque.as_deref(),
+            Some(id.as_str()),
+            "the first profile becomes active"
+        );
+        let rows = s.storage.as_ref().unwrap().load_mosques().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].name, "Al-Noor");
+        assert_eq!(rows[0].name_ar, "مسجد النور");
+        assert_eq!(rows[0].offsets.fajr, 15);
+        assert_eq!(rows[0].offsets.isha, 5);
+
+        // Reopening the editor and saving again updates the SAME row.
+        assert_eq!(
+            save_mosque_editor(&mut s, &id, "Al-Noor Al-Jadeed", "الاسم", [0, 10, 0, 0, 0]),
+            Ok(())
+        );
+        assert_eq!(s.mosques.len(), 1, "no duplicate profile");
+        let rows = s.storage.as_ref().unwrap().load_mosques().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, id);
+        assert_eq!(rows[0].name, "Al-Noor Al-Jadeed");
+        assert_eq!(rows[0].name_ar, "الاسم");
+        assert_eq!(rows[0].offsets.fajr, 0);
+        assert_eq!(rows[0].offsets.dhuhr, 10);
+        assert_eq!(
+            s.settings.active_mosque.as_deref(),
+            Some(id.as_str()),
+            "an existing active pointer is untouched by an update"
+        );
+    }
+
+    #[test]
+    fn mosque_editor_save_reports_missing_row_and_missing_storage() {
+        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
+        assert_eq!(
+            save_mosque_editor(&mut s, "ghost", "Al-Noor", "", [0; 5]),
+            Err(MosqueSaveError::NotFound),
+            "editing a vanished id changes nothing"
+        );
+        assert!(s.mosques.is_empty());
         assert!(s
             .storage
             .as_ref()
@@ -733,79 +626,84 @@ mod behaviour_tests {
             .load_mosques()
             .unwrap()
             .is_empty());
+
+        let mut no_storage = athkar_fixture("2026-11-19", Context::Morning, false);
+        no_storage.storage = None;
+        assert_eq!(
+            save_mosque_editor(&mut no_storage, "", "Al-Noor", "", [0; 5]),
+            Err(MosqueSaveError::Unavailable)
+        );
+        assert!(
+            no_storage.mosques.is_empty(),
+            "a failed persist never leaves a phantom profile in memory"
+        );
+        assert_eq!(no_storage.settings.active_mosque, None);
+    }
+
+    // ---- preview flags key on the playback generation ----
+
+    #[test]
+    fn stale_preview_flag_clears_only_when_the_generation_is_gone() {
+        let pack = PreviewHandle {
+            playback_id: 7,
+            flag: PreviewFlag::Pack("noor".into()),
+        };
+        assert_eq!(
+            stale_preview_flag(Some(&pack), Some(7)),
+            None,
+            "the preview's own playback is still live"
+        );
+        assert_eq!(
+            stale_preview_flag(Some(&pack), Some(8)),
+            Some(PreviewFlag::Pack("noor".into())),
+            "a newer playback superseded the preview"
+        );
+        assert_eq!(
+            stale_preview_flag(Some(&pack), None),
+            Some(PreviewFlag::Pack("noor".into())),
+            "the preview's playback ended"
+        );
+        let sound = PreviewHandle {
+            playback_id: 9,
+            flag: PreviewFlag::Sound,
+        };
+        assert_eq!(stale_preview_flag(Some(&sound), Some(9)), None);
+        assert_eq!(
+            stale_preview_flag(Some(&sound), None),
+            Some(PreviewFlag::Sound)
+        );
+        assert_eq!(stale_preview_flag(None, None), None);
+        assert_eq!(stale_preview_flag(None, Some(9)), None);
     }
 
     #[test]
-    fn add_keeps_a_named_profile_and_starts_a_new_draft() {
-        // The draft discard must not touch a persisted named profile.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let a = begin_mosque_draft(&mut s, "");
-        set_mosque_name(&mut s, &a, "Al-Noor");
-        let b = begin_mosque_draft(&mut s, &a);
+    fn preview_live_for_toggle_matches_only_the_live_preview() {
+        let pack = PreviewHandle {
+            playback_id: 3,
+            flag: PreviewFlag::Pack("noor".into()),
+        };
+        assert!(preview_live_for(
+            Some(&pack),
+            Some(3),
+            &PreviewFlag::Pack("noor".into())
+        ));
         assert!(
-            s.mosques.iter().any(|m| m.name == "Al-Noor"),
-            "named profile untouched"
+            !preview_live_for(Some(&pack), Some(3), &PreviewFlag::Sound),
+            "another surface's flag is not the live preview"
         );
-        assert!(
-            s.mosques.iter().any(|m| m.id == b && !m.is_named()),
-            "a fresh unnamed draft is live"
-        );
-        flush_mosque_writes(&mut s);
-        assert_eq!(s.storage.as_ref().unwrap().load_mosques().unwrap().len(), 1);
-    }
-
-    // ---- N11: writes are debounced, decisions are not ----
-
-    #[test]
-    fn mosque_edits_are_debounced_not_per_keystroke() {
-        // N11: the edit is live in memory immediately, but three edits inside
-        // one pause must produce ONE write, not three.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert!(set_mosque_name(&mut s, &id, "Al-Noor"));
-        assert!(set_mosque_name(&mut s, &id, "Al-Noor Al-Jadeed"));
-        assert!(set_mosque_offset(&mut s, &id, "fajr", 15));
-        assert!(
-            s.mosques
-                .iter()
-                .any(|m| m.id == id && m.name == "Al-Noor Al-Jadeed" && m.offsets.fajr == 15),
-            "every edit is live in memory immediately"
-        );
-        assert!(
-            s.storage
-                .as_ref()
-                .unwrap()
-                .load_mosques()
-                .unwrap()
-                .is_empty(),
-            "three edits in one pause commit nothing"
-        );
-        flush_mosque_writes(&mut s);
-        let rows = s.storage.as_ref().unwrap().load_mosques().unwrap();
-        assert_eq!(rows.len(), 1, "the pause flushes exactly one row");
-        assert_eq!(rows[0].name, "Al-Noor Al-Jadeed");
-        assert_eq!(rows[0].offsets.fajr, 15);
-    }
-
-    #[test]
-    fn a_name_typed_then_emptied_within_the_pause_is_never_created() {
-        // N11: `persist_mosque_edit` still DECIDES at flush time, so the F4
-        // invariant survives the debounce — an edit that ends unnamed leaves
-        // no row behind.
-        let mut s = athkar_fixture("2026-11-19", Context::Morning, false);
-        let id = add_mosque_draft(&mut s);
-        assert!(set_mosque_name(&mut s, &id, "Al-Noor"));
-        assert!(set_mosque_name(&mut s, &id, ""));
-        flush_mosque_writes(&mut s);
-        assert!(
-            s.storage
-                .as_ref()
-                .unwrap()
-                .load_mosques()
-                .unwrap()
-                .is_empty(),
-            "unnamed never persists, even through a deferred write"
-        );
+        assert!(!preview_live_for(
+            Some(&pack),
+            Some(4),
+            &PreviewFlag::Pack("noor".into())
+        ));
+        assert!(!preview_live_for(Some(&pack), None, &PreviewFlag::Sound));
+        let sound = PreviewHandle {
+            playback_id: 5,
+            flag: PreviewFlag::Sound,
+        };
+        assert!(preview_live_for(Some(&sound), Some(5), &PreviewFlag::Sound));
+        assert!(!preview_live_for(Some(&sound), None, &PreviewFlag::Sound));
+        assert!(!preview_live_for(None, Some(5), &PreviewFlag::Sound));
     }
 
     /// An AppState with the real bundled corpus + an in-memory store, parked
@@ -817,8 +715,6 @@ mod behaviour_tests {
             status: String::new(),
             wake: None,
             debounce: std::cell::RefCell::new(SaveDebounce::new(Duration::from_millis(800))),
-            mosque_debounce: std::cell::RefCell::new(SaveDebounce::new(Duration::from_millis(800))),
-            mosque_write_pending: std::cell::RefCell::new(Vec::new()),
             library: None,
             engine: None,
             playback: Arc::new(Mutex::new(None)),
@@ -834,6 +730,7 @@ mod behaviour_tests {
             }),
             mosques: Vec::new(),
             mosque_confirm: std::cell::RefCell::new(String::new()),
+            preview: std::cell::RefCell::new(None),
             ramadan_confirm: std::cell::RefCell::new(0),
             calendar: std::cell::RefCell::new(CalendarUi {
                 anchor: Utc::now().date_naive(),
@@ -841,6 +738,7 @@ mod behaviour_tests {
             }),
             sound_event: std::cell::RefCell::new("athan".to_string()),
             i18n: i18n::I18n::load_or_empty(),
+            tray_refresh: Arc::new(AtomicBool::new(false)),
             athkar: std::cell::RefCell::new(AthkarUi {
                 ctx,
                 loaded_ctx: Some(ctx),
@@ -863,7 +761,7 @@ mod behaviour_tests {
         let state = athkar_fixture("2026-11-19", Context::Morning, false);
         let location = state.location();
         let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
-        let times = prayer::compute(date, location.coordinates, &state.settings.config);
+        let times = prayer::compute_local(date, &location, &state.settings.config);
         let dhuhr = times.dhuhr.expect("Riyadh Dhuhr is always defined");
         let storage = state.storage.as_ref().unwrap();
         storage
@@ -906,7 +804,7 @@ mod behaviour_tests {
         let state = athkar_fixture("2026-11-19", Context::Sleep, true);
         let location = state.location();
         let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
-        let times = prayer::compute(date, location.coordinates, &state.settings.config);
+        let times = prayer::compute_local(date, &location, &state.settings.config);
         let dhuhr = times.dhuhr.unwrap();
         // The user picked Sleep mid-morning and is mid-count.
         state.athkar.borrow_mut().done.insert((28, 1), 2);
@@ -961,7 +859,7 @@ mod behaviour_tests {
         // midnight), so ONLY the day changes. The tick computes the NEW day's
         // times, exactly as the wired 1 s tick does.
         let date20 = chrono::NaiveDate::from_ymd_opt(2026, 11, 20).unwrap();
-        let times20 = prayer::compute(date20, location.coordinates, &state.settings.config);
+        let times20 = prayer::compute_local(date20, &location, &state.settings.config);
         let just_after_midnight = location
             .timezone
             .with_ymd_and_hms(2026, 11, 20, 0, 0, 30)
@@ -998,7 +896,7 @@ mod behaviour_tests {
         let state = athkar_fixture("2026-11-19", Context::Morning, false);
         let location = state.location();
         let date = chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
-        let times = prayer::compute(date, location.coordinates, &state.settings.config);
+        let times = prayer::compute_local(date, &location, &state.settings.config);
         let fajr = times.fajr.unwrap();
         let storage = state.storage.as_ref().unwrap();
         storage
@@ -1102,9 +1000,9 @@ mod behaviour_tests {
         s.settings.language = Language::English;
         s.settings.time_format = TimeFormat::Hour24;
         let (location, now) = riyadh_noon_local();
-        let fajr = prayer::compute(
+        let fajr = prayer::compute_local(
             chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap(),
-            location.coordinates,
+            &location,
             &s.settings.config,
         )
         .fajr
@@ -1227,9 +1125,9 @@ mod behaviour_tests {
             &s.mosques,
             now,
             en(),
-            &prayer::compute(
+            &prayer::compute_local(
                 chrono::NaiveDate::from_ymd_opt(2026, 11, 19).unwrap(),
-                location.coordinates,
+                &location,
                 &s.settings.config,
             ),
         )
