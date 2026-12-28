@@ -119,28 +119,93 @@ offline-first with no account and no telemetry.
 
 ## [Unreleased]
 
-### Refactor & correctness
+A refactor pass over all three crates, the UI and the repository itself — no
+new runtime dependencies, no data-format break (settings stay additive; an
+older database opens unchanged).
+
+### Correctness
 
 - **Athkar retention no longer reads the wall clock.** `record_athkar_repeat`
   prunes relative to the **caller-supplied local day** instead of SQLite's UTC
-  `date('now')`, and the day just written is never deleted. This fixes the
-  time bomb that turned 5 app tests and 2 core tests red on 2026-12-20 — fixed
-  calendar dates in tests paired with wall-clock-relative production code.
-- **Prayer times are computed per civil day.** `prayer::compute_local` anchors on
-  local noon so date-line zones (UTC+14, UTC−12) stay on the requested civil
-  date; the app call sites use it.
-- **Nested settings defaults.** Container-level `serde(default)` on the nested
+  `date('now')`, and the day just written is never deleted. Fixes the time bomb
+  that turned 5 app tests and 2 core tests red on 2026-12-20 (fixed test dates
+  paired with wall-clock-relative code) and that could delete real progress on
+  a skewed device clock.
+- **Prayer times are computed per civil day.** `prayer::compute_local` anchors
+  on local noon so date-line zones (Pacific/Kiritimati UTC+14, Etc/GMT+12) stay
+  on the requested civil date; app call sites use it.
+- **Nested settings defaults.** Container-level `serde(default)` on nested
   settings structs, so adding a field can no longer turn an old settings blob
   into `LoadOutcome::Corrupt`.
 - **Schema downgrade guard.** A database written by a newer schema version is
-  refused instead of being silently downgraded, its version marker is left
-  untouched, and the marker is parsed strictly.
+  refused instead of silently downgraded; its version marker stays untouched
+  and is parsed strictly.
 - **`parse_time` no longer guesses.** Ambiguous unmarked 12-hour input (`12:30`)
-  is rejected instead of being read as `00:30`.
-- **City search ordering.** The population `ORDER BY` now runs before the `LIMIT`
-  in the prefix and `LIKE` scans.
-- **The stored location is the single source of truth.** The legacy name lookup
-  that could map `Paris, TX` to Paris, FR is gone.
+  is rejected instead of read as `00:30`.
+- **City search ordering.** Population `ORDER BY` now runs before the `LIMIT`
+  in the prefix and `LIKE` scans (a broad query keeps the largest cities).
+- **The stored location is the single source of truth** — the legacy name
+  lookup that could open `Paris, TX` as Paris, FR is gone.
+- **One athkar-window table** (`athkar::WINDOWS`) drives both the scheduler's
+  window events and `active_context()`; **AfterPrayer is now scheduled**
+  (Dhuhr + 30) instead of being a context with no event. `Method::NAMED` is the
+  single list for the variance figure (the picker and CLI keep their labelled
+  tables); `provenance_from` reuses the day's computed times.
+- **Audio safety** — one routing/sequence table (an athkar-only pack can no
+  longer voice the athan and vice versa); render cache written atomically, with
+  a format version in the key and a 512 MB oldest-first quota; the athan gets
+  the built-in chime as an explicit floor; bundled packs materialise via
+  staging + rename and always reload; pack reloads validate manifests (rejects
+  path escapes, empty clips, missing checksums); zip import enforces
+  entry/size/total limits with an RAII temp dir; manifest edit/fade values are
+  bounded and saturating; a truncated decode is an honest unknown.
+
+### Interface & experience
+
+- **Visible fields everywhere**: a `LabeledField` component (border, fill,
+  placeholder, focus ring, error slot) now replaces every bare `TextInput` —
+  the mosque editor's name fields, quiet hours, city search and manual
+  coordinates.
+- **Themed danger + contrast**: `Palette.danger` is themed for Plaster / Ink /
+  Ramadan (≥ 4.5:1), opacity-based dimming is gone (day cells, disabled
+  actions, GPS card use ink tokens), and all error text uses the danger colour.
+- **City picker** scrolls; the results list stretches; "Enter coordinates
+  manually" sits in the header so it is always reachable at 980×620.
+- **Single header**: the home header renders only on Home (no double chrome on
+  sub-pages), and an **Athkar** action now sits in the home header.
+- **Athkar** session card fills the available height with a fixed reference
+  footnote; the review view renders Arabic in Amiri 22px.
+- **Hit targets** raised to ≥ 36 px (steppers, method rows, chips, pills,
+  calendar chevrons, Today summary header).
+- **Sound → Voice packs** has one Back and a 3-column pack grid; Sound preview
+  toggles and preview flags follow the playback generation (no early clear).
+- **Bilingual everywhere**: coordinate/timezone/mosque validation messages,
+  quiet-hours rejection feedback and the tray tooltip/menu now come from the
+  Fluent catalogs (no Arabic+Latin mixed string); the calendar selected-day and
+  home reminder weekday/month names are localised; the "how these times are
+  computed" strip is composed from Fluent keys in both languages (core returns
+  language-free `ExplainFacts`).
+- The dead mosque write-debounce subsystem (production-dead, self-referential
+  tests) is removed; the real Done-save path is extracted to
+  `mosque::save_mosque_editor` with real-path tests.
+- Poisoned `AppState` locks recover with an error log (`state_lock`) instead of
+  panicking every handler.
+
+### Tooling, CI & packaging
+
+- `rust-toolchain.toml` pins 1.96.0; CI adds `permissions: contents: read`,
+  job timeouts, `--locked`, runs `scripts/verify_athkar_corpus.py` and the new
+  `scripts/gen_locales.py --check` (373 keys per locale, 746 total).
+- `release.yml` gates packaging on a tag == workspace-version check plus the
+  full gate, pins NSIS, and emits `SHA256SUMS`.
+- Installer writes HKCU `InstallDir` and the `Uninstall\Tawadu` key set so the
+  app appears in Settings → Apps, hard-fails without `APP_VERSION`, and guards
+  `RmDir /r`; macOS bundle substitutes the version from cargo metadata, builds
+  `AppIcon.icns` when tools exist, ad-hoc codesigns; the non-functional AppImage
+  script is removed; `build_windows.ps1` stages in `dist/` and cleans up;
+  `scripts/clean.{sh,ps1}` (dry-run default); bench harness `--check`.
+- 457 MB of untracked residue (old `dist/`, `artifacts/`, `packaging/stage/`,
+  `scratch/`) removed.
 
 ### Documentation
 
@@ -149,8 +214,10 @@ offline-first with no account and no telemetry.
   naming what superseded them; `docs/athkar-ui-strings-needed.md` removed.
 - `docs/ROADMAP.md` §1 rewritten as current state; `docs/architecture.md` core
   concepts rewritten to the shipped model (single player, no ducking/snooze/JSON
-  export); `docs/agent-guide.md`, `SECURITY.md` and `docs/attribution.md`
-  corrected.
+  export); `docs/agent-guide.md`, `SECURITY.md` (real report URL, false
+  cargo-deny claim removed) and `docs/attribution.md` (bundled CC0 packs)
+  corrected; `CHANGELOG.md` gains 0.1.0 / 0.1.1 / 0.1.2 entries.
+
 
 [Unreleased]: https://github.com/tawadu/tawadu/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/tawadu/tawadu/compare/v0.1.2...v0.2.0

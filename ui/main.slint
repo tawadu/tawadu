@@ -74,8 +74,6 @@ export global AppI18n {
     in property <string> audio-cancel: "Cancel";
     in property <string> audio-empty-body: "Add a voice pack to play the adhan and athkar.";
     in property <string> audio-empty-title: "No voice packs yet";
-    in property <string> audio-event-athan: "Adhan";
-    in property <string> audio-event-chime: "Alert chime";
     in property <string> audio-event-iqamah: "Iqamah";
     in property <string> audio-events-heading: "Voice per event";
     in property <string> audio-import-pack: "Import from file…";
@@ -200,6 +198,8 @@ export global AppI18n {
     in property <string> phase5-reminder-iqamah-uses: "Uses the active mosque";
     in property <string> phase5-mosque-default: "Use as default mosque";
     in property <string> phase5-settings-quiet-hours: "Quiet hours";
+    in property <string> phase5-quiet-from: "Quiet hours from";
+    in property <string> phase5-quiet-to: "Quiet hours to";
     in property <string> phase5-settings-rounding: "Rounding";
     in property <string> phase5-settings-start-at-login: "Start at login";
     in property <string> phase5-settings-system: "System";
@@ -271,21 +271,32 @@ component Segmented inherits HorizontalLayout {
 
 // A labelled text field with a visible surface, border, inset and focus ring.
 // Every editable text field uses this so no input sits bare on a surface.
-component LabeledField inherits VerticalLayout {
+// Root is a plain Rectangle with an explicit height (NOT a VerticalLayout):
+// as a layout it stretched inside dialog/section columns and pushed the field
+// ~50px away from its label.
+component LabeledField inherits Rectangle {
     in property <string> label: "";
     in property <string> placeholder: "";
     in property <string> value: "";
     in property <string> error: "";
     callback edited(string);
-    spacing: 4px;
+    background: transparent;
+    height: (root.label != "" ? 20px : 0px) + 36px + (root.error != "" ? 18px : 0px);
+    vertical-stretch: 0;
     if (label != "") : Text {
+        y: 0px;
+        height: 16px;
+        width: parent.width;
         text: root.label;
         font-size: 12px;
         color: Palette.ink-muted;
+        vertical-alignment: center;
         horizontal-alignment: AppI18n.rtl ? right : left;
     }
     field := Rectangle {
+        y: root.label != "" ? 20px : 0px;
         height: 36px;
+        width: parent.width;
         background: Palette.surface;
         border-color: field-input.has-focus ? Palette.accent : Palette.border;
         border-width: field-input.has-focus ? 2px : 1px;
@@ -299,6 +310,7 @@ component LabeledField inherits VerticalLayout {
             font-size: 14px;
             color: Palette.ink;
             vertical-alignment: center;
+            horizontal-alignment: AppI18n.rtl ? right : left;
             edited => { root.edited(self.text); }
         }
         if (root.value == "" && root.placeholder != "") : Text {
@@ -310,9 +322,13 @@ component LabeledField inherits VerticalLayout {
             font-size: 14px;
             color: Palette.ink-muted;
             vertical-alignment: center;
+            horizontal-alignment: AppI18n.rtl ? right : left;
         }
     }
     if (root.error != "") : Text {
+        y: (root.label != "" ? 20px : 0px) + 36px + 2px;
+        height: 16px;
+        width: parent.width;
         text: root.error;
         font-size: 11px;
         font-weight: 600;
@@ -860,7 +876,7 @@ component DayCell inherits Rectangle {
     // Tabular fallback (outside the published Hijri table): a muted corner
     // dot, never an opacity drop on the whole cell.
     if (!day.in-table) : Rectangle {
-        x: 4px;
+        x: AppI18n.rtl ? parent.width - 8px : 4px;
         y: parent.height - 8px;
         width: 4px;
         height: 4px;
@@ -2063,14 +2079,14 @@ export component MainWindow inherits Window {
                                     HorizontalLayout {
                                         spacing: 8px;
                                         LabeledField {
-                                            width: 120px;
-                                            label: AppI18n.phase5-settings-quiet-hours;
+                                            width: 160px;
+                                            label: AppI18n.phase5-quiet-from;
                                             value: quiet_from;
                                             edited(value) => { set-quiet-from(value); }
                                         }
                                         LabeledField {
-                                            width: 120px;
-                                            label: AppI18n.phase5-settings-quiet-hours;
+                                            width: 160px;
+                                            label: AppI18n.phase5-quiet-to;
                                             value: quiet_to;
                                             edited(value) => { set-quiet-to(value); }
                                         }
@@ -3976,14 +3992,12 @@ export component MainWindow inherits Window {
                 LabeledField {
                     width: 440px;
                     label: AppI18n.phase5-mosque-name;
-                    placeholder: AppI18n.phase5-mosque-name;
                     value: mosque-editor-name;
                     edited(value) => { mosque-editor-name = value; }
                 }
                 LabeledField {
                     width: 440px;
                     label: AppI18n.phase5-mosque-name-ar;
-                    placeholder: AppI18n.phase5-mosque-name-ar;
                     value: mosque-editor-name-ar;
                     edited(value) => { mosque-editor-name-ar = value; }
                 }

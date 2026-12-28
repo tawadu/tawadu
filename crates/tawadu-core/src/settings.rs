@@ -97,28 +97,16 @@ pub enum TimeFormat {
 }
 
 /// A location in a form that can be serialised.
-// Container-level default: only used to fill fields absent from an older
-// blob; `Settings::default()` still supplies the real Riyadh location.
+// NOT container-defaulted on purpose: every field has existed since v1, and a
+// partial location object silently defaulting to (0, 0) UTC (Null Island)
+// would announce wrong times instead of surfacing LoadOutcome::Corrupt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct StoredLocation {
     pub name: String,
     pub name_ar: String,
     pub latitude: f64,
     pub longitude: f64,
     pub timezone: String,
-}
-
-impl Default for StoredLocation {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            name_ar: String::new(),
-            latitude: 0.0,
-            longitude: 0.0,
-            timezone: "UTC".to_string(),
-        }
-    }
 }
 
 impl StoredLocation {
@@ -311,11 +299,9 @@ mod tests {
             .unwrap()
             .remove("asr");
         value["iqamah"].as_object_mut().unwrap().remove("isha");
-        value["location"].as_object_mut().unwrap().remove("name_ar");
         let back: Settings =
             serde_json::from_value(value).expect("nested missing keys must default");
         assert_eq!(back.location.name, "Riyadh");
-        assert_eq!(back.location.name_ar, "");
         assert_eq!(
             back.notifications.quiet_to,
             NotificationSettings::default().quiet_to

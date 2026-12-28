@@ -509,11 +509,12 @@ pub(crate) fn apply_home(ui: &MainWindow, state: &AppState) {
     let next_name = next.map(|(prayer, _)| prayer);
     // Phase 5: per-event provenance — estimated / undefined markers and the
     // explanation strip come from the ENGINE, never UI-invented facts.
-    // Reuses the day's already-computed times instead of recomputing them.
-    let prov = prayer::provenance_from(
+    // Reuses the day's already-computed times; the rule variants use the SAME
+    // civil-day placement, so a date-line plain Fajr is never marked estimated.
+    let prov = prayer::provenance_local_from(
         &times,
         location.local(now).date_naive(),
-        location.coordinates,
+        &location,
         &state.settings.config,
     );
     let source_of = |prayer: Prayer| match prayer {
@@ -561,9 +562,16 @@ pub(crate) fn apply_home(ui: &MainWindow, state: &AppState) {
     // language instead of hardcoded English.
     let moonsighting_substituted = state.settings.config.method == Method::MoonsightingCommittee
         && location.coordinates.latitude.abs() >= 55.0;
+    // Arabic UI names the city in Arabic when the location carries one, so
+    // the Arabic sentence never embeds a Latin city name.
+    let city = if state.settings.language == Language::Arabic && !location.name_ar.is_empty() {
+        location.name_ar.as_str()
+    } else {
+        location.name.as_str()
+    };
     let (explain_visible, explain_title, explain_body) = match explain_strip_localized(
         &state.i18n,
-        &location.name,
+        city,
         state.settings.config.high_latitude_rule,
         &prov,
         moonsighting_substituted,
@@ -745,7 +753,7 @@ mod explain_tests {
         (year, month, day): (i32, u32, u32),
         config: &PrayerConfig,
     ) -> prayer::Provenance {
-        provenance(
+        prayer::provenance(
             NaiveDate::from_ymd_opt(year, month, day).expect("valid date"),
             Coordinates::new(lat, lon),
             config,

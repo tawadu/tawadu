@@ -48,7 +48,7 @@ crates/tawadu-core/     pure logic, platform-free (shared with future mobile she
     athkar.rs           corpus + context windows + progress math
     mosques.rs          MosqueProfile, effective_iqamah (active → legacy → none)
     settings.rs         Settings model (serde default for every new field)
-    storage.rs          SQLite schema + migrations (v4: settings, fired, athkar, mosques)
+    storage.rs          SQLite schema + migrations (SCHEMA_VERSION 5: meta, settings, fired, athkar_progress, mosque_profiles)
     time.rs             TimeFormat, format_time/parse_time (the ONLY clock formatter)
     notify.rs           should_notify policy (quiet hours; athan is essential)
     locations.rs, cities.rs, hijri.rs, qibla.rs
@@ -71,7 +71,7 @@ crates/tawadu-app/      desktop shell — the binary
     settings_ui.rs      settings / Sound page / credits renderers, pack & voice builders, import worker
     athkar_ui.rs        athkar state refresh (tick), view model builder
     calendar_ui.rs      Hijri/Gregorian calendar view model
-    mosque.rs           mosque drafts, debounced writes, legacy-iqamah migration
+    mosque.rs           mosque editor save (save_mosque_editor), legacy-iqamah migration
     picker.rs           city search worker + location apply
     playback.rs         shared playback session (in-app bar, tray Stop, scheduler)
     theme.rs            theme tokens → `Palette` global
@@ -161,8 +161,7 @@ cargo test --workspace
    ```bash
    python3 scripts/gen_locales.py        # rewrites locales/**/*.ftl + manifest.json
    ```
-   The i18n parity test and the wiring test (`tests/i18n_wiring.rs` — every
-   `AppI18n.*` read by Slint must have a setter somewhere in `src/`) guard this.
+   The i18n parity test and the wiring test (`tests/i18n_wiring.rs` — every `AppI18n.*` read by Slint must have a `g.set_*` call in `src/i18n_apply.rs`, and every setter must target a declared property) guard this.
 5. **Run the gate**, then **look at the UI** (a real desktop or the
    `TAWADU_DEBUG_VIEW=…` screenshot capture) in English and Arabic, Plaster and
    Ink. Slint RTL/Arabic shaping is only true when you see it.

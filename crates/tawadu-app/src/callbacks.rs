@@ -645,6 +645,11 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let weak = ui.as_weak();
         ui.on_search_tz(move |q| {
             if let Some(ui) = weak.upgrade() {
+                // Mirror the query into the field's value: the LabeledField
+                // placeholder keys on `value == ""`, so without this it draws
+                // on top of the typed text.
+                let original = q.clone();
+                ui.set_manual_tz_query(original);
                 let q = q.trim().to_lowercase();
                 let rows: Vec<OptionRow> = if q.is_empty() {
                     Vec::new()
@@ -1393,6 +1398,9 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 library_dir: lib.dir().to_path_buf(),
                 cache_dir: lib.cache_root().to_path_buf(),
             });
+            // Only one preview surface can be live: clear the Sound page's
+            // Stop state, or it would stay stuck after this pack preview ends.
+            ui.set_sound_previewing(false);
             ui.set_previewing_pack_id(id.clone());
             // The shared playback generation ends the preview and the 1 s tick
             // clears the card's Stop state when that generation is gone.
@@ -1685,6 +1693,8 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 library_dir: lib.dir().to_path_buf(),
                 cache_dir: lib.cache_root().to_path_buf(),
             });
+            // Clear any pack-card Stop state: only this Sound preview is live.
+            ui.set_previewing_pack_id(SharedString::new());
             ui.set_sound_previewing(true);
             // The shared playback generation ends the preview and the 1 s tick
             // clears the Stop state when that generation is gone.

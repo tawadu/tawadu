@@ -982,7 +982,9 @@ pub(crate) fn sound_resolved_voice(
     audio: &AudioSettings,
     kind: &str,
 ) -> (String, String, bool) {
-    match routing::resolve_voice(kind, audio, packs) {
+    // Same resolution the player uses (chime floor ON): the Sound page must
+    // not say the Adhan "will be silent" while the scheduler plays the chime.
+    match routing::resolve_voice_with_floor(kind, audio, packs, true) {
         None => (String::new(), String::new(), true),
         Some(ResolvedVoice::BuiltinChime) => {
             let (en, ar) = catalog

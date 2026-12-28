@@ -144,7 +144,7 @@ pub(crate) fn build_calendar(
     // Selected day: five times, same honesty rules as the Today panel.
     let sel = cal.selected.unwrap_or(today);
     let times = prayer::compute_local(sel, location, &state.settings.config);
-    let prov = provenance(sel, location.coordinates, &state.settings.config);
+    let prov = prayer::provenance_local_from(&times, sel, location, &state.settings.config);
     let strip: Vec<DayTime> = [
         (Prayer::Fajr, prov.fajr),
         (Prayer::Dhuhr, prov.dhuhr),

@@ -46,6 +46,9 @@
 > (per-event buckets) and the app composes the strip through the catalog; the
 > English `explain_strip` remains a test oracle only. 1 key added
 > (`phase5-highlat-events-pair`, §4.3) — 370 → **371** keys per locale (§10).
+>
+> **Review fixes:** `phase5-quiet-from` / `phase5-quiet-to` (§4.9) label the two
+> quiet-hours fields distinctly — 371 → **373** keys per locale (§10).
 
 ---
 
@@ -388,6 +391,8 @@ keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
 | `phase5-settings-warn-failed` | Could not read your saved settings ({ $message }). Using defaults. | تعذّرت قراءة إعداداتك المحفوظة ({ $message }). جارٍ استخدام القيم الافتراضية. | startup warning, read failure (auto-save model: no Save button) |
 | `phase5-settings-saving` | Saving… | جارٍ الحفظ… | settings footer status while a debounced write is pending |
 | `phase5-quiet-invalid` | Use a time like 22:00 or 10:00 PM. | استخدم وقتاً مثل 22:00 أو 10:00 م. | quiet-hours rejection: the field keeps its old time and the settings footer says why (never a silent drop) |
+| `phase5-quiet-from` | Quiet hours from | بداية ساعات الهدوء | label for the quiet-hours start field (the toggle above is just "Quiet hours") |
+| `phase5-quiet-to` | Quiet hours to | نهاية ساعات الهدوء | label for the quiet-hours end field |
 
 ---
 
@@ -602,13 +607,13 @@ changes — the label stays.
 | 4.6 Notification titles | 10 |
 | 4.7 Home screen | 5 |
 | 4.8 Settings chrome | 46 |
-| 4.9 Status messages and startup warnings | 11 |
+| 4.9 Status messages and startup warnings | 13 |
 | 4.10 Tray and compact dates | 25 |
-| **Total** | **236** |
+| **Total** | **238** |
 
-236 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
+238 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
 row is excluded) plus the audio, athkar and credits tables. **The current total
-is generated, not stated here:** 371 keys per locale / 742 in
+is generated, not stated here:** 373 keys per locale / 746 in
 `locales/manifest.json` at v0.2.0 (the manifest's `counts` block is the only
 place the number should come from — see `scripts/gen_locales.py`). Phase 6.5
 added the new mosque/reminder/settings strings (mosque intro, migration card,

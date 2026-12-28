@@ -112,8 +112,9 @@ pub enum Method {
 
 impl Method {
     /// The twelve named calculation methods (every variant except `Custom`).
-    /// ONE list: the variance figure, the settings picker and the CLI all read
-    /// it, so a new variant cannot silently drop out of any of them.
+    /// The variance figure iterates THIS list; the settings picker
+    /// (`settings_ui::method_rows`) and the CLI keep their own labelled tables,
+    /// so a 13th variant must still be added there too.
     pub const NAMED: [Method; 12] = [
         Method::MuslimWorldLeague,
         Method::Egyptian,
@@ -399,9 +400,10 @@ pub fn compute(date: NaiveDate, coordinates: Coordinates, config: &PrayerConfig)
 /// agrees with the civil date everywhere EXCEPT where the official timezone is
 /// ~24 h away from solar time (e.g. Kiritimati, UTC+14 at longitude -157°).
 /// There the crate's readings land one civil day late. This wrapper gives the
-/// crate the UTC date of local noon and then places every reading nearest that
-/// noon, so the returned instants are the ones a clock on the wall in `date`
-/// actually shows.
+/// crate the UTC date of local noon, places the transit on the requested civil
+/// date, and orders every other reading around that transit — so the returned
+/// instants are the ones a clock on the wall in `date` actually shows, at the
+/// date line AND on long summer days at high latitude.
 pub fn compute_local(
     date: NaiveDate,
     location: &crate::locations::Location,
@@ -437,13 +439,25 @@ pub fn compute_local(
         &params,
     );
 
-    let placed = |reading| nearest(noon_utc, solar_date, reading);
-    let fajr = raw.fajr.map(placed);
-    let sunrise = raw.sunrise.map(placed);
-    let dhuhr = raw.dhuhr.map(placed);
-    let asr = raw.asr.map(placed);
-    let maghrib = raw.maghrib.map(placed);
-    let isha = raw.isha.map(placed);
+    // Place the TRANSIT first: the candidate (solar_date or ±1 day) whose
+    // local date is the requested civil date. Then place every other reading
+    // relative to that transit with the same before/after rules `compute`
+    // uses. (Placing each reading "nearest local noon" instead broke summer
+    // high-latitude days, where Isha/Maghrib legitimately sit 12-14 h after
+    // noon — Oslo/Reykjavik Isha landed a day early.)
+    let dhuhr = raw
+        .dhuhr
+        .map(|reading| place_transit(reading, solar_date, location, date, noon_utc));
+    let anchor = dhuhr.unwrap_or(noon_utc);
+    let fajr = raw.fajr.map(|reading| before(solar_date, reading, anchor));
+    let sunrise = raw
+        .sunrise
+        .map(|reading| before(solar_date, reading, anchor));
+    let asr = raw.asr.map(|reading| after(solar_date, reading, anchor));
+    let maghrib = raw
+        .maghrib
+        .map(|reading| after(solar_date, reading, anchor));
+    let isha = raw.isha.map(|reading| after(solar_date, reading, anchor));
 
     let qiyam = adhan::sunnah_times(
         solar_date.year(),
@@ -467,9 +481,30 @@ pub fn compute_local(
     }
 }
 
+/// The transit (Dhuhr) instant among `solar_date` and its neighbours whose
+/// LOCAL date equals the requested civil date. Falls back to the candidate
+/// nearest local noon when no candidate lands on the date (a zone that skips
+/// or repeats a civil day).
+fn place_transit(
+    reading: (i64, u32, u32),
+    solar_date: NaiveDate,
+    location: &crate::locations::Location,
+    date: NaiveDate,
+    noon_utc: DateTime<Utc>,
+) -> DateTime<Utc> {
+    let base = at(solar_date, reading);
+    for days in [0_i64, -1, 1] {
+        let candidate = base + Duration::days(days);
+        if location.local(candidate).date_naive() == date {
+            return candidate;
+        }
+    }
+    nearest(noon_utc, solar_date, reading)
+}
+
 /// The instant carrying this clock reading on `date` or `date ± 1` that falls
-/// nearest to `target`. Prayer readings sit within half a day of noon, so the
-/// nearest candidate is the right one.
+/// nearest to `target`. Used only as the `place_transit` fallback: readings
+/// can legitimately sit more than half a day from noon at high latitude.
 fn nearest(target: DateTime<Utc>, date: NaiveDate, reading: (i64, u32, u32)) -> DateTime<Utc> {
     let base = at(date, reading);
     let mut best = base;
@@ -549,15 +584,51 @@ pub fn provenance_from(
     coordinates: Coordinates,
     config: &PrayerConfig,
 ) -> Provenance {
+    let (mid, sev, twi) = rule_variants(config);
+    let tm = compute(date, coordinates, &mid);
+    let ts = compute(date, coordinates, &sev);
+    let tt = compute(date, coordinates, &twi);
+    classify(times, date, coordinates, config, &tm, &ts, &tt)
+}
+
+/// Same classification as [`provenance_from`], but the rule-variant times are
+/// computed with [`compute_local`] so base and variants share ONE placement.
+/// Use this whenever `times` came from `compute_local` (the app's normal path):
+/// mixing a civil-day base with solar-day variants made date-line Fajr look
+/// rule-estimated on a plain sun-computed day.
+pub fn provenance_local_from(
+    times: &PrayerTimes,
+    date: NaiveDate,
+    location: &crate::locations::Location,
+    config: &PrayerConfig,
+) -> Provenance {
+    let (mid, sev, twi) = rule_variants(config);
+    let tm = compute_local(date, location, &mid);
+    let ts = compute_local(date, location, &sev);
+    let tt = compute_local(date, location, &twi);
+    classify(times, date, location.coordinates, config, &tm, &ts, &tt)
+}
+
+/// The three high-latitude rule variants used to detect whether a rule binds.
+fn rule_variants(config: &PrayerConfig) -> (PrayerConfig, PrayerConfig, PrayerConfig) {
     let mut mid = config.clone();
     mid.high_latitude_rule = HighLatitudeRule::MiddleOfTheNight;
     let mut sev = config.clone();
     sev.high_latitude_rule = HighLatitudeRule::SeventhOfTheNight;
     let mut twi = config.clone();
     twi.high_latitude_rule = HighLatitudeRule::TwilightAngle;
-    let tm = compute(date, coordinates, &mid);
-    let ts = compute(date, coordinates, &sev);
-    let tt = compute(date, coordinates, &twi);
+    (mid, sev, twi)
+}
+
+fn classify(
+    times: &PrayerTimes,
+    date: NaiveDate,
+    coordinates: Coordinates,
+    config: &PrayerConfig,
+    tm: &PrayerTimes,
+    ts: &PrayerTimes,
+    tt: &PrayerTimes,
+) -> Provenance {
     let polar = if times.sunrise.is_none() && times.maghrib.is_none() {
         let n = date.ordinal() as f64;
         let declination = 23.44_f64 * (std::f64::consts::TAU * (284.0 + n) / 365.0).sin();
@@ -1514,6 +1585,63 @@ mod tests {
         let solar = compute(date, coords, &config);
         let local = compute_local(date, &location, &config);
         assert_eq!(solar, local, "Riyadh's civil day is its solar day");
+    }
+
+    #[test]
+    fn high_latitude_summer_days_keep_maghrib_and_isha_on_the_civil_day() {
+        // Regression (P0): placing every reading "nearest local noon" put
+        // Isha/Maghrib a full day EARLY at Oslo/Reykjavik midsummer (they sit
+        // 12-14 h after noon). The transit must anchor the day instead.
+        let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
+        let config = PrayerConfig::default();
+        for (tz_name, lat, lon) in [
+            ("Europe/Oslo", 59.9139_f64, 10.7522_f64),
+            ("Atlantic/Reykjavik", 64.1466, -21.9426),
+        ] {
+            let tz: chrono_tz::Tz = tz_name.parse().unwrap();
+            let location = crate::locations::Location::new("X", "", Coordinates::new(lat, lon), tz);
+            let local = compute_local(date, &location, &config);
+            let solar = compute(date, location.coordinates, &config);
+            assert_eq!(solar, local, "{tz_name}: civil day equals solar day here");
+            let chain = [
+                local.fajr,
+                local.sunrise,
+                local.dhuhr,
+                local.asr,
+                local.maghrib,
+                local.isha,
+            ];
+            for pair in chain.windows(2) {
+                assert!(pair[0] < pair[1], "{tz_name}: the day must run in order");
+            }
+            for (name, instant) in [("maghrib", local.maghrib), ("isha", local.isha)] {
+                let local_date = instant.unwrap().with_timezone(&tz).date_naive();
+                assert!(
+                    local_date == date || local_date == date + Duration::days(1),
+                    "{tz_name} {name} landed on {local_date}, never a day early"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn provenance_local_from_agrees_on_the_date_line() {
+        // Base and rule variants must use the same placement, or a plain
+        // sun-computed Fajr at Kiritimati reads as "estimated".
+        let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
+        let config = PrayerConfig::default();
+        let location = crate::locations::Location::new(
+            "Kiritimati",
+            "",
+            Coordinates::new(1.87, -157.4),
+            "Pacific/Kiritimati".parse().unwrap(),
+        );
+        let civil = compute_local(date, &location, &config);
+        let p_civil = provenance_local_from(&civil, date, &location, &config);
+        let solar = compute(date, location.coordinates, &config);
+        let p_solar = provenance_from(&solar, date, location.coordinates, &config);
+        assert_eq!(p_civil, p_solar, "placement must not change provenance");
+        assert_eq!(p_civil.fajr, TimeSource::Sun);
     }
 
     #[test]

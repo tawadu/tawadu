@@ -469,6 +469,12 @@ pub(crate) fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-settings-quiet-hours", None) {
         g.set_phase5_settings_quiet_hours(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-quiet-from", None) {
+        g.set_phase5_quiet_from(s.into());
+    }
+    if let Some(s) = state.i18n.tr("phase5-quiet-to", None) {
+        g.set_phase5_quiet_to(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-settings-rounding", None) {
         g.set_phase5_settings_rounding(s.into());
     }

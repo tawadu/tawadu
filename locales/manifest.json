@@ -9,9 +9,9 @@
     "phase5-ramadan-restore-theme": "superseded by phase5-ramadan-confirm-off-body (N7)"
   },
   "counts": {
-    "total": 742,
+    "total": 746,
     "en": {
-      "common": 59,
+      "common": 61,
       "audio": 67,
       "athkar": 55,
       "city": 35,
@@ -22,7 +22,7 @@
       "home": 12
     },
     "ar": {
-      "common": 59,
+      "common": 61,
       "audio": 67,
       "athkar": 55,
       "city": 35,
@@ -331,7 +331,9 @@
     "phase5-notify-pre-in",
     "phase5-notify-pre-now",
     "phase5-notify-suhur",
+    "phase5-quiet-from",
     "phase5-quiet-invalid",
+    "phase5-quiet-to",
     "phase5-ramadan-banner-title",
     "phase5-ramadan-confirm-off-body",
     "phase5-ramadan-confirm-off-title",

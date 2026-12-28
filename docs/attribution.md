@@ -49,4 +49,5 @@ Dependency licences are declared in each crate's own `Cargo.toml` and pinned in
 the committed `Cargo.lock`; they are not duplicated as a hand-maintained table
 here (a table drifts). Note that no automated licence audit (`cargo-deny`) runs
 in CI today — see [`SECURITY.md`](../SECURITY.md). The in-app Credits screen lists
-bundled assets and fonts; it is not a substitute for a dependency audit.
+bundled assets and fonts plus a curated set of key libraries (hardcoded in
+`settings_ui.rs`); it is not a substitute for a dependency audit.

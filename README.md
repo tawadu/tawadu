@@ -96,7 +96,7 @@ Current release **v0.2.0**.
 | Home, settings (two-pane, auto-save), Sound page, mosque editor, Reminders, calendar, tray + notifications | **done** |
 | Audio (voice packs: import, remove, preview, trim/fade/sequence/shuffle; one player, one master volume, built-in chime) | **done** |
 | Coverage (city picker over 172,046 bundled cities, high-latitude honesty, Ramadan, calendar) | **done** |
-| i18n + RTL (Fluent en/ar, 686 keys — 343 per locale, full parity, RTL layout) | **gate pass** on Windows — residual rows recorded as accepted risk in [`docs/archive/phase6-rtl-gate.md`](docs/archive/phase6-rtl-gate.md); macOS/Linux shaping not gated |
+| i18n + RTL (Fluent en/ar, 746 keys — 373 per locale, full parity, RTL layout) | **gate pass** on Windows — residual rows recorded as accepted risk in [`docs/archive/phase6-rtl-gate.md`](docs/archive/phase6-rtl-gate.md); macOS/Linux shaping not gated |
 | Phase 6.5 clarity — all five phases (immediate stop, 12/24 h format, mosque editor, reminders preview, settings IA + one save model, iqamah migration, athkar session + Today summary, Sound master-detail, release polish) | **done — v0.2.0** ([`CHANGELOG.md`](CHANGELOG.md), [`docs/archive/phase6-5-clarity-plan.md`](docs/archive/phase6-5-clarity-plan.md)) |
 | Packaging | **Windows only, v0.2.0 built** — installer + portable zip via `packaging/build_windows.ps1`, produced by `.github/workflows/release.yml` on a `v*` tag; all releases in [Releases](https://github.com/tawadu/tawadu/releases) |
 | Perf (release build) | 0.26 s cold start (to the backend log line), ~91–105 MB steady, idle CPU ≈ 1.5 % of one core — see [`docs/phase6-performance-budgets.md`](docs/phase6-performance-budgets.md) |
@@ -114,7 +114,7 @@ cargo run -p tawadu-app -- times --city "Riyadh" --method umm-al-qura
 cargo run -p tawadu-app -- cities
 ```
 
-On Linux, Slint needs `libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev libx11-dev libxdo-dev` (the CI workflow lists the same set). Release build: `cargo build --release --bin tawadu-app`.
+On Linux, Slint needs `libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxdo-dev`, audio needs `libasound2-dev`, and the tray lifecycle test runs under `xvfb` with a stub SNI watcher (the same set as `.github/workflows/ci.yml`). Release build: `cargo build --release --bin tawadu-app`.
 
 Working on the code — human or AI agent? Start with [`docs/agent-guide.md`](docs/agent-guide.md) (repo map, the gate command, hard rules); the architecture reference is [`docs/architecture.md`](docs/architecture.md). Every doc, with its status, is indexed in [`docs/README.md`](docs/README.md).
 

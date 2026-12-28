@@ -79,7 +79,7 @@ window, timers, event loop). Everything else lives in one module per concern:
 | `settings_ui.rs` | Settings / Sound / credits renderers, pack & voice rows, import worker, removed-pack fallback |
 | `athkar_ui.rs` | Athkar tick/refresh + view model builder + localized context labels |
 | `calendar_ui.rs` | Hijri/Gregorian calendar view model |
-| `mosque.rs` | Mosque drafts, debounced writes, activation, legacy-iqamah migration |
+| `mosque.rs` | Mosque editor save (`save_mosque_editor`), activation, legacy-iqamah migration |
 | `picker.rs` | City-search worker, results, `apply_location` |
 | `playback.rs` | Shared playback session helpers (`begin_playback`, `stop_playback`, labels) |
 | `theme.rs` | Theme tokens → `Palette` global + `TAWADU_DEBUG_THEME` override |

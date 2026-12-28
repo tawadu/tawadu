@@ -32,7 +32,7 @@ use tawadu_core::locations::{push_recent, timezone_list, validate_coordinates};
 use tawadu_core::mosques::effective_iqamah;
 use tawadu_core::notify::{self, NotificationKind};
 use tawadu_core::prayer::{
-    self, provenance, HighLatitudeRule, Madhab, Method, Prayer, PrayerTimes, Rounding, TimeSource,
+    self, HighLatitudeRule, Madhab, Method, Prayer, PrayerTimes, Rounding, TimeSource,
 };
 use tawadu_core::scheduler::{self, EventKind, Timeline};
 use tawadu_core::settings::{
@@ -130,13 +130,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tray::register_aumid();
     log::info!("Tawadu starting (core v{})", tawadu_core::VERSION);
 
-    let storage = Storage::open_default();
-    let mut settings = Settings::default();
-    // The corrupt/failed paths cannot read the user's language: the blob is
-    // unreadable by definition, so the warning is rendered in the default
-    // (English) catalog — honest, never a raw key.
+    // Open the database explicitly instead of `Storage::open_default()`: that
+    // helper maps ANY error to None, which would silently turn a refused
+    // newer-schema database into factory-default Riyadh settings with no
+    // warning (the exact failure storage's own contract forbids).
     let warning_i18n = i18n::I18n::load_or_empty();
     let mut warning: Option<String> = None;
+    let storage = match Storage::default_db_path() {
+        None => None,
+        Some(path) => match Storage::open(&path) {
+            Ok(store) => Some(store),
+            Err(error) => {
+                log::error!("could not open the database at {}: {error}", path.display());
+                let message = error.to_string();
+                let mut args = fluent::FluentArgs::new();
+                args.set("message", message.as_str());
+                warning = Some(
+                    warning_i18n
+                        .tr("phase5-settings-warn-failed", Some(&args))
+                        .unwrap_or_else(|| {
+                            format!("Could not open your saved data ({error}). Using defaults.")
+                        }),
+                );
+                None
+            }
+        },
+    };
+    let mut settings = Settings::default();
     if let Some(store) = storage.as_ref() {
         match store.load_settings() {
             LoadOutcome::Fresh => {}
