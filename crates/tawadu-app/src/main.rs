@@ -498,6 +498,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &location,
             &guard.settings.config,
         );
+        // Athkar rides the same idle tick: Auto re-follows window boundaries
+        // and the day rollover reloads progress without any interaction.
         apply_athkar(&ui, &guard, &location, &times);
         let stale = match target {
             Some(at) => at <= now(),
@@ -532,9 +534,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(at) = target {
             ui.set_countdown(countdown(at).into());
         }
-        // Athkar rides the same idle tick: Auto re-follows window boundaries
-        // and the day rollover reloads progress without any interaction.
-        apply_athkar(&ui, &guard, &location, &times);
     });
 
     // City-picker search debounce (~150 ms, Prism §3): the scan runs once

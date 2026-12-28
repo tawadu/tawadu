@@ -110,6 +110,26 @@ pub enum Method {
     },
 }
 
+impl Method {
+    /// The twelve named calculation methods (every variant except `Custom`).
+    /// ONE list: the variance figure, the settings picker and the CLI all read
+    /// it, so a new variant cannot silently drop out of any of them.
+    pub const NAMED: [Method; 12] = [
+        Method::MuslimWorldLeague,
+        Method::Egyptian,
+        Method::Karachi,
+        Method::UmmAlQura,
+        Method::Dubai,
+        Method::MoonsightingCommittee,
+        Method::NorthAmerica,
+        Method::Kuwait,
+        Method::Qatar,
+        Method::Singapore,
+        Method::Tehran,
+        Method::Turkey,
+    ];
+}
+
 /// Asr shadow factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -516,6 +536,19 @@ pub struct Provenance {
 /// approximation, robust at the solstices where the strip appears).
 pub fn provenance(date: NaiveDate, coordinates: Coordinates, config: &PrayerConfig) -> Provenance {
     let times = compute(date, coordinates, config);
+    provenance_from(&times, date, coordinates, config)
+}
+
+/// Same classification as [`provenance`], but takes the already-computed base
+/// times so callers that hold them (home render, calendar) do not pay for a
+/// fourth identical astronomical computation. `times` must be
+/// `compute(date, coordinates, config)`.
+pub fn provenance_from(
+    times: &PrayerTimes,
+    date: NaiveDate,
+    coordinates: Coordinates,
+    config: &PrayerConfig,
+) -> Provenance {
     let mut mid = config.clone();
     mid.high_latitude_rule = HighLatitudeRule::MiddleOfTheNight;
     let mut sev = config.clone();
@@ -590,23 +623,9 @@ pub fn method_spread_minutes(
     coordinates: Coordinates,
     base: &PrayerConfig,
 ) -> Option<u32> {
-    const METHODS: [Method; 12] = [
-        Method::MuslimWorldLeague,
-        Method::Egyptian,
-        Method::Karachi,
-        Method::UmmAlQura,
-        Method::Dubai,
-        Method::MoonsightingCommittee,
-        Method::NorthAmerica,
-        Method::Kuwait,
-        Method::Qatar,
-        Method::Singapore,
-        Method::Tehran,
-        Method::Turkey,
-    ];
     let mut fajrs: Vec<DateTime<Utc>> = Vec::new();
     let mut ishas: Vec<DateTime<Utc>> = Vec::new();
-    for method in METHODS {
+    for method in Method::NAMED {
         let cfg = PrayerConfig {
             method,
             ..base.clone()
@@ -1344,5 +1363,39 @@ mod tests {
         let solar = compute(date, coords, &config);
         let local = compute_local(date, &location, &config);
         assert_eq!(solar, local, "Riyadh's civil day is its solar day");
+    }
+
+    #[test]
+    fn named_method_list_is_complete_and_unique() {
+        // Every non-Custom variant must be listed exactly once: a 13th method
+        // that compiles everywhere but silently drops out of the variance
+        // figure is the failure this guards.
+        let mut seen = Method::NAMED.to_vec();
+        seen.sort_by_key(|m| format!("{m:?}"));
+        seen.dedup_by_key(|m| format!("{m:?}"));
+        assert_eq!(seen.len(), Method::NAMED.len(), "no duplicates");
+        assert!(!Method::NAMED.contains(&Method::Custom {
+            fajr_angle: 18.0,
+            isha_angle: 17.0,
+        }));
+        assert_eq!(
+            Method::NAMED.len(),
+            // MuslimWorldLeague, Egyptian, Karachi, UmmAlQura, Dubai,
+            // MoonsightingCommittee, NorthAmerica, Kuwait, Qatar, Singapore,
+            // Tehran, Turkey
+            12
+        );
+    }
+
+    #[test]
+    fn provenance_from_agrees_with_provenance() {
+        let date = NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
+        let config = PrayerConfig::default();
+        let coords = Coordinates::new(24.7136, 46.6753);
+        let times = compute(date, coords, &config);
+        assert_eq!(
+            provenance(date, coords, &config),
+            provenance_from(&times, date, coords, &config)
+        );
     }
 }

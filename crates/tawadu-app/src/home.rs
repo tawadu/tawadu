@@ -355,7 +355,9 @@ pub(crate) fn apply_home(ui: &MainWindow, state: &AppState) {
     let next_name = next.map(|(prayer, _)| prayer);
     // Phase 5: per-event provenance — estimated / undefined markers and the
     // explanation strip come from the ENGINE, never UI-invented facts.
-    let prov = provenance(
+    // Reuses the day's already-computed times instead of recomputing them.
+    let prov = prayer::provenance_from(
+        &times,
         location.local(now).date_naive(),
         location.coordinates,
         &state.settings.config,

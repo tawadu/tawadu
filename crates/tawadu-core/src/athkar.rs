@@ -5,6 +5,7 @@
 //! Platform-free: parsing, context selection and progress math are pure;
 //! persistence lives in storage (schema v3). Recitation audio is NOT bundled.
 
+use crate::prayer::Prayer;
 use chrono::NaiveTime;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -154,6 +155,56 @@ impl Context {
             Context::Sleep => &[28],
             Context::AfterPrayer => &[25],
         }
+    }
+}
+
+/// One row of the single athkar-window table: which context, the prayer whose
+/// time opens it, and how many minutes after that boundary its notification
+/// fires.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindowRule {
+    pub context: Context,
+    /// The prayer whose time opens this context.
+    pub anchor: Prayer,
+    /// Minutes after the anchor at which the window's notification fires.
+    pub offset_minutes: i64,
+}
+
+/// THE athkar-window schedule. `scheduler::build` emits one `AthkarWindow`
+/// event per row and `active_context()` uses the same anchors for its
+/// boundaries, so a notification can never disagree with the window the UI is
+/// showing. (Before this table existed, AfterPrayer was a context with no
+/// scheduled event at all, and the 30-minute offsets lived in two files.)
+pub const WINDOWS: [WindowRule; 4] = [
+    WindowRule {
+        context: Context::Morning,
+        anchor: Prayer::Fajr,
+        offset_minutes: 30,
+    },
+    WindowRule {
+        context: Context::AfterPrayer,
+        anchor: Prayer::Dhuhr,
+        offset_minutes: 30,
+    },
+    WindowRule {
+        context: Context::Evening,
+        anchor: Prayer::Asr,
+        offset_minutes: 30,
+    },
+    WindowRule {
+        context: Context::Sleep,
+        anchor: Prayer::Isha,
+        offset_minutes: 30,
+    },
+];
+
+impl Context {
+    /// The one window rule that governs this context.
+    pub fn window(self) -> WindowRule {
+        WINDOWS
+            .into_iter()
+            .find(|w| w.context == self)
+            .expect("every context has one window rule")
     }
 }
 

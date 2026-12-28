@@ -5,7 +5,7 @@
 //! the docs and re-run the generator. `locales/manifest.json` is the key
 //! inventory that the parity tests below pin against the shipped files.
 //!
-//! Contract (docs/phase6-fluent-plan.md):
+//! Contract (docs/archive/phase6-fluent-plan.md):
 //! * a missing key, a missing argument, or a failed resolution all yield
 //!   `None` — the caller shows an honest fallback and never renders a raw
 //!   key id to the user;

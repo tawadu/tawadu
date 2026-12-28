@@ -128,26 +128,16 @@ pub fn build(times: PrayerTimes, iqamah: &IqamahOffsets, pre_alert_minutes: u32)
         }
     }
 
-    if let Some(fajr) = times.fajr {
-        events.push(Event {
-            kind: EventKind::AthkarWindow,
-            label: "Morning athkar",
-            at: fajr + Duration::minutes(30),
-        });
-    }
-    if let Some(asr) = times.asr {
-        events.push(Event {
-            kind: EventKind::AthkarWindow,
-            label: "Evening athkar",
-            at: asr + Duration::minutes(30),
-        });
-    }
-    if let Some(isha) = times.isha {
-        events.push(Event {
-            kind: EventKind::AthkarWindow,
-            label: "Sleep athkar",
-            at: isha + Duration::minutes(30),
-        });
+    // ONE table drives the athkar windows: see athkar::WINDOWS. Every context
+    // (Morning, AfterPrayer, Evening, Sleep) has exactly one event.
+    for rule in crate::athkar::WINDOWS {
+        if let Some(at) = times.time(rule.anchor) {
+            events.push(Event {
+                kind: EventKind::AthkarWindow,
+                label: rule.context.label(),
+                at: at + Duration::minutes(rule.offset_minutes),
+            });
+        }
     }
 
     events.sort_by(|a, b| {
@@ -202,7 +192,7 @@ impl Timeline {
 mod tests {
     use super::*;
     use crate::prayer::{compute, Coordinates, PrayerConfig};
-    use chrono::{NaiveDate, TimeZone};
+    use chrono::{NaiveDate, NaiveTime, TimeZone};
 
     fn timeline() -> Timeline {
         let date = NaiveDate::from_ymd_opt(2026, 11, 17).unwrap();
@@ -292,7 +282,48 @@ mod tests {
             .filter(|e| e.kind == EventKind::AthkarWindow)
             .map(|e| e.label)
             .collect();
-        assert_eq!(labels, ["Morning athkar", "Evening athkar", "Sleep athkar"]);
+        assert_eq!(
+            labels,
+            [
+                "Morning athkar",
+                "After-prayer athkar",
+                "Evening athkar",
+                "Sleep athkar"
+            ],
+            "every context has a scheduled window, in day order"
+        );
+    }
+
+    #[test]
+    fn athkar_window_event_matches_its_own_active_context_span() {
+        // The scheduler's window instant must fall INSIDE the span that
+        // active_context() returns for that same context — one source of
+        // truth, checked end to end on a fixed day (Riyadh = UTC+3).
+        use crate::athkar::{active_context, Context, ContextTimes, WINDOWS};
+        let t = timeline();
+        let at_of = |prayer: crate::prayer::Prayer| -> NaiveTime {
+            (t.times.time(prayer).expect("prayer defined") + Duration::hours(3)).time()
+        };
+        let ctx_times = ContextTimes {
+            fajr: at_of(crate::prayer::Prayer::Fajr),
+            dhuhr: at_of(crate::prayer::Prayer::Dhuhr),
+            asr: at_of(crate::prayer::Prayer::Asr),
+            isha: at_of(crate::prayer::Prayer::Isha),
+        };
+        let mut seen: Vec<Context> = Vec::new();
+        for rule in WINDOWS {
+            let fire = at_of(rule.anchor) + Duration::minutes(rule.offset_minutes);
+            assert_eq!(
+                active_context(fire, &ctx_times),
+                rule.context,
+                "the {:?} window notification must land in its own span",
+                rule.context
+            );
+            seen.push(rule.context);
+        }
+        seen.sort_by_key(|c| c.key());
+        seen.dedup();
+        assert_eq!(seen.len(), Context::ALL.len(), "one window per context");
     }
 
     #[test]
