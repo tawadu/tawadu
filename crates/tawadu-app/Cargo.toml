@@ -33,11 +33,6 @@ auto-launch = "0.6.0"
 [build-dependencies]
 slint-build = "=1.19.0"
 
-# Windows-only: embeds crates/tawadu-app/icon.ico into the .exe (build.rs).
-# Kept target-gated so macOS/Linux builds never compile the Windows resource tool.
-[target.'cfg(windows)'.build-dependencies]
-winres = "0.1"
-
 # Parity tests parse the shipped .ftl catalogs directly.
 [dev-dependencies]
 fluent-syntax.workspace = true
@@ -68,3 +63,8 @@ zbus = "5"
 
 [target."cfg(windows)".dependencies]
 windows-registry = "0.6"
+
+# Windows-only: embeds assets/icons/tawadu.ico into the .exe (build.rs).
+# Kept target-gated so macOS/Linux builds never compile the Windows resource tool.
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"
