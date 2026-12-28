@@ -2,7 +2,7 @@
 
 > **Phase 5 prep (accuracy & coverage).** Copy contract for city search, mosque
 > profiles, high-latitude honesty, calendar views and Ramadan mode. **No code and
-> no UI changes** — Forge builds from it, Phase 6 turns it into Fluent catalogs.
+> no UI changes** — the app builds from it; Phase 6 turns it into Fluent catalogs.
 >
 > Conventions inherited verbatim from [`docs/audio-ui-strings.md`](audio-ui-strings.md)
 > §2 and [`docs/athkar-ui-strings.md`](athkar-ui-strings.md) §2: bilingual table,
@@ -15,11 +15,11 @@
 > (archived design contract) · [`docs/architecture.md`](architecture.md) ·
 > `crates/tawadu-core/src/prayer.rs` · `adhan` 0.2 `calculation.rs`.
 >
-> Status: **ACCEPTED by Atlas 2026-11-20 01:2x AST** (112 keys verified; F1 one-word
-> Arabic fix applied by Atlas — variance `[one]` دقيقة واحدة; §12 native flags carried).
+> Status: **ACCEPTED 2026-11-20** (112 keys verified; F1 one-word
+> Arabic fix — variance `[one]` دقيقة واحدة; §12 native flags carried).
 >
-> **N7 adjudication: 2026-11-20 (user decision, subagent panel 2-1 → escalated).**
-> Ramadan mode now **suggests then confirms** (Prism §6.2): the banner and the
+> **N7 adjudication: 2026-11-20 (user decision).**
+> Ramadan mode now **suggests then confirms**: the banner and the
 > APPEARANCE toggle only raise a confirm card, and the three effects apply
 > together on confirm. `phase5-ramadan-mode-desc` is rendered for the first time
 > (confirm card + APPEARANCE row while active). The APPEARANCE row shows only
@@ -30,8 +30,8 @@
 > **N6 catalog pass: 2026-11-20** — 14 keys added (deviation-4 / F1 / F2 per-event
 > strip sentences, notification prefixes, timezone-picker placeholder, status and
 > bound lines) and the two polar explain bodies re-pointed at the composed
-> per-event sentences. Total 112 → **126**. Source: Sentinel N6 (PR #5 verdict
-> comment 7034283246) + `crates/tawadu-core/src/prayer.rs::explain_strip` and
+> per-event sentences. Total 112 → **126**. Source: N6 review (PR #5) +
+> `crates/tawadu-core/src/prayer.rs::explain_strip` and
 > `crates/tawadu-app/src/main.rs` **as shipped**. AR coverage gap (18/111 values
 > rendered) recorded in §10; new AR wording flagged for native review in §12.
 >
@@ -49,6 +49,12 @@
 >
 > **Review fixes:** `phase5-quiet-from` / `phase5-quiet-to` (§4.9) label the two
 > quiet-hours fields distinctly — 371 → **373** keys per locale (§10).
+>
+> **Qibla pass:** the Home header gains a quiet Qibla fact — bearing to the Kaaba
+> in whole degrees (`244°`) plus a localized 8-point cardinal word. 10 keys added
+> (§4.7): the label, one value template and eight direction words — 373 → **383**
+> keys per locale (§10). `tawadu-core::qibla` exposes a language-free `Cardinal`
+> enum (`cardinal_of`) and the app composes the line through the catalog.
 
 ---
 
@@ -67,8 +73,8 @@
 
 **Out of scope**
 
-- the city database itself and its schema (Scout's ledger);
-- the GPS platform layer and the polar-window engine (Forge's side);
+- the city database itself and its schema (see the city-source ledger);
+- the GPS platform layer and the polar-window engine;
 - prayer-time calculation internals (`tawadu-core` stays UI-free);
 - Fluent catalog files (Phase 6).
 
@@ -276,7 +282,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-ramadan-turn-off` | Turn off Ramadan mode | إيقاف وضع رمضان | **N7:** the turn-off confirm card's action |
 | `phase5-ramadan-ended` | Ramadan has ended — turn off mode? | انتهى شهر رمضان — أتريد إيقاف الوضع؟ | a question, never a silent switch |
 | `phase5-ramadan-restore-theme` | Restore the previous theme? | هل تريد استعادة السمة السابقة؟ | **superseded by `phase5-ramadan-confirm-off-body` (N7)** |
-| `phase5-ramadan-confirm-on-title` | Turn on Ramadan mode? | أتريد تفعيل وضع رمضان؟ | **N7 new:** confirm-card title; the change is suggested here and applied only on confirm (Prism §6.2) |
+| `phase5-ramadan-confirm-on-title` | Turn on Ramadan mode? | أتريد تفعيل وضع رمضان؟ | **N7 new:** confirm-card title; the change is suggested here and applied only on confirm |
 | `phase5-ramadan-confirm-off-title` | Turn off Ramadan mode? | أتريد إيقاف وضع رمضان؟ | **N7 new:** turn-off confirm-card title |
 | `phase5-ramadan-confirm-off-body` | Restore the previous theme? The suhur and iftar reminder names and the calendar marks stop. | هل تريد استعادة السمة السابقة؟ تتوقف أسماء تنبيه السحور والإفطار وعلامات التقويم. | **N7 new:** turn-off confirm body |
 
@@ -314,6 +320,16 @@ only when the sun never reaches the twilight angle.
 | `phase5-home-settings` | Settings | الإعدادات | home header button → settings |
 | `phase5-home-next-prayer` | Next prayer | الصلاة القادمة | home countdown card header |
 | `phase5-home-next-iqamah` | Next iqamah | الإقامة القادمة | home countdown card header |
+| `phase5-home-qibla` | Qibla | القبلة | home header Qibla fact label |
+| `phase5-home-qibla-value` | { $bearing }° { $direction } | { $direction } { $bearing }° | composed in Rust: `{ $bearing }` is the rounded degree number (Western digits) and `{ $direction }` is the localized cardinal key below; the Arabic template puts the word first so the composed value reads correctly right-to-left |
+| `phase5-home-qibla-n` | N | شمال | compass point, 8 sectors clockwise from north |
+| `phase5-home-qibla-ne` | NE | شمال شرق | compass point |
+| `phase5-home-qibla-e` | E | شرق | compass point |
+| `phase5-home-qibla-se` | SE | جنوب شرق | compass point |
+| `phase5-home-qibla-s` | S | جنوب | compass point |
+| `phase5-home-qibla-sw` | SW | جنوب غرب | compass point |
+| `phase5-home-qibla-w` | W | غرب | compass point |
+| `phase5-home-qibla-nw` | NW | شمال غرب | compass point |
 | `phase5-home-saved` | Saved | تم الحفظ | save status/toast |
 
 ### 4.8 Settings chrome
@@ -535,7 +551,7 @@ numeral is dropped, which is correct Arabic.
 
 ## 7. Gregorian month names — the full names are **not** catalogue keys
 
-Atlas's brief asked for both calendars. The twelve Hijri names above are keys
+The phase brief asked for both calendars. The twelve Hijri names above are keys
 because they are already hardcoded in `crates/tawadu-core/src/hijri.rs`
 (`month_name_ar`) and must be pinned. The **full Gregorian** names are not keys:
 the engine already provides them in both languages from one table
@@ -586,11 +602,11 @@ Reference values (must match the engine, and the engine wins):
 
 1. **Picker footer** — `phase5-city-attribution-label` + `phase5-city-attribution-credit`,
    the latter read verbatim from `assets/licenses/geonames-cities1000-cc-by-4.0.txt`.
-2. **Settings LOCATION band** — the same caption (Prism §3).
+2. **Settings LOCATION band** — the same caption.
 3. **Phase 6 About/licences page** — the full entry, including the "changes were
-   made" sentence Scout requires.
+   made" sentence the licence requires.
 
-If Scout's ledger changes the licence, only `phase5-city-attribution-credit`
+If the city-source ledger changes the licence, only `phase5-city-attribution-credit`
 changes — the label stays.
 
 ---
@@ -605,15 +621,15 @@ changes — the label stays.
 | 4.4 Calendar & Ramadan mode | 33 |
 | 4.5 Shared actions & errors | 6 |
 | 4.6 Notification titles | 10 |
-| 4.7 Home screen | 5 |
+| 4.7 Home screen | 15 |
 | 4.8 Settings chrome | 46 |
 | 4.9 Status messages and startup warnings | 13 |
 | 4.10 Tray and compact dates | 25 |
-| **Total** | **238** |
+| **Total** | **248** |
 
-238 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
+248 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
 row is excluded) plus the audio, athkar and credits tables. **The current total
-is generated, not stated here:** 373 keys per locale / 746 in
+is generated, not stated here:** 383 keys per locale / 766 in
 `locales/manifest.json` at v0.2.0 (the manifest's `counts` block is the only
 place the number should come from — see `scripts/gen_locales.py`). Phase 6.5
 added the new mosque/reminder/settings strings (mosque intro, migration card,
@@ -634,14 +650,14 @@ attached — so 370 → **371** keys per locale. The English
 `explain_strip` stays as a test oracle only.
 
 **AR-run coverage (N6).** 18 of the 111 pre-N6 catalog values are rendered in
-Arabic in the shipped app — the EN-primary-until-Phase-6 convention. Prism §5.2
-explicitly requires the AR `estimated` caption (مُقدَّر) and §7.4 the
+Arabic in the shipped app — the EN-primary-until-Phase-6 convention. The design
+notes explicitly require the AR `estimated` caption (مُقدَّر) and §7.4 the
 caption/privacy AR runs; those values are catalogued now. Closing the AR gap is
 Phase 6 catalog work, not a Phase 5 code change.
 
 ---
 
-## 11. Connectivity audit (Atlas's constraint)
+## 11. Connectivity audit
 
 No string in §4 implies a network. Checked:
 
@@ -680,4 +696,5 @@ feature — never a dependency of the bundled path.
 | `tray-tooltip-next` / `tray-quit-app` / `tray-show` | New app-shell keys; confirm "الصلاة القادمة: …" in the tray tooltip and the infinitive menu verbs (إظهار / إنهاء / إيقاف) read naturally. |
 | `phase5-quiet-invalid` | New key with a literal example time; confirm "استخدم وقتاً مثل 22:00 أو 10:00 م." reads as a calm hint and that the Arabic `م` example matches what the field accepts. |
 | `phase5-date-weekday-*` / `phase5-date-month-*` | New compact-date keys; the Arabic weekday names are the standard (non-abbreviated) forms because Arabic has no unambiguous short form — confirm they read well inside "السبت 29 ديسمبر 2026". |
+| `phase5-home-qibla-*` (8 direction words) | New Qibla keys; confirm the Arabic compass words (شمال، شمال شرق، شرق، جنوب شرق، جنوب، جنوب غرب، غرب، شمال غرب) are the wanted short forms, and that "جنوب غرب 244°" reads naturally with the number after the word. |
 

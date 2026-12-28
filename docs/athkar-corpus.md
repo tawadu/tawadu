@@ -12,7 +12,7 @@ text data, NOT for performance rights in the audio. Recitation audio is out of
 Phase 4 — separate performance-rights check first. `data/tr.json` is not bundled
 (the app is AR/EN). OpenDua CC BY 4.0 remains the documented fallback only.
 
-## Per-file provenance (Sentinel binding condition)
+## Per-file provenance (binding condition)
 
 | Bundled file | Upstream path | Bytes | SHA-256 |
 |---|---|---|---|

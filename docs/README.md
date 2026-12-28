@@ -7,13 +7,13 @@ consult), or **archive** (history — do not build from it).
 Start at the repo root: [`README.md`](../README.md) for what Tawadu is,
 [`CONTRIBUTING.md`](../CONTRIBUTING.md) for ground rules,
 [`SECURITY.md`](../SECURITY.md) for reporting, then
-[`agent-guide.md`](agent-guide.md) if you are about to change code.
+[`development.md`](development.md) if you are about to change code.
 
 ## Canonical — describes and governs the shipped app
 
 | File | What it is |
 |---|---|
-| [`agent-guide.md`](agent-guide.md) | Contributor/agent front door: repo map, the gate command, workflow, hard rules, troubleshooting. |
+| [`development.md`](development.md) | Development guide: repo map, the gate command, workflow, hard rules, troubleshooting. |
 | [`architecture.md`](architecture.md) | The one architecture reference: core concepts, module map, calculation backend, correctness rules, Slint notes, debug knobs. |
 | [`ROADMAP.md`](ROADMAP.md) | Plan of record: current state (§1), principles, delivered phases, pitfalls, open decisions, and **the only** next-steps list (§7). |
 | [`voice-pack-format.md`](voice-pack-format.md) | The voice-pack manifest contract (`tawadu-pack/1`). |
@@ -67,7 +67,8 @@ behaviour is described in the canonical docs above.
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Ground rules, setup, pull-request expectations. |
 | [`../SECURITY.md`](../SECURITY.md) | How to report a vulnerability, scope, posture. |
 | [`../CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) | Community expectations. |
-| [`../design/`](../design/) | Brand tokens (`brand.md`), style guide, sketches — the look and feel. |
+| [`../design/`](../design/) | Brand tokens (`brand.md`), style guide, README hero (`readme-hero.svg`/`.png`), sketches — the look and feel. |
+| [`../screenshots/v0.2.0/`](../screenshots/v0.2.0/) | Current README captures. Older gate captures live in [`archive/screenshots/`](archive/screenshots/). |
 | [`../assets/`](../assets/) | Bundled fonts, athkar corpus, city database, starter voice packs, licences. |
 
 ## Conventions

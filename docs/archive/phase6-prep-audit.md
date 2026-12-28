@@ -1,4 +1,4 @@
-# Phase 6 prep — Sentinel audit
+# Phase 6 prep — audit
 
 > **Archived** — land/decision history. Superseded by [ROADMAP.md](../ROADMAP.md) §7 (next steps) and [CHANGELOG.md](../../CHANGELOG.md).
 
@@ -35,8 +35,8 @@ open items below belong to Phase 6 task work, not to the prep pack.
 
 - `PIPELINE.md:49` — N7 Ramadan **suggest-then-confirm**, mode description rendered,
   APPEARANCE row gated, manual enable path (PR #9 `1b73bdc`), catalog **126→129**,
-  recorded as a user decision after a 2-1 panel split.
-- `PIPELINE.md:23` — 129-key migration map + native-review queue assigned to Quill.
+  recorded as a user decision after a 2-1 review split.
+- `PIPELINE.md:23` — 129-key migration map + native-review queue handed off.
 - `docs/ROADMAP.md:168` — Ramadan theme remains a user-selectable skin; no prep
   doc reverses the suggest-then-confirm decision.
 
@@ -58,7 +58,7 @@ open items below belong to Phase 6 task work, not to the prep pack.
   rules. Product code was not audited (docs-only scope); this is a prep-pack
   consistency check, not a runtime re-test.
 
-## (d) No licensing/telemetry blocker in Scout's packaging ledger — PASS
+## (d) No licensing/telemetry blocker in the packaging ledger — PASS
 
 `docs/phase6-packaging-sources.md` headings: `:20` verdict summary, `:38` Windows,
 `:71` bundler ledger, `:85`/`:138` signing research (no decision), `:105` macOS,
@@ -87,4 +87,4 @@ contents are the app author's responsibility.
 - B1–B4 unmeasured (Phase 6 task 4 proper) — `phase6-performance-budgets.md:15-18`, `:178`.
 - N8d accessible-label API absent in pinned Slint 1.19 — `PIPELINE.md:49`.
 
-SENTINEL: APPROVE (phase 6 prep)
+Verdict: APPROVE (phase 6 prep)

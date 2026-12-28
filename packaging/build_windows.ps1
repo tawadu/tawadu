@@ -16,8 +16,9 @@
 
 .NOTES
   Build artifacts land in dist/ (gitignored). The GitHub Release carries the
-  installer + portable zip + SHA256SUMS. macOS has its own script
-  (packaging/scripts/build_macos_app.sh); Linux packaging is future work.
+  installer + portable zip + the macOS and Linux archives + one SHA256SUMS.
+  macOS has its own script (packaging/scripts/build_macos_app.sh) and Linux
+  its own (packaging/scripts/build_linux_tarball.sh); see packaging/README.md.
 #>
 $ErrorActionPreference = "Stop"
 

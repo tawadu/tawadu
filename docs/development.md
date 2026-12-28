@@ -1,12 +1,8 @@
-# Agent guide — working on Tawadu
+# Development guide
 
-This file is the front door for **any** contributor or coding agent (local model,
-cloud model, or human) picking up this repository. Read it before touching code.
-It tells you what the project is, where everything lives, the one command gate
-your change must pass, and the conventions that are not obvious from the source.
-
-> Root `AGENTS.md` is intentionally not created from an agent session; this
-> guide is the maintained copy. If you add a root `AGENTS.md`, make it point here.
+The working guide for anyone changing Tawadu. It tells you what the project is,
+where everything lives, the one command your change must pass, and the
+conventions that are not obvious from the source. Read it before touching code.
 
 ---
 
@@ -88,7 +84,8 @@ scripts/gen_locales.py  turns the string docs into the .ftl catalogs
 scripts/                city DB builder, corpus/audio verifiers, bench scripts
 assets/                 bundled fonts, athkar corpus, cities.db, voices, licences
 design/                 brand tokens + style-guide.html (look & feel is a feature)
-screenshots/            visual-gate captures (phase6/rtl/…)
+screenshots/v0.2.0/     README captures (current app)
+docs/archive/screenshots/ older visual-gate captures (phase6/rtl/…)
 packaging/              Windows NSIS installer + build script
 docs/README.md          documentation index (canonical | reference | archive)
 docs/ROADMAP.md, docs/architecture.md, docs/adr/0001-0002

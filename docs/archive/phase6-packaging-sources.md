@@ -2,7 +2,7 @@
 
 > **Archived** — land/decision history. Superseded by [packaging/](../../packaging/) and the Windows-only [release workflow](../../.github/workflows/release.yml); see [README.md](../../README.md).
 
-> Phase 6 prep (Scout). **Research only.** No purchase, no signing decision, no
+> Phase 6 prep. **Research only.** No purchase, no signing decision, no
 > code, no assets. Code signing/notarisation is a **user decision** per the
 > project charter — every price below is information, never a recommendation.
 > This document mirrors the accepted `docs/audio-sources.md` and
@@ -201,7 +201,7 @@ font files. There is no requirement to pay or to register. [24][25]
 
 **Not carried into any installer:** the CC BY-SA starter-pack candidates A3/A4
 (from `docs/audio-sources.md`) — v1 ships CC0 athans only — and the rejected
-PDM Fajr tier (Sentinel ruling: REJECT). No share-alike obligation rides on
+PDM Fajr tier (ruling: REJECT). No share-alike obligation rides on
 the packaged starter pack.
 
 ---
@@ -222,7 +222,7 @@ the packaged starter pack.
 
 ---
 
-## 6. Open decisions for Atlas / the user (research only, no decision here)
+## 6. Open decisions for the maintainer / the user (research only, no decision here)
 
 1. **Sign Windows installer or ship unsigned?** Free OSS path exists (SignPath
    Foundation); unsigned path is legal but shows a warning. User decision. [5][22]

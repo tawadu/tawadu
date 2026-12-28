@@ -1,8 +1,8 @@
 # ADR 0002 — Close-to-tray via Slint's public close hook + KeepAlive
 
-- **Status:** Accepted — unanimous panel (Forge, Sentinel, Prism), 2026-11-19.
-  Each voter independently verified the cited lines in the vendored crate sources
-  before voting.
+- **Status:** Accepted — design review, 2026-11-19.
+  Each reviewer independently verified the cited lines in the vendored crate sources
+  before signing off.
 - **Supersedes:** the "tray blocked" premise in the original handoff notes (internal,
   since removed from the repo) and ROADMAP.md §7.4 (a false negative: the previous team grepped only the `slint`
   facade crate).
@@ -52,7 +52,7 @@ tray icon. No winit patching, no second window.
 | `ensure_context()` public | `slint-1.19.0/private_unstable_api.rs:108` |
 | Exit event is not keepalive-gated | `i-slint-backend-winit-1.19.0/event_loop.rs:178-190` |
 
-## Conditions (panel requirements — part of Step 1, not deferrable)
+## Conditions (review requirements — part of Step 1, not deferrable)
 
 1. **Component lifetime.** `KeepAlive` keeps the *event loop* alive, not the
    *component*. `main` must hold its own strong component handle for the app

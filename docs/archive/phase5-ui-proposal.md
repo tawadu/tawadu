@@ -2,11 +2,11 @@
 
 > **Archived** — land/decision history. Superseded by the shipped Phase 5 surfaces: see [phase5-ui-strings.md](../phase5-ui-strings.md) and [architecture.md](../architecture.md).
 
-> Author: Prism (Brand & UI/UX) · 2026-11-19 · status: **proposal, no code touched**
+> 2026-11-19 · status: **proposal, no code touched**
 > Plan of record: [`ROADMAP.md`](../ROADMAP.md) Phase 5 · Honesty rules: [`architecture.md`](../architecture.md)
 > Sketch: [`../design/phase5-sketch.html`](../../design/phase5-sketch.html) — views: City picker · Settings (mosques + rules) · Tromsø home · Calendar; theme toggle Plaster/Ink/Ramadan; state toggles per view.
 > Predecessor: [`audio-ui-proposal.md`](audio-ui-proposal.md) — same band language, same RTL rule, same gate style.
-> All copy is **provisional** (Quill's catalog is the string source of truth). All times/dates in the sketch are **engine-shaped examples**; the calendar's Hijri numbers are computed live via Umm al-Qura (`Intl` islamic-umalqura) so the sketch itself never fabricates a date.
+> All copy is **provisional** (the string catalog is the source of truth). All times/dates in the sketch are **engine-shaped examples**; the calendar's Hijri numbers are computed live via Umm al-Qura (`Intl` islamic-umalqura) so the sketch itself never fabricates a date.
 
 ---
 
@@ -97,7 +97,7 @@ a city is a *task with an end* — enter, search, choose, return — which match
 - **Recent cities**: ≤ 5 chips from a persisted history (most-recent-first,
   deduped). Empty history → the row simply doesn't render (no "No recents" box).
 - **Search behavior**: prefix + substring over EN **and** AR names (core already
-  does this for 28 cities; same contract, bigger table). **Resolved by Scout's
+  does this for 28 cities; same contract, bigger table). **Resolved by the
   ledger** ([`phase5-city-sources.md`](../phase5-city-sources.md) §10): the table is
   GeoNames **cities1000** (172,038 rows) as a derived **SQLite** DB (17.3 MB
   measured), index built **off the UI thread**; Arabic display names are
@@ -122,11 +122,11 @@ a city is a *task with an end* — enter, search, choose, return — which match
   cannot honestly imply a timezone — the user confirms it; we never guess from
   longitude. Optional name field ("Name this place") so the home header isn't
   blank; empty → header shows the coordinates, honestly.
-- **Attribution placement** (Scout's ledger confirms the licence): one caption
+- **Attribution placement** (the ledger confirms the licence): one caption
   line in the picker footer — *"City data: GeoNames (CC BY 4.0) · geonames.org"*
   — plus the full entry in the Phase 6 About/licences page. The caption is
   visible without scrolling past results (footer is pinned below the list, list
-  scrolls internally). If Scout's ledger changes the licence, only this string
+  scrolls internally). If the ledger changes the licence, only this string
   changes.
 
 ## 4. Mosque profiles
@@ -170,7 +170,7 @@ The app must **explain**, not just display. Three layers:
 Replace the cryptic `High lat.` Segmented with **three selectable rule rows**,
 each: name + **one-line plain-language description** (selected = accent-soft):
 
-| Rule | Plain description (provisional — Quill verifies against adhan docs) |
+| Rule | Plain description (provisional — to be verified against adhan docs) |
 |---|---|
 | Angle-based | "Estimates Fajr and Isha from the sun's angle — a common choice for high latitudes." |
 | Middle of the night | "Places Fajr and Isha at the midpoint between sunset and sunrise." |
@@ -190,7 +190,7 @@ knowing the word "rule".
   canonical case.
 - Estimated-but-defined times (Fajr/Isha under a rule) show their time **plus a
   muted `estimated` caption** on the row — the user can tell computed-from-sun
-  from computed-by-rule at a glance. (Arabic run: separate, Quill's string.)
+  from computed-by-rule at a glance. (Arabic run: separate, from the string catalog.)
 - If the **next prayer itself** were ever `None`: countdown area shows `—` with
   *"No defined time today — see why"* (link → explanation). No fabricated
   countdown, no frozen ticker.
@@ -232,7 +232,7 @@ With debug clock `TAWADU_DEBUG_NOW=2027-06-21T12:00:00+02:00`, city = Tromsø
 (69.65° N), any method:
 
 1. Sunrise row shows `—` — **and Maghrib too**: the core polar test
-   (`polar_day_has_no_sunrise_or_sunset`, Scout ledger §6) asserts Tromsø
+   (`polar_day_has_no_sunrise_or_sunset`, ledger §6) asserts Tromsø
    midsummer yields `sunrise.is_none()` **and `maghrib.is_none()`**. No numeric
    time anywhere for those events, in any theme. (Sunset, where displayed, same.)
 2. The explanation strip is visible without scrolling on the 980×620 home,
@@ -244,7 +244,7 @@ With debug clock `TAWADU_DEBUG_NOW=2027-06-21T12:00:00+02:00`, city = Tromsø
 5. December variant (`2027-12-21`): strip says the sun never **rises**; no
    fabricated sunrise.
 6. Oslo / Auckland / Riyadh on the same date — **Oslo solstice exception
-   (deviation (a); adjudicated JUSTIFIED, Sentinel PR #5 verdict §7a):** at
+   (deviation (a); adjudicated JUSTIFIED, PR #5 review §7a):** at
    59.91° N the sun's midnight altitude on the June solstice is −6.65°, so it
    never reaches the −18° (MWL) / −18.5° (UmmAlQura) twilight angles and
    **Fajr is always rule-clamped → honestly captioned `estimated`**. Executed
@@ -331,10 +331,10 @@ exceeds a frame, show the previous month dimmed, never a blank grid.
    preferred, numerals in a Latin tabular run + words in an Arabic run.
 3. Arabic UI = IBM Plex Sans Arabic; **no letter-spacing on Arabic** (eyebrows
    included); Amiri only for scripture (none in Phase 5 surfaces).
-4. Keyboard hints, captions, privacy lines: Quill's AR strings in their own runs.
+4. Keyboard hints, captions, privacy lines: AR strings in their own runs.
 5. Gold: **non-text markers only in Plaster** (§0); text gold in Ink/Ramadan.
 
-## 8. Slint implementation notes (for Forge — no code written here)
+## 8. Slint implementation notes (for implementation — no code written here)
 
 ### New components (define before use, root `ui/main.slint`)
 
@@ -434,7 +434,7 @@ callback set-ramadan-mode(bool);
   offsets summaries, computed summaries are composed in Rust from engine values
   and passed as whole runs. The UI's job is placement, not arithmetic.
 
-## 9. Visual gate checklist (Forge builds against this; Atlas verifies)
+## 9. Visual gate checklist (implementation builds against this; the maintainer verifies)
 
 **Themes & tokens**
 - [ ] All four views render in Plaster, Ink, Ramadan with the §0 ratios
@@ -460,7 +460,7 @@ callback set-ramadan-mode(bool);
 - [ ] Manual entry requires an explicit timezone; applying it changes the home
       header honestly (name or coordinates).
 - [ ] GeoNames attribution caption visible in the picker footer without
-      scrolling past results; matches Scout's ledger string exactly.
+      scrolling past results; matches the ledger string exactly.
 
 **Mosques**
 - [ ] Add → name → offsets → Done persists across restart (DB read-back).
@@ -491,13 +491,13 @@ callback set-ramadan-mode(bool);
       dots only. Off → previous theme offered back.
 - [ ] Day tap shows that day's times with the same `—`/`estimated` honesty.
 
-## 10. Open questions (Atlas / Forge / Scout / Quill)
+## 10. Open questions (maintainers)
 
 1. **Mosque profile location** (ROADMAP task 3 says "name, iqamah offsets,
    location"): v1 UI omits per-profile location — confirm deferral or spec the
    per-profile timeline engine first. §4.
 2. **GPS backend on Windows/macOS/Linux**: ~~which crate/API~~ **Resolved by
-   Scout ledger §5.4 + §10.6**: GPS is the **final slice** of Phase 5 (slips to
+   ledger §5.4 + §10.6**: GPS is the **final slice** of Phase 5 (slips to
    Phase 6 without blocking the exit if it balloons); platform paths documented
    (WinRT Geolocation / CoreLocation / GeoClue2). The UI's three honest outcomes
    (§3) wire to those real results; the row renders disabled-with-reason until
@@ -505,13 +505,13 @@ callback set-ramadan-mode(bool);
 3. **Polar window dates**: can the engine supply "midnight sun from X to Y"?
    If yes, the strip shows them; if not, the sentence omits them (§5.3 contract).
 4. **`estimated` flag plumbing**: `PrayerTimes` needs to expose per-event
-   provenance (sun-computed vs rule-estimated vs None) — core change, Forge's
-   call on shape.
+   provenance (sun-computed vs rule-estimated vs None) — core change, a decision
+   for implementation.
 5. **GeoNames subset & size**: ~~full cities500 vs cities15000~~ **Resolved by
-   Scout ledger §10**: `cities1000`, derived SQLite (17.3 MB measured, inside the
+   ledger §10**: `cities1000`, derived SQLite (17.3 MB measured, inside the
    120 MB budget), index off the UI thread, derived-only commit with live-byte
    re-verification. Search cap + "keep typing" caption (§3) unchanged.
 6. **Hijri table bounds**: exact range from `hijridate` for the nav-disable
    caption (§6.1) — engine value, not a guess.
-7. Quill: rule descriptions must be verified against adhan's documented
+7. Rule descriptions must be verified against adhan's documented
    semantics before shipping — plain language, but **accurate** plain language.

@@ -3,7 +3,7 @@
 > **Phase 4 prep (athkar engine).** This file is the copy contract for the athkar
 > UI surface — the home athkar card, the context switcher, the counter, the item
 > view and the corpus attribution. It contains **no code and no UI changes**;
-> Forge builds the view from it and Phase 6 turns it into Fluent catalogs.
+> The view is built from it and Phase 6 turns it into Fluent catalogs.
 >
 > Conventions are inherited verbatim from
 > [`docs/audio-ui-strings.md`](audio-ui-strings.md) §2: bilingual table with
@@ -35,7 +35,7 @@
 
 - the dhikr text itself (it lives in the corpus, not in a catalogue);
 - recitation audio (deferred: performance-rights check, see PIPELINE Phase 4);
-- the athkar scheduling engine (Forge's side);
+- the athkar scheduling engine;
 - Fluent catalog files (Phase 6).
 
 ---

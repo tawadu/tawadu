@@ -18,11 +18,11 @@ Current release **v0.2.0** (workspace version in `Cargo.toml`).
 | Area | State today |
 |---|---|
 | **Core (`tawadu-core`)** | Prayer times via `adhan` 0.2 — 12 named methods plus `Custom`, Shafi/Hanafi Asr, high-latitude rule, rounding, per-prayer adjustments; Umm al-Qura Hijri; the bundled GeoNames `cities1000` database (**172,046 cities**, 807,552 AR/EN search aliases, IANA timezones); a day timeline (prayers, iqamah offsets, pre-alerts, athkar windows); typed settings, SQLite persistence; CLI (`tawadu times`, `tawadu cities`). |
-| **Desktop shell (`tawadu-app`)** | Slint home, two-pane auto-save settings, Sound page, mosque editor, Reminders, Hijri calendar + Ramadan mode, athkar session with today summary, tray + notifications with in-app banner fallback, themes (Plaster / Ink / Ramadan). |
+| **Desktop shell (`tawadu-app`)** | Slint home (with a quiet Qibla fact in the header: degree bearing + localized cardinal), two-pane auto-save settings, Sound page, mosque editor, Reminders, Hijri calendar + Ramadan mode, athkar session with today summary, tray + notifications with in-app banner fallback, themes (Plaster / Ink / Ramadan). |
 | **Audio (`tawadu-audio`)** | One `rodio` player, one master volume, non-destructive render cache, a generated built-in chime as the licence-free floor for the alert chime and iqamah, voice packs with import / remove / preview. Two CC0 starter packs ship in `assets/voices/`. |
-| **i18n** | Fluent en/ar generated from `docs/*-ui-strings.md` by `scripts/gen_locales.py`: **746 keys, 373 per locale**, full en/ar parity, RTL layout. |
+| **i18n** | Fluent en/ar generated from `docs/*-ui-strings.md` by `scripts/gen_locales.py`: **766 keys, 383 per locale**, full en/ar parity, RTL layout. |
 | **RTL / visual gate** | Passed on Windows; residual items are recorded as accepted risk in [`archive/phase6-rtl-gate.md`](archive/phase6-rtl-gate.md). macOS/Linux visual shaping is not gated. |
-| **Packaging** | Windows installer (NSIS) + portable zip via `packaging/build_windows.ps1`, built by `.github/workflows/release.yml` on any `v*` tag; releases v0.1.0, v0.1.1, v0.1.2 and v0.2.0 are published. macOS and Linux **compile and test** in CI only — no release assets, not signed. |
+| **Packaging** | Windows installer (NSIS) + portable zip via `packaging/build_windows.ps1`; Linux tarball via `packaging/scripts/build_linux_tarball.sh`; macOS `.app` zip via `packaging/scripts/build_macos_app.sh`. `release.yml` builds all three (plus one `SHA256SUMS`) on a `v*` tag. Published so far: v0.1.0–v0.2.0, Windows only. Nothing is code-signed or notarised. See [`../packaging/README.md`](../packaging/README.md). |
 | **CI** | `fmt`, `clippy --workspace --all-targets -D warnings` and tests on ubuntu / windows / macOS (`.github/workflows/ci.yml`). The test count is whatever CI reports — the badge in [`README.md`](../README.md) is the source of truth. |
 | **Performance** | Measured on the v0.2.0 release build: 0.26 s cold start, ~91–105 MB steady, idle CPU ≈ 1.5 % of one core; the budget table and method are in [`phase6-performance-budgets.md`](phase6-performance-budgets.md). |
 
@@ -99,7 +99,7 @@ Phase 7 (mobile) is not started — see §7.
 
 | Decision | Options | Where it stands |
 |---|---|---|
-| macOS / Linux release assets | `.app` / AppImage / `.deb` now, unsigned — or after signing | Not started; CI builds and tests only |
+| macOS / Linux release assets | `.app` zip + Linux tar.gz shipped from the next tag; `.deb` / AppImage later | Scripts + workflow jobs landed; awaiting the next tag |
 | Code signing / notarisation | now / later | Later, when there are real users; a cost decision, not a task |
 | Mobile shell | Slint / native | Slint, on top of `tawadu-core` (which is platform-free), after the desktop settles |
 
@@ -129,9 +129,7 @@ Phase 7 (mobile) is not started — see §7.
 2. **A benchmark harness for the budgets** — assert B5 (city search p95 < 16 ms on
    the bundled `assets/cities.db`) and B6 (≤ 1 write per pause) so they cannot
    regress. See [`phase6-performance-budgets.md`](phase6-performance-budgets.md) §4.
-3. **macOS / Linux packaging** — unsigned `.app` / AppImage or `.deb` alongside the
-   Windows assets. CI already compiles and tests both.
-4. **Phase 7 — mobile shell** on the platform-free `tawadu-core`, once the desktop
+3. **Phase 7 — mobile shell** on the platform-free `tawadu-core`, once the desktop
    has settled.
 
 Nothing else is scheduled. If a document or a comment disagrees with this list, this

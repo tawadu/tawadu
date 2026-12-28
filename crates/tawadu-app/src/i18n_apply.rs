@@ -324,6 +324,9 @@ pub(crate) fn apply_i18n(ui: &MainWindow, state: &AppState) {
     if let Some(s) = state.i18n.tr("phase5-home-next-prayer", None) {
         g.set_phase5_home_next_prayer(s.into());
     }
+    if let Some(s) = state.i18n.tr("phase5-home-qibla", None) {
+        g.set_phase5_home_qibla(s.into());
+    }
     if let Some(s) = state.i18n.tr("phase5-home-saved", None) {
         g.set_phase5_home_saved(s.into());
     }

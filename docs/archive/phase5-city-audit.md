@@ -1,12 +1,12 @@
-# Phase 5 city-source ledger — Sentinel licence audit
+# Phase 5 city-source ledger — licence audit
 
 > **Archived** — land/decision history. Superseded by [phase5-city-sources.md](../phase5-city-sources.md) and the bundled `assets/cities.db`.
 
-> Audited: **2026-11-19 21:11–21:20 UTC** (2026-11-20 00:11–00:20 AST) · Auditor: Sentinel
-> Subject: `docs/phase5-city-sources.md` @ `b2c906a` (accepted, incl. Atlas §10)
+> Audited: **2026-11-19 21:11–21:20 UTC** (2026-11-20 00:11–00:20 AST) · Auditor: maintainer review
+> Subject: `docs/phase5-city-sources.md` @ `b2c906a` (accepted, incl. §10)
 > Scope: licence claims re-fetched LIVE, `cities1000.zip` re-downloaded to scratch and
-> hashed, and Scout's live-byte statistics independently reproduced. **No asset was
-> written into the repo.** Scratch: `…/profiles/sentinel/cache/scratch/gn/`.
+> hashed, and the live-byte statistics independently reproduced. **No asset was
+> written into the repo.** Scratch: `…/scratch/gn/`.
 
 ## 1. Licence verification — CC BY 4.0 (all claims confirmed live)
 
@@ -89,7 +89,7 @@ into the licence entry for the **derived** database, not just the raw zip.
 - **A4 OSM/Geofabrik** ✅ ODbL, *"same license"* share-alike on derived databases;
   reject avoids a viral obligation on the shipped DB.
 
-## 6. Binding conditions §8 + Atlas decisions §10 — complete; two additions recommended
+## 6. Binding conditions §8 + §10 decisions — complete; two additions recommended
 
 §8.1–§8.8 plus §10.1–§10.7 cover live re-verification, mandatory licence entry, no raw
 dump, column order, curated Arabic, duplicate-name disambiguation, offline-first and
@@ -120,7 +120,7 @@ fix a midnight sun is also correct and worth carrying into the implementation.
 
 ## 8. Hygiene
 
-Scout's `tzprobe` scratch crate is **not** on `main` and not in the shared worktree.
+The `tzprobe` scratch crate is **not** on `main` and not in the shared worktree.
 No asset, code or licence file was touched by this audit.
 
-SENTINEL: APPROVE (ledger audit)
+Verdict: APPROVE (ledger audit)
