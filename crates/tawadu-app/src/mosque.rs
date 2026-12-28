@@ -1,163 +1,83 @@
-//! App-level mosque state helpers: drafts, debounced writes, legacy-iqamah migration.
+//! App-level mosque state helpers: editor save, legacy-iqamah migration,
+//! load-time pruning of unnamed rows.
 
 use crate::*;
 
-/// F4: Add creates an in-memory DRAFT only — nothing touches storage until
-/// the user gives a name (create-on-first-name). The dedicated editor now
-/// validates the name before persisting; these draft helpers remain the
-/// model-level gate exercised by the unit tests.
-#[cfg(test)]
-pub(crate) fn add_mosque_draft(state: &mut AppState) -> String {
-    let id = format!("m{}", now().timestamp_millis());
-    state
-        .mosques
-        .push(tawadu_core::mosques::MosqueProfile::new(id.clone()));
-    id
+/// Why the dedicated editor's commit did not persist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum MosqueSaveError {
+    /// No storage handle (data directory unavailable).
+    Unavailable,
+    /// The edited id no longer exists — the caller closes silently, as before.
+    NotFound,
+    /// The storage write failed; carries the storage error text.
+    Storage(String),
 }
 
-#[cfg(test)]
-pub(crate) fn discard_unnamed_mosque(state: &mut AppState, id: &str) {
-    let unnamed = state
-        .mosques
-        .iter()
-        .find(|m| m.id == id)
-        .map(|m| !m.is_named())
-        .unwrap_or(false);
-    if !unnamed {
-        return;
+/// Commits the dedicated mosque editor's fields. Create persists FIRST so a
+/// failed write never leaves a phantom profile in memory, and the very first
+/// profile becomes the active one; update rolls the in-memory edit back on a
+/// failed write. The caller has already trimmed the names and clamped the
+/// offsets.
+pub(crate) fn save_mosque_editor(
+    state: &mut AppState,
+    id: &str,
+    name: &str,
+    name_ar: &str,
+    offsets: [i64; 5],
+) -> Result<(), MosqueSaveError> {
+    if state.storage.is_none() {
+        return Err(MosqueSaveError::Unavailable);
     }
-    if let Some(storage) = &state.storage {
-        // No-op if the draft was never saved; also cleans a profile whose
-        // name was later emptied — unnamed never stays persisted.
-        let _ = storage.delete_mosque(id);
-    }
-    // N11: the draft is gone, so a deferred write for it is moot.
-    state.mosque_write_pending.borrow_mut().retain(|x| x != id);
-    state.mosques.retain(|m| m.id != id);
-    if state.settings.active_mosque.as_deref() == Some(id) {
-        state.settings.active_mosque = None;
-    }
-}
-
-/// F4 (Sentinel delta): the persistence gate for the legacy inline editor
-/// tests — EN name, AR name, per-prayer offsets. Named → save (create-on-first-
-/// name); unnamed → never persisted, and any row a previous keystroke or
-/// an older build left behind is deleted. The live UI now commits through the
-/// dedicated editor (`on_save_mosque_editor`), which validates the name first;
-/// the migration action (`promote_legacy_iqamah_in_state`) also writes a named
-/// profile directly.
-pub(crate) fn persist_mosque_edit(state: &mut AppState, id: &str) {
-    let named = state
-        .mosques
-        .iter()
-        .find(|m| m.id == id)
-        .map(|m| m.is_named())
-        .unwrap_or(false);
-    if let Some(storage) = &state.storage {
-        if named {
-            if let Some(m) = state.mosques.iter().find(|m| m.id == id) {
-                let _ = storage.save_mosque(m);
-            }
-        } else {
-            // Unnamed never STAYS persisted: clear the row an older
-            // build's unconditional save may have left behind.
-            let _ = storage.delete_mosque(id);
+    let [fajr, dhuhr, asr, maghrib, isha] = offsets;
+    if id.is_empty() {
+        let new_id = format!(
+            "m{}.{}",
+            now()
+                .timestamp_nanos_opt()
+                .unwrap_or_else(|| now().timestamp_millis()),
+            state.mosques.len()
+        );
+        let mut profile = tawadu_core::mosques::MosqueProfile::new(new_id.clone());
+        profile.name = name.to_string();
+        profile.name_ar = name_ar.to_string();
+        profile.offsets.fajr = fajr;
+        profile.offsets.dhuhr = dhuhr;
+        profile.offsets.asr = asr;
+        profile.offsets.maghrib = maghrib;
+        profile.offsets.isha = isha;
+        {
+            let storage = state.storage.as_ref().expect("storage checked above");
+            storage
+                .save_mosque(&profile)
+                .map_err(|error| MosqueSaveError::Storage(error.to_string()))?;
         }
-    }
-}
-
-/// F4 (Sentinel delta): EN-name edit, funneled through the single gate.
-#[cfg(test)]
-pub(crate) fn set_mosque_name(state: &mut AppState, id: &str, name: &str) -> bool {
-    if let Some(m) = state.mosques.iter_mut().find(|m| m.id == id) {
-        m.name = name.to_string();
-        schedule_mosque_write(state, id);
-        true
-    } else {
-        false
-    }
-}
-
-/// F4 (Sentinel delta): AR-name edit — same gate as the EN name. An
-/// Arabic name alone does not name a profile (activation keys on the
-/// EN name), so it must not persist one either.
-#[cfg(test)]
-pub(crate) fn set_mosque_name_ar(state: &mut AppState, id: &str, name: &str) -> bool {
-    if let Some(m) = state.mosques.iter_mut().find(|m| m.id == id) {
-        m.name_ar = name.to_string();
-        schedule_mosque_write(state, id);
-        true
-    } else {
-        false
-    }
-}
-
-/// F4 (Sentinel delta): per-prayer offset edit — same gate; the stepper
-/// never persists an unnamed draft.
-#[cfg(test)]
-pub(crate) fn set_mosque_offset(state: &mut AppState, id: &str, prayer: &str, value: i64) -> bool {
-    if let Some(m) = state.mosques.iter_mut().find(|m| m.id == id) {
-        match prayer {
-            "fajr" => m.offsets.fajr = value.clamp(0, 60),
-            "dhuhr" => m.offsets.dhuhr = value.clamp(0, 60),
-            "asr" => m.offsets.asr = value.clamp(0, 60),
-            "maghrib" => m.offsets.maghrib = value.clamp(0, 60),
-            "isha" => m.offsets.isha = value.clamp(0, 60),
-            _ => return false,
+        state.mosques.push(profile);
+        if state.settings.active_mosque.is_none() {
+            state.settings.active_mosque = Some(new_id);
         }
-        schedule_mosque_write(state, id);
-        true
-    } else {
-        false
+        return Ok(());
     }
-}
-
-/// N11: an edit landed — (re)start the write pause and remember the profile.
-/// Only the timing moves; `persist_mosque_edit` still decides named-vs-unnamed
-/// at flush time, so a draft whose name was typed and then emptied within one
-/// pause is never created.
-#[cfg(test)]
-pub(crate) fn schedule_mosque_write(state: &mut AppState, id: &str) {
-    state.mosque_debounce.borrow_mut().touch(Instant::now());
-    let mut pending = state.mosque_write_pending.borrow_mut();
-    if !pending.iter().any(|x| x == id) {
-        pending.push(id.to_string());
-    }
-}
-
-/// N11: write out every pending profile immediately — the explicit flush
-/// points (Done / profile switch / quit / remove). Ignores the pause window.
-pub(crate) fn flush_mosque_writes(state: &mut AppState) {
-    state.mosque_debounce.borrow_mut().cancel();
-    let ids: Vec<String> = state.mosque_write_pending.borrow_mut().drain(..).collect();
-    for id in ids {
-        persist_mosque_edit(state, &id);
-    }
-}
-
-/// N11: the tick's debounced flush — writes only once the pause elapsed.
-pub(crate) fn flush_mosque_writes_if_due(state: &mut AppState) {
-    if state
-        .mosque_debounce
-        .borrow_mut()
-        .take_if_due(Instant::now())
+    let Some(index) = state.mosques.iter().position(|profile| profile.id == id) else {
+        return Err(MosqueSaveError::NotFound);
+    };
+    let mut updated = state.mosques[index].clone();
+    updated.name = name.to_string();
+    updated.name_ar = name_ar.to_string();
+    updated.offsets.fajr = fajr;
+    updated.offsets.dhuhr = dhuhr;
+    updated.offsets.asr = asr;
+    updated.offsets.maghrib = maghrib;
+    updated.offsets.isha = isha;
     {
-        flush_mosque_writes(state);
+        let storage = state.storage.as_ref().expect("storage checked above");
+        // A failed write leaves the in-memory profile untouched.
+        storage
+            .save_mosque(&updated)
+            .map_err(|error| MosqueSaveError::Storage(error.to_string()))?;
     }
-}
-
-/// F4 (Sentinel delta): starting a new draft first discards any previous
-/// UNNAMED draft — Add never orphans an in-flight draft. Named profiles
-/// are untouched (they already persisted).
-#[cfg(test)]
-pub(crate) fn begin_mosque_draft(state: &mut AppState, current_editing: &str) -> String {
-    // N11: an edit on the profile we are leaving must not be lost to the
-    // write pause — flush before the switch.
-    flush_mosque_writes(state);
-    if !current_editing.is_empty() {
-        discard_unnamed_mosque(state, current_editing);
-    }
-    add_mosque_draft(state)
+    state.mosques[index] = updated;
+    Ok(())
 }
 
 /// F4 (Sentinel delta), defense in depth at load: unnamed rows an older

@@ -771,74 +771,15 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                         ui.set_mosque_editor_error(msg.into());
                         return;
                     }
-                    let fajr = fajr.clamp(0, 60) as i64;
-                    let dhuhr = dhuhr.clamp(0, 60) as i64;
-                    let asr = asr.clamp(0, 60) as i64;
-                    let maghrib = maghrib.clamp(0, 60) as i64;
-                    let isha = isha.clamp(0, 60) as i64;
-                    let Some(storage) = &s.storage else {
-                        let msg = s
-                            .i18n
-                            .tr("phase5-home-save-unavailable", None)
-                            .unwrap_or_else(|| "Saving is unavailable".to_string());
-                        ui.set_mosque_editor_error(msg.into());
-                        return;
-                    };
-                    let result = if id.is_empty() {
-                        let new_id = format!(
-                            "m{}.{}",
-                            now()
-                                .timestamp_nanos_opt()
-                                .unwrap_or_else(|| now().timestamp_millis()),
-                            s.mosques.len()
-                        );
-                        let mut profile = tawadu_core::mosques::MosqueProfile::new(new_id.clone());
-                        profile.name = name.clone();
-                        profile.name_ar = name_ar.trim().to_string();
-                        profile.offsets.fajr = fajr;
-                        profile.offsets.dhuhr = dhuhr;
-                        profile.offsets.asr = asr;
-                        profile.offsets.maghrib = maghrib;
-                        profile.offsets.isha = isha;
-                        // Persist first: a failed write must not leave a
-                        // phantom profile in memory. The first profile added
-                        // becomes the active one (there is nothing to reassign).
-                        match storage.save_mosque(&profile) {
-                            Ok(()) => {
-                                s.mosques.push(profile);
-                                if s.settings.active_mosque.is_none() {
-                                    s.settings.active_mosque = Some(new_id);
-                                }
-                                Ok(())
-                            }
-                            Err(error) => Err(error.to_string()),
-                        }
-                    } else {
-                        let Some(index) = s
-                            .mosques
-                            .iter()
-                            .position(|profile| profile.id == id.as_str())
-                        else {
-                            return;
-                        };
-                        let original = s.mosques[index].clone();
-                        s.mosques[index].name = name.clone();
-                        s.mosques[index].name_ar = name_ar.trim().to_string();
-                        s.mosques[index].offsets.fajr = fajr;
-                        s.mosques[index].offsets.dhuhr = dhuhr;
-                        s.mosques[index].offsets.asr = asr;
-                        s.mosques[index].offsets.maghrib = maghrib;
-                        s.mosques[index].offsets.isha = isha;
-                        // Roll the in-memory edit back if the write fails.
-                        match storage.save_mosque(&s.mosques[index]) {
-                            Ok(()) => Ok(()),
-                            Err(error) => {
-                                s.mosques[index] = original;
-                                Err(error.to_string())
-                            }
-                        }
-                    };
-                    match result {
+                    let name_ar = name_ar.trim().to_string();
+                    let offsets = [
+                        fajr.clamp(0, 60) as i64,
+                        dhuhr.clamp(0, 60) as i64,
+                        asr.clamp(0, 60) as i64,
+                        maghrib.clamp(0, 60) as i64,
+                        isha.clamp(0, 60) as i64,
+                    ];
+                    match save_mosque_editor(s, id.as_str(), &name, &name_ar, offsets) {
                         Ok(()) => {
                             ui.set_mosque_editor_open(false);
                             ui.set_mosque_editor_error(SharedString::new());
@@ -851,7 +792,15 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                             refresh_mosques_ui(&ui, s);
                             ui.set_status_message(s.status.clone().into());
                         }
-                        Err(error) => {
+                        Err(MosqueSaveError::NotFound) => {}
+                        Err(MosqueSaveError::Unavailable) => {
+                            let msg = s
+                                .i18n
+                                .tr("phase5-home-save-unavailable", None)
+                                .unwrap_or_else(|| "Saving is unavailable".to_string());
+                            ui.set_mosque_editor_error(msg.into());
+                        }
+                        Err(MosqueSaveError::Storage(error)) => {
                             let mut args = fluent::FluentArgs::new();
                             args.set("error", error);
                             let msg = s
@@ -951,12 +900,6 @@ pub(crate) fn wire(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                     refresh_mosques_ui(&ui, &s);
                     return;
                 }
-                // N11: a pending write for the profile being removed must not
-                // resurrect it later — drop it, then let the rest flush.
-                s.mosque_write_pending
-                    .borrow_mut()
-                    .retain(|x| x != id.as_str());
-                flush_mosque_writes(&mut s);
                 // Second click: remove. Active profile -> NO active mosque
                 // (honest fallback, never a silent reassignment).
                 if let Some(storage) = &s.storage {
@@ -1392,13 +1335,19 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             let Some(ui) = weak.upgrade() else {
                 return;
             };
-            let state = state_lock(&state);
-            // One preview at a time: clicking the active card stops it.
-            if ui.get_previewing_pack_id() == id {
-                if let Some(engine) = &state.engine {
-                    engine.stop();
-                }
-                ui.set_previewing_pack_id(SharedString::new());
+            let mut state = state_lock(&state);
+            // One preview at a time: clicking the active card stops it. Only a
+            // preview whose playback is still the live session counts — a
+            // stale card state cannot swallow the press.
+            let active_id = state
+                .playback
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(|session| session.id);
+            let pack_flag = PreviewFlag::Pack(id.to_string());
+            if preview_live_for(state.preview.borrow().as_ref(), active_id, &pack_flag) {
+                end_playback(&ui, &mut state);
                 return;
             }
             let (Some(engine), Some(library)) = (&state.engine, &state.library) else {
@@ -1427,13 +1376,17 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 .i18n
                 .tr_both("audio-preview", None)
                 .unwrap_or_else(|| ("Preview".to_string(), "معاينة".to_string()));
-            begin_playback(
+            let playback_id = begin_playback(
                 &state.playback,
                 &state.playback_id,
                 (label, label_ar),
                 &plan,
                 lib.packs(),
             );
+            *state.preview.borrow_mut() = Some(PreviewHandle {
+                playback_id,
+                flag: pack_flag,
+            });
             engine.play(PlayRequest {
                 plan: plan.clone(),
                 volume: state.settings.athan_volume,
@@ -1441,22 +1394,8 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 cache_dir: lib.cache_root().to_path_buf(),
             });
             ui.set_previewing_pack_id(id.clone());
-            // Auto-clear the Stop state when the preview's real probed
-            // length is known; unknown length → the user stops it (honest).
-            if let Some(ms) = preview_duration_ms(&plan, lib.packs()) {
-                let weak = weak.clone();
-                let id = id.to_string();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(ms + 300));
-                    let _ = slint::invoke_from_event_loop(move || {
-                        if let Some(ui) = weak.upgrade() {
-                            if ui.get_previewing_pack_id().as_str() == id {
-                                ui.set_previewing_pack_id(SharedString::new());
-                            }
-                        }
-                    });
-                });
-            }
+            // The shared playback generation ends the preview and the 1 s tick
+            // clears the card's Stop state when that generation is gone.
         });
     }
     {
@@ -1488,11 +1427,18 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                     // `changed()` below persists the cleanup.
                     let affected = forget_removed_pack(&mut state.settings.audio, id.as_str());
                     state.status = remove_status(&state.i18n, &name, affected);
-                    if ui.get_previewing_pack_id() == id {
-                        if let Some(engine) = &state.engine {
-                            engine.stop();
-                        }
-                        ui.set_previewing_pack_id(SharedString::new());
+                    let active_id = state
+                        .playback
+                        .lock()
+                        .unwrap()
+                        .as_ref()
+                        .map(|session| session.id);
+                    if preview_live_for(
+                        state.preview.borrow().as_ref(),
+                        active_id,
+                        &PreviewFlag::Pack(id.to_string()),
+                    ) {
+                        end_playback(&ui, &mut state);
                     }
                     state.changed();
                     apply_audio(&ui, &state);
@@ -1662,15 +1608,22 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         let state = Arc::clone(state);
         ui.on_sound_select_event(move |kind: SharedString| {
             if let Some(ui) = weak.upgrade() {
+                let mut s = state_lock(&state);
                 // Switching events stops a running preview — no stale audio
-                // labelled as a different event.
-                if ui.get_sound_previewing() {
-                    stop_playback(&ui, &state);
-                    ui.set_sound_previewing(false);
+                // labelled as a different event. Only a sound preview whose
+                // playback is still the live session is stopped; a stale flag
+                // must never cut off a newer scheduler playback.
+                let active_id = s
+                    .playback
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .map(|session| session.id);
+                if preview_live_for(s.preview.borrow().as_ref(), active_id, &PreviewFlag::Sound) {
+                    end_playback(&ui, &mut s);
                 }
-                let state = state_lock(&state);
-                *state.sound_event.borrow_mut() = kind.to_string();
-                apply_audio(&ui, &state);
+                *s.sound_event.borrow_mut() = kind.to_string();
+                apply_audio(&ui, &s);
             }
         });
     }
@@ -1681,7 +1634,24 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
             let Some(ui) = weak.upgrade() else {
                 return;
             };
-            let state = state_lock(&state);
+            let mut state = state_lock(&state);
+            // Pressing again while THIS event's preview is live stops it —
+            // the same toggle the pack cards have. A preview that already
+            // ended starts again instead of swallowing the press.
+            let active_id = state
+                .playback
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(|session| session.id);
+            if preview_live_for(
+                state.preview.borrow().as_ref(),
+                active_id,
+                &PreviewFlag::Sound,
+            ) {
+                end_playback(&ui, &mut state);
+                return;
+            }
             let (Some(engine), Some(library)) = (&state.engine, &state.library) else {
                 return;
             };
@@ -1698,13 +1668,17 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 .i18n
                 .tr_both("audio-preview", None)
                 .unwrap_or_else(|| ("Preview".to_string(), "معاينة".to_string()));
-            begin_playback(
+            let playback_id = begin_playback(
                 &state.playback,
                 &state.playback_id,
                 (label, label_ar),
                 &plan,
                 lib.packs(),
             );
+            *state.preview.borrow_mut() = Some(PreviewHandle {
+                playback_id,
+                flag: PreviewFlag::Sound,
+            });
             engine.play(PlayRequest {
                 plan: plan.clone(),
                 volume: state.settings.athan_volume,
@@ -1712,22 +1686,8 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
                 cache_dir: lib.cache_root().to_path_buf(),
             });
             ui.set_sound_previewing(true);
-            // Clear the Stop state when the probed length ends; unknown length
-            // → the user stops it (honest, same as the pack preview).
-            if let Some(ms) = preview_duration_ms(&plan, lib.packs()) {
-                let weak = weak.clone();
-                let expected = kind.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(ms + 300));
-                    let _ = slint::invoke_from_event_loop(move || {
-                        if let Some(ui) = weak.upgrade() {
-                            if ui.get_sound_event() == expected.as_str() {
-                                ui.set_sound_previewing(false);
-                            }
-                        }
-                    });
-                });
-            }
+            // The shared playback generation ends the preview and the 1 s tick
+            // clears the Stop state when that generation is gone.
         });
     }
     {
@@ -1736,7 +1696,6 @@ pub(crate) fn wire_audio(ui: &MainWindow, state: &Arc<Mutex<AppState>>) {
         ui.on_sound_stop(move || {
             if let Some(ui) = weak.upgrade() {
                 stop_playback(&ui, &state);
-                ui.set_sound_previewing(false);
             }
         });
     }

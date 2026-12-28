@@ -669,61 +669,150 @@ fn round_spread_minutes(secs: i64) -> Option<u32> {
     Some(minutes as u32)
 }
 
-/// Compose the explanation strip PER EVENT from the provenance (Sentinel
-/// F1): name only the events actually produced by the rule; attribute the
-/// rule only when the value is rule-SENSITIVE; state Undefined events
-/// honestly; never claim angle-failure for Moonsighting's seasonal
-/// substitution. Returns None when there is nothing to explain. Pure —
-/// the strip text is engine-bound, not template-bound (unit-tested).
+/// Which event an explanation sentence refers to. Language-free — the app
+/// looks the name up in its own locale (`Prayer::name_en` / `name_ar`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExplainEvent {
+    Fajr,
+    Isha,
+}
+
+impl ExplainEvent {
+    /// The prayer this event is about.
+    pub const fn prayer(self) -> Prayer {
+        match self {
+            ExplainEvent::Fajr => Prayer::Fajr,
+            ExplainEvent::Isha => Prayer::Isha,
+        }
+    }
+}
+
+/// Platform-free, copy-free facts for the "how these times are computed"
+/// strip. No city, no rule label, no prose: the app renders every fact
+/// through its Fluent catalog, so the honesty screen reads in the active
+/// language instead of English-only prose in the Arabic UI.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExplainFacts {
+    /// `Some` when sunrise AND sunset are undefined here today.
+    pub polar: Option<PolarState>,
+    /// Rule products the configured rule actually moves — name the rule.
+    pub named_rule_events: Vec<ExplainEvent>,
+    /// Rule products the rule never changes (polar-night Fajr fallback,
+    /// Moonsighting seasonal substitution) — never attributed to a rule.
+    pub plain_rule_events: Vec<ExplainEvent>,
+    /// Events the engine could not define today (honest `—` upstream).
+    pub undefined_events: Vec<ExplainEvent>,
+    /// Sunrise is sun-computed.
+    pub sunrise_sun: bool,
+    /// Sunset (Maghrib) is sun-computed.
+    pub maghrib_sun: bool,
+    /// The Moonsighting Committee method substitutes seasonal estimates
+    /// here — never framed as a twilight-angle failure.
+    pub moonsighting_substituted: bool,
+    /// Any event is a rule product (named or plain).
+    pub any_estimated: bool,
+}
+
+/// Derive the explanation strip's facts from the provenance (Sentinel F1).
+/// Pure and honest by construction: each event lands in the one bucket the
+/// engine's provenance puts it in — rule-sensitive rule product, rule-
+/// independent rule product, or undefined. No city, no rule label, no copy.
+pub fn explain_facts(prov: &Provenance, moonsighting_substituted: bool) -> ExplainFacts {
+    let events: [(ExplainEvent, TimeSource, bool); 2] = [
+        (ExplainEvent::Fajr, prov.fajr, prov.fajr_rule_sensitive),
+        (ExplainEvent::Isha, prov.isha, prov.isha_rule_sensitive),
+    ];
+    let rule_bucket = |sensitive: bool| -> Vec<ExplainEvent> {
+        events
+            .iter()
+            .filter(|(_, src, sens)| *src == TimeSource::Rule && *sens == sensitive)
+            .map(|(event, _, _)| *event)
+            .collect()
+    };
+    let named_rule_events = rule_bucket(true);
+    let plain_rule_events = rule_bucket(false);
+    let undefined_events = events
+        .iter()
+        .filter(|(_, src, _)| *src == TimeSource::Undefined)
+        .map(|(event, _, _)| *event)
+        .collect();
+    ExplainFacts {
+        polar: prov.polar,
+        any_estimated: !named_rule_events.is_empty() || !plain_rule_events.is_empty(),
+        named_rule_events,
+        plain_rule_events,
+        undefined_events,
+        sunrise_sun: prov.sunrise == TimeSource::Sun,
+        maghrib_sun: prov.maghrib == TimeSource::Sun,
+        moonsighting_substituted,
+    }
+}
+
+/// English reference renderer over [`explain_facts`].
+///
+/// NOT used by the shipped UI any more: the app composes the strip from
+/// [`ExplainFacts`] through the Fluent catalog (en + ar) so the honesty
+/// screen follows the active language. Kept as the English wording's test
+/// oracle and a back-compat helper; never wire it into user-facing copy
+/// again (that would put English prose in the Arabic UI).
+///
+/// Composes PER EVENT (Sentinel F1): names only the events the rule
+/// actually produced; attributes the rule only when the value is
+/// rule-SENSITIVE; states Undefined events honestly; never claims
+/// angle-failure for Moonsighting's seasonal substitution. Returns None
+/// when there is nothing to explain.
+#[doc(hidden)]
 pub fn explain_strip(
     city: &str,
     rule_label: &str,
     prov: &Provenance,
     moonsighting_substituted: bool,
 ) -> Option<(String, String)> {
-    let events: [(&str, TimeSource, bool); 2] = [
-        ("Fajr", prov.fajr, prov.fajr_rule_sensitive),
-        ("Isha", prov.isha, prov.isha_rule_sensitive),
-    ];
-    let named: Vec<&str> = events
-        .iter()
-        .filter(|(_, s, sens)| *s == TimeSource::Rule && *sens)
-        .map(|(n, _, _)| *n)
-        .collect();
-    let plain: Vec<&str> = events
-        .iter()
-        .filter(|(_, s, sens)| *s == TimeSource::Rule && !*sens)
-        .map(|(n, _, _)| *n)
-        .collect();
-    let undefined: Vec<&str> = events
-        .iter()
-        .filter(|(_, s, _)| *s == TimeSource::Undefined)
-        .map(|(n, _, _)| *n)
-        .collect();
-    let join = |names: &[&str]| names.join(" and ");
-    let mut sentences: Vec<String> = Vec::new();
-    if !named.is_empty() {
-        sentences.push(format!(
+    let facts = explain_facts(prov, moonsighting_substituted);
+    let join = |events: &[ExplainEvent]| {
+        events
+            .iter()
+            .map(|event| event.prayer().name_en())
+            .collect::<Vec<_>>()
+            .join(" and ")
+    };
+    let named_sentence = |events: &[ExplainEvent]| {
+        format!(
             "{} {} estimated using {rule_label}.",
-            join(&named),
-            if named.len() == 1 { "is" } else { "are" }
-        ));
-    }
-    if !plain.is_empty() {
-        sentences.push(format!(
+            join(events),
+            if events.len() == 1 { "is" } else { "are" }
+        )
+    };
+    let plain_sentence = |events: &[ExplainEvent]| {
+        format!(
             "{} {} estimated.",
-            join(&plain),
-            if plain.len() == 1 { "is" } else { "are" }
-        ));
-    }
-    if !undefined.is_empty() {
-        sentences.push(format!(
+            join(events),
+            if events.len() == 1 { "is" } else { "are" }
+        )
+    };
+    let undefined_sentence = |events: &[ExplainEvent]| {
+        format!(
             "{} {} no defined time.",
-            join(&undefined),
-            if undefined.len() == 1 { "has" } else { "have" }
-        ));
+            join(events),
+            if events.len() == 1 { "has" } else { "have" }
+        )
+    };
+    let mut sentences: Vec<String> = Vec::new();
+    let mut estimated: Vec<String> = Vec::new();
+    if !facts.named_rule_events.is_empty() {
+        let sentence = named_sentence(&facts.named_rule_events);
+        estimated.push(sentence.clone());
+        sentences.push(sentence);
     }
-    match prov.polar {
+    if !facts.plain_rule_events.is_empty() {
+        let sentence = plain_sentence(&facts.plain_rule_events);
+        estimated.push(sentence.clone());
+        sentences.push(sentence);
+    }
+    if !facts.undefined_events.is_empty() {
+        sentences.push(undefined_sentence(&facts.undefined_events));
+    }
+    match facts.polar {
         Some(PolarState::Day) => Some((
             format!("Midnight sun in {city}"),
             format!(
@@ -738,28 +827,25 @@ pub fn explain_strip(
                 sentences.join(" ")
             ),
         )),
-        None if !named.is_empty() || !plain.is_empty() => {
-            let body = if moonsighting_substituted {
+        None if facts.any_estimated => {
+            let body = if facts.moonsighting_substituted {
+                let mut events = facts.named_rule_events.clone();
+                events.extend(facts.plain_rule_events.iter().copied());
                 format!(
                     "At this latitude the Moonsighting Committee method substitutes seasonal estimates for {}.",
-                    join(&named.iter().chain(plain.iter()).copied().collect::<Vec<_>>())
+                    join(&events)
                 )
             } else {
                 // Event sentences keep their case — Fajr/Isha are proper
                 // nouns; only the fixed leading clause is sentence-case.
-                let mut b = format!(
+                let mut body = format!(
                     "The sun never reaches the twilight angle here today, so {}",
-                    sentences
-                        .iter()
-                        .filter(|s| s.contains("estimated"))
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(" ")
+                    estimated.join(" ")
                 );
-                if prov.sunrise == TimeSource::Sun && prov.maghrib == TimeSource::Sun {
-                    b.push_str(" Sunrise and sunset are sun-computed.");
+                if facts.sunrise_sun && facts.maghrib_sun {
+                    body.push_str(" Sunrise and sunset are sun-computed.");
                 }
-                b
+                body
             };
             Some(("Some times are estimated".to_string(), body))
         }
@@ -1227,6 +1313,71 @@ mod tests {
             &PrayerConfig::default(),
         );
         assert!(explain_strip("Riyadh", "Middle of the night", &prov, false).is_none());
+    }
+
+    // ---- ExplainFacts: the language-free facts the app composes from ----
+
+    #[test]
+    fn explain_facts_buckets_match_the_provenance() {
+        // Tromsø polar night: rule-INDEPENDENT Fajr fallback + Undefined Isha.
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 12, 21).unwrap(),
+            tromsco(),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, false);
+        assert_eq!(facts.polar, Some(PolarState::Night));
+        assert!(
+            facts.named_rule_events.is_empty(),
+            "the polar-night Fajr fallback is rule-independent"
+        );
+        assert_eq!(facts.plain_rule_events, vec![ExplainEvent::Fajr]);
+        assert_eq!(facts.undefined_events, vec![ExplainEvent::Isha]);
+        assert!(facts.any_estimated);
+        assert!(
+            !facts.sunrise_sun && !facts.maghrib_sun,
+            "polar night has no sun times"
+        );
+        assert!(!facts.moonsighting_substituted);
+
+        // Oslo midsummer: rule-SENSITIVE Fajr, sun-computed Isha (UmmAlQura interval).
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 6, 21).unwrap(),
+            Coordinates::new(59.9139, 10.7522),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, false);
+        assert_eq!(facts.polar, None);
+        assert_eq!(facts.named_rule_events, vec![ExplainEvent::Fajr]);
+        assert!(facts.plain_rule_events.is_empty());
+        assert!(facts.undefined_events.is_empty());
+        assert!(facts.sunrise_sun && facts.maghrib_sun);
+    }
+
+    #[test]
+    fn explain_facts_are_data_only_and_empty_for_a_normal_day() {
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 6, 21).unwrap(),
+            Coordinates::new(59.9139, 10.7522),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, true);
+        assert!(facts.moonsighting_substituted);
+        assert_eq!(ExplainEvent::Fajr.prayer(), Prayer::Fajr);
+        assert_eq!(ExplainEvent::Isha.prayer(), Prayer::Isha);
+
+        // Riyadh: nothing to explain in any locale.
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 6, 21).unwrap(),
+            Coordinates::new(24.7136, 46.6753),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, false);
+        assert!(facts.polar.is_none());
+        assert!(!facts.any_estimated);
+        assert!(facts.named_rule_events.is_empty());
+        assert!(facts.plain_rule_events.is_empty());
+        assert!(facts.undefined_events.is_empty());
     }
 
     #[test]

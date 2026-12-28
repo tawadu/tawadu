@@ -32,8 +32,7 @@ use tawadu_core::locations::{push_recent, timezone_list, validate_coordinates};
 use tawadu_core::mosques::effective_iqamah;
 use tawadu_core::notify::{self, NotificationKind};
 use tawadu_core::prayer::{
-    self, explain_strip, provenance, HighLatitudeRule, Madhab, Method, Prayer, PrayerTimes,
-    Rounding, TimeSource,
+    self, provenance, HighLatitudeRule, Madhab, Method, Prayer, PrayerTimes, Rounding, TimeSource,
 };
 use tawadu_core::scheduler::{self, EventKind, Timeline};
 use tawadu_core::settings::{
@@ -203,8 +202,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         status: String::new(),
         wake: None,
         debounce: std::cell::RefCell::new(SaveDebounce::new(Duration::from_millis(800))),
-        mosque_debounce: std::cell::RefCell::new(SaveDebounce::new(Duration::from_millis(800))),
-        mosque_write_pending: std::cell::RefCell::new(Vec::new()),
         library,
         engine,
         playback: Arc::new(Mutex::new(None)),
@@ -244,6 +241,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         mosques: initial_mosques,
         mosque_confirm: std::cell::RefCell::new(String::new()),
+        preview: std::cell::RefCell::new(None),
         ramadan_confirm: std::cell::RefCell::new(0),
         calendar: std::cell::RefCell::new(CalendarUi {
             anchor: Utc::now().date_naive(),
@@ -443,8 +441,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return;
         };
         let mut state = state_lock(&save_state);
-        // N11: deferred mosque writes ride the same tick.
-        flush_mosque_writes_if_due(&mut state);
         let due = state.debounce.borrow_mut().take_if_due(Instant::now());
         if due {
             state.save();
@@ -495,6 +491,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // The playback bar and the tray Stop item mirror the shared session;
         // the tick also clears the bar when the plan's probed length ends.
         let playback = guard.playback.lock().unwrap().clone();
+        // A preview's Stop state lives exactly as long as the playback
+        // generation that started it: clear it once that session ended or a
+        // newer playback (scheduler or another preview) took over. No preview
+        // thread races the flag any more.
+        let active_playback_id = playback.as_ref().map(|session| session.id);
+        let stale_preview = stale_preview_flag(guard.preview.borrow().as_ref(), active_playback_id);
+        if let Some(flag) = stale_preview {
+            *guard.preview.borrow_mut() = None;
+            match flag {
+                PreviewFlag::Pack(_) => ui.set_previewing_pack_id(SharedString::new()),
+                PreviewFlag::Sound => ui.set_sound_previewing(false),
+            }
+        }
         let playing = playback.is_some();
         if ui.get_playback_visible() != playing {
             ui.set_playback_visible(playing);

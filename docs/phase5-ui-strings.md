@@ -40,6 +40,12 @@
 > added — 343 → **370** keys per locale (§10). The manual-coordinates errors now
 > reuse the catalog rows that already existed; `phase5-city-manual-error-both`
 > gained four distinct bound placeholders.
+>
+> **Explain-strip pass:** the honesty strip no longer composes English prose in
+> `tawadu-core`. `prayer::explain_facts` returns language-free `ExplainFacts`
+> (per-event buckets) and the app composes the strip through the catalog; the
+> English `explain_strip` remains a test oracle only. 1 key added
+> (`phase5-highlat-events-pair`, §4.3) — 370 → **371** keys per locale (§10).
 
 ---
 
@@ -224,6 +230,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-highlat-strip-rule-estimated` | { $events } {is\|are} estimated using { $rule }. | يُقدَّر { $events } باستخدام { $rule }. | `{ $events }` precomposed run (§8); `{is\|are}` resolved in Rust |
 | `phase5-highlat-strip-plain-estimated` | { $events } {is\|are} estimated. | يُقدَّر { $events }. | rule-INDEPENDENT estimated — never names a rule |
 | `phase5-highlat-strip-undefined` | { $events } {has\|have} no defined time. | { $events }: لا وقت محدد. | per-event honest Undefined |
+| `phase5-highlat-events-pair` | { $a } and { $b } | { $a } و{ $b } | joins two event names inside the strip sentences; only Fajr+Isha can pair — the AR cell attaches the conjunction so the pair reads as one phrase |
 | `phase5-highlat-moonsighting-substitution` | At this latitude the Moonsighting Committee method substitutes seasonal estimates for { $events }. | عند خط العرض هذا، تُقدَّر { $events } تقديراً موسمياً بطريقة لجنة رؤية الهلال. | never claims angle-failure |
 | `phase5-highlat-sun-never-reaches` | The sun never reaches the twilight angle here today, so { $estimated } | الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا { $estimated } | `{ $estimated }` = composed event sentences |
 | `phase5-highlat-sun-computed` | Sunrise and sunset are sun-computed. | الشروق والغروب محسوبان من الشمس. | appended only when both are Sun |
@@ -589,7 +596,7 @@ changes — the label stays.
 |---|---|
 | 4.1 City search & selection | 34 |
 | 4.2 Mosque profiles | 32 |
-| 4.3 High-latitude honesty | 33 |
+| 4.3 High-latitude honesty | 34 |
 | 4.4 Calendar & Ramadan mode | 33 |
 | 4.5 Shared actions & errors | 6 |
 | 4.6 Notification titles | 10 |
@@ -597,11 +604,11 @@ changes — the label stays.
 | 4.8 Settings chrome | 46 |
 | 4.9 Status messages and startup warnings | 11 |
 | 4.10 Tray and compact dates | 25 |
-| **Total** | **235** |
+| **Total** | **236** |
 
-235 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
+236 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
 row is excluded) plus the audio, athkar and credits tables. **The current total
-is generated, not stated here:** 370 keys per locale / 740 in
+is generated, not stated here:** 371 keys per locale / 742 in
 `locales/manifest.json` at v0.2.0 (the manifest's `counts` block is the only
 place the number should come from — see `scripts/gen_locales.py`). Phase 6.5
 added the new mosque/reminder/settings strings (mosque intro, migration card,
@@ -612,6 +619,14 @@ and `phase5-mosque-not-found` (§4.2), and gave
 `phase5-city-manual-error-both` distinct latitude/longitude placeholders so
 each bound renders its own range. `tray-*` and `phase5-quiet-*` generate into
 `common.ftl`, `phase5-date-*` into `calendar.ftl`.
+
+The explain-strip pass moved the honesty strip off hardcoded English:
+`tawadu-core::prayer::explain_facts` now yields language-free `ExplainFacts`
+(per-event buckets), and `crates/tawadu-app/src/home.rs` composes the strip
+through the catalog. One key added — `phase5-highlat-events-pair` (§4.3),
+which joins the only possible pair (Fajr + Isha) with the AR conjunction
+attached — so 370 → **371** keys per locale. The English
+`explain_strip` stays as a test oracle only.
 
 **AR-run coverage (N6).** 18 of the 111 pre-N6 catalog values are rendered in
 Arabic in the shipped app — the EN-primary-until-Phase-6 convention. Prism §5.2
@@ -651,6 +666,7 @@ feature — never a dependency of the bundled path.
 | `phase5-city-use-location-privacy` | Proposal said "No network"; this says "nothing leaves this device", which is true even if assisted GPS is used. Confirm the wording. |
 | `phase5-highlat-strip-rule-estimated` / `-plain-estimated` | New N6 keys. The `{is\|are}` / `{has\|have}` copula is composed in Rust; confirm the Arabic verbal forms (يُقدَّر …) read naturally for one and for two events. |
 | `phase5-highlat-strip-undefined` | `{ $events }: لا وقت محدد.` — a colon construction, chosen to avoid dual/plural copula agreement; confirm it reads as a complete sentence. |
+| `phase5-highlat-events-pair` | New: the AR cell attaches its conjunction (`{$a} و{$b}`) so the Fajr+Isha pair reads as one phrase — confirm «الفجر والعشاء» inside the strip sentences. |
 | `phase5-highlat-moonsighting-substitution` | New N6 key; the Arabic re-orders the sentence (تقدير موسمي بطريقة لجنة رؤية الهلال). Confirm the meaning survives. |
 | `phase5-highlat-sun-never-reaches` / `-sun-computed` | New N6 keys; the trailing `{ $estimated }` is a composed run, so the Arabic connector "لذا" must agree with whatever follows. Confirm. |
 | `phase5-notify-suhur` / `-iftar` | New N6 keys; "تذكير بالسحور · …" / "تذكير بالإفطار · …" — confirm the · separator and the base-title hand-off. |

@@ -42,11 +42,6 @@ impl SaveDebounce {
         self.pending_since = Some(now);
     }
 
-    /// An immediate save (حفظ) supersedes any pending debounce.
-    pub(crate) fn cancel(&mut self) {
-        self.pending_since = None;
-    }
-
     /// True while a debounced write is waiting for its window to elapse.
     pub(crate) fn is_pending(&self) -> bool {
         self.pending_since.is_some()
@@ -152,13 +147,11 @@ pub(crate) struct AppState {
     pub(crate) mosques: Vec<tawadu_core::mosques::MosqueProfile>,
     /// Two-step remove confirm: the id awaiting confirmation ("" = none).
     pub(crate) mosque_confirm: std::cell::RefCell<String>,
-    /// N11: deferred mosque writes. The in-memory edit is immediate; the
-    /// SQLite write waits for a pause (800 ms, drained on the 200 ms tick) or
-    /// an explicit flush, so typing does not commit a transaction per
-    /// keystroke. The write DECISION still lives in `persist_mosque_edit`, so
-    /// the F4 invariants hold whenever the flush happens.
-    pub(crate) mosque_debounce: std::cell::RefCell<SaveDebounce>,
-    pub(crate) mosque_write_pending: std::cell::RefCell<Vec<String>>,
+    /// The preview flag (pack card / sound page Stop state) and the playback
+    /// generation that started it. The 1 s tick clears the flag only when
+    /// that generation ended or was superseded, so an older preview can never
+    /// clear a newer one's state.
+    pub(crate) preview: std::cell::RefCell<Option<PreviewHandle>>,
     /// N7: 0 = no confirm card, 1 = turn-on confirm, 2 = turn-off confirm.
     /// The mode is applied only after the user confirms (Prism §6.2).
     pub(crate) ramadan_confirm: std::cell::RefCell<u8>,
@@ -233,9 +226,6 @@ impl AppState {
     /// Flush a pending debounced save immediately (quit / hide / exit), so
     /// the trailing write survives an abrupt exit mid-debounce.
     pub(crate) fn flush_save(&mut self) {
-        // N11: a pending mosque write is flushed unconditionally here — this
-        // is the quit/hide path, so the pause must not gate it.
-        flush_mosque_writes(self);
         if self.debounce.borrow_mut().flush() {
             self.save();
         }

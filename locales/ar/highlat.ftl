@@ -35,6 +35,7 @@ phase5-highlat-strip-title-estimated = بعض الأوقات مُقدَّرة
 phase5-highlat-strip-rule-estimated = يُقدَّر {$events} باستخدام {$rule}.
 phase5-highlat-strip-plain-estimated = يُقدَّر {$events}.
 phase5-highlat-strip-undefined = {$events}: لا وقت محدد.
+phase5-highlat-events-pair = {$a} و{$b}
 phase5-highlat-moonsighting-substitution = عند خط العرض هذا، تُقدَّر {$events} تقديراً موسمياً بطريقة لجنة رؤية الهلال.
 phase5-highlat-sun-never-reaches = الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا {$estimated}
 phase5-highlat-sun-computed = الشروق والغروب محسوبان من الشمس.

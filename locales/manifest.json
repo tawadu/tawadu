@@ -9,13 +9,13 @@
     "phase5-ramadan-restore-theme": "superseded by phase5-ramadan-confirm-off-body (N7)"
   },
   "counts": {
-    "total": 740,
+    "total": 742,
     "en": {
       "common": 59,
       "audio": 67,
       "athkar": 55,
       "city": 35,
-      "highlat": 33,
+      "highlat": 34,
       "mosque": 33,
       "calendar": 63,
       "credits": 13,
@@ -26,7 +26,7 @@
       "audio": 67,
       "athkar": 55,
       "city": 35,
-      "highlat": 33,
+      "highlat": 34,
       "mosque": 33,
       "calendar": 63,
       "credits": 13,
@@ -244,6 +244,7 @@
     "phase5-error-generic-title",
     "phase5-highlat-change-rule",
     "phase5-highlat-estimated",
+    "phase5-highlat-events-pair",
     "phase5-highlat-explain-body-day",
     "phase5-highlat-explain-body-night",
     "phase5-highlat-explain-title-day",
