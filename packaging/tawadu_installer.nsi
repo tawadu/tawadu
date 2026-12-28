@@ -76,7 +76,13 @@ Section "Install Tawadu" SecMain
   File "..\assets\cities.db"
 
   ; Licences + MIT license for the About/legal page.
-  File /r "..\assets\licenses"
+  ; NOTE: plain `File /r "..\assets\licenses"` makes NSIS recurse from
+  ; `..\assets` and pick up every subdirectory named `licenses` at any depth
+  ; (it also swept assets\voices\starter-*\licenses\ into the installer).
+  ; The licences folder is flat, so copy its files explicitly instead.
+  SetOutPath "$INSTDIR\licenses"
+  File "..\assets\licenses\*.*"
+  SetOutPath "$INSTDIR"
   File "..\LICENSE"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
