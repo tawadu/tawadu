@@ -39,3 +39,16 @@ $RECYCLE.BIN/
 dist/
 build/
 *.exe
+
+# --- Debug session artefacts (scratch logs, gate captures) ---
+scratch/
+
+# --- Python bytecode (scripts/ harnesses) ---
+__pycache__/
+*.pyc
+
+# --- Internal build outputs / session residue ---
+/artifacts/
+*.log
+*.bak
+*.tmp

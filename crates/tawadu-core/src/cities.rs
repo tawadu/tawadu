@@ -136,10 +136,18 @@ impl CityDb {
         } else {
             // Indexed range scans: [q, q + max-char) is the prefix range.
             let upper = format!("{q}\u{10FFFF}");
+            // ORDER BY population before the LIMIT: an unordered LIMIT takes
+            // whichever rows the index yields first (alphabetical), so a broad
+            // query could drop the world's largest cities from the candidate
+            // set before the final population sort ever saw them.
             for sql in [
-                "SELECT geonameid FROM cities WHERE name_norm >= ?1 AND name_norm < ?2 LIMIT 400",
-                "SELECT geonameid FROM cities WHERE ascii_norm >= ?1 AND ascii_norm < ?2 LIMIT 400",
-                "SELECT geonameid FROM aliases WHERE alias_norm >= ?1 AND alias_norm < ?2 LIMIT 400",
+                "SELECT geonameid FROM cities WHERE name_norm >= ?1 AND name_norm < ?2 \
+                 ORDER BY population DESC LIMIT 400",
+                "SELECT geonameid FROM cities WHERE ascii_norm >= ?1 AND ascii_norm < ?2 \
+                 ORDER BY population DESC LIMIT 400",
+                "SELECT a.geonameid FROM aliases a JOIN cities c ON c.geonameid = a.geonameid \
+                 WHERE a.alias_norm >= ?1 AND a.alias_norm < ?2 \
+                 ORDER BY c.population DESC LIMIT 400",
             ] {
                 let mut stmt = self.conn.prepare(sql)?;
                 let rows = stmt.query_map(params![q, upper], |r| r.get::<_, u32>(0))?;
@@ -158,9 +166,13 @@ impl CityDb {
             // normalized name genuinely contains one, which is none.
             let like = format!("%{}%", like_literal(&q));
             for sql in [
-                "SELECT geonameid FROM cities WHERE name_norm LIKE ?1 ESCAPE '\\' LIMIT 400",
-                "SELECT geonameid FROM cities WHERE ascii_norm LIKE ?1 ESCAPE '\\' LIMIT 400",
-                "SELECT geonameid FROM aliases WHERE alias_norm LIKE ?1 ESCAPE '\\' LIMIT 400",
+                "SELECT geonameid FROM cities WHERE name_norm LIKE ?1 ESCAPE '\\' \
+                 ORDER BY population DESC LIMIT 400",
+                "SELECT geonameid FROM cities WHERE ascii_norm LIKE ?1 ESCAPE '\\' \
+                 ORDER BY population DESC LIMIT 400",
+                "SELECT a.geonameid FROM aliases a JOIN cities c ON c.geonameid = a.geonameid \
+                 WHERE a.alias_norm LIKE ?1 ESCAPE '\\' \
+                 ORDER BY c.population DESC LIMIT 400",
             ] {
                 let mut stmt = self.conn.prepare(sql)?;
                 let rows = stmt.query_map(params![like], |r| r.get::<_, u32>(0))?;
@@ -380,6 +392,19 @@ mod tests {
         ids.sort_unstable();
         ids.dedup();
         assert_eq!(ids.len(), hits.len(), "no duplicate hits");
+    }
+
+    #[test]
+    fn broad_query_keeps_the_largest_matches() {
+        // Regression: the prefix/LIKE scans had LIMIT 400 with no ORDER BY, so
+        // a broad query kept an arbitrary alphabetical slice and the final
+        // population sort could never see the world's largest cities.
+        let hits = db().search("s", 50).unwrap();
+        assert!(
+            hits.iter().any(|h| h.name == "Shanghai"),
+            "Shanghai must survive the candidate LIMIT for query 's'"
+        );
+        assert!(hits.iter().any(|h| h.name == "Seoul"));
     }
 
     #[test]

@@ -1,13 +1,13 @@
 # City database sources — licence-auditable candidate ledger
 
-> Phase 5 prep (Scout). **No city data is committed.** This document is the
-> candidate list Atlas accepts and Sentinel audits before any asset lands in
+> Phase 5 prep. **No city data is committed.** This document is the
+> candidate list that is reviewed before any asset lands in
 > `assets/`. It mirrors the accepted `docs/audio-sources.md` format: candidate
 > table, live-verified licence, exact attribution text, live-byte SHA-256
 > provenance, per-candidate verdict.
 >
 > Rule from `docs/attribution.md`: **no licence entry → do not bundle.**
-> Rule from `PIPELINE.md`: **the implementation PR must re-verify this ledger
+> Standing rule: **the implementation PR must re-verify this ledger
 > against fresh LIVE bytes** (a size-match is not a content-match). The
 > Phase-3 lesson applies verbatim.
 
@@ -329,11 +329,11 @@ set.
 
 ---
 
-## 5. Search + offline constraints (inputs for Forge/Prism, not decisions)
+## 5. Search + offline constraints (inputs for implementation, not decisions)
 
 ### 5.1 Offline-first / no-telemetry
 
-- `PIPELINE.md` conventions: *"Offline-first; no telemetry."*
+- Standing rule: *"Offline-first; no telemetry."*
 - `crates/tawadu-core/src/locations.rs:1-4` already states the intent:
   *"Offline-first: a bundled city database is the default. Network lookups are
   a later, optional enhancement and must degrade silently."*
@@ -368,7 +368,7 @@ deliberate:
   the UI thread at startup is not. Measure both, per Phase 6 task 4.
 - If the size must come down further, the levers are: drop `admin1` (1.5 MB),
   store coordinates as scaled integers, or ship a binary format. These are
-  Forge's call, not Scout's — flagged here because the honest number is
+  decisions for implementation, not for this ledger — flagged here because the honest number is
   12–17 MB, not "a few MB".
 
 ### 5.3 Search approach (notes, not decisions)
@@ -380,7 +380,7 @@ deliberate:
   `ة` → `ه` (or the reverse) for *search only* — never for display. The app's
   current Arabic names carry full diacritics (`مكة المكرمة`,
   `المدينة المنورة`), so a user typing `مكة` must still match. This is the
-  same class of problem Quill solved for UI strings; the search index needs
+  same class of problem as the UI strings; the search index needs
   its own normalization pass.
 - **Duplicate names are real** (8,131 `(name, country)` groups, §1.4). Search
   must either (a) rank by population and show the top N with country labels,
@@ -470,7 +470,7 @@ output is `None`, and the UI must say so. The rule selector and the honest
 
 ---
 
-## 8. Binding conditions on the implementation PR (Atlas/Sentinel)
+## 8. Binding conditions on the implementation PR (review)
 
 1. **Re-verify against fresh LIVE bytes** before any asset commit: download
    `cities1000.zip` again, compare SHA-256 to the current pin
@@ -501,11 +501,12 @@ output is `None`, and the UI must say so. The rule selector and the honest
 
 ---
 
-## 9. Open questions for Atlas
+## 9. Open questions
 
 1. **Derived DB format:** SQLite (already a dependency, `storage.rs`) vs a
    purpose-built binary/TSV. SQLite is the path of least resistance and gives
-   indexing for free; a binary format is smaller and faster. Atlas's call.
+   indexing for free; a binary format is smaller and faster. A decision for
+   implementation.
 2. **Bundle the raw zip or only the derived DB?** Recommendation: derived only
    (§8.3), raw reproducible from URL + hash. Confirm.
 3. **Arabic-name policy:** curated table for shipped cities (recommended) vs
@@ -546,11 +547,11 @@ output is `None`, and the UI must say so. The rule selector and the honest
 
 ---
 
-## 10. Atlas acceptance + decisions (2026-11-20 00:1x AST, post-power-outage recovery)
+## 10. Acceptance + decisions (2026-11-20 00:1x AST, post-power-outage recovery)
 
-**ACCEPTED.** Ledger recovered from Scout's worktree after the session died in the
-power outage (file complete: 538 lines, Sources intact); committed to main by Atlas.
-Scout's worktree copy removed to avoid divergence. Answers to §9 (binding for Forge):
+**ACCEPTED.** Ledger recovered from the worktree after the session died in the
+power outage (file complete: 538 lines, Sources intact); committed to main.
+The worktree copy was removed to avoid divergence. Answers to §9 (binding for implementation):
 
 1. **Derived DB format = SQLite.** Already a dependency (storage.rs), indexing for
    free, 17.3 MB measured is inside the 120 MB memory budget. Index build must run
@@ -574,5 +575,5 @@ Scout's worktree copy removed to avoid divergence. Answers to §9 (binding for F
 
 Binding conditions §8.1–8.8 carry into the implementation PR verbatim (live-byte
 re-verify before asset commit; licence entry first; 19-column order; duplicate-name
-disambiguation never silent; offline-first; None honesty). Sentinel licence audit
+disambiguation never silent; offline-first; None honesty). Licence audit
 dispatched on this ledger before any asset lands.

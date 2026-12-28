@@ -2,7 +2,7 @@
 
 > **Phase 5 prep (accuracy & coverage).** Copy contract for city search, mosque
 > profiles, high-latitude honesty, calendar views and Ramadan mode. **No code and
-> no UI changes** — Forge builds from it, Phase 6 turns it into Fluent catalogs.
+> no UI changes** — the app builds from it; Phase 6 turns it into Fluent catalogs.
 >
 > Conventions inherited verbatim from [`docs/audio-ui-strings.md`](audio-ui-strings.md)
 > §2 and [`docs/athkar-ui-strings.md`](athkar-ui-strings.md) §2: bilingual table,
@@ -10,16 +10,16 @@
 > runs, no fabricated values, calm فصحى, no religious overclaiming.
 >
 > Sources: [`docs/ROADMAP.md`](ROADMAP.md) Phase 5 ·
-> [`docs/phase5-city-sources.md`](phase5-city-sources.md) (Scout's ledger +
-> Atlas decisions §10) · [`docs/phase5-ui-proposal.md`](phase5-ui-proposal.md)
-> (Prism's design contract) · [`docs/architecture.md`](architecture.md) ·
+> [`docs/phase5-city-sources.md`](phase5-city-sources.md) (licence ledger +
+> audit §10) · [`docs/archive/phase5-ui-proposal.md`](archive/phase5-ui-proposal.md)
+> (archived design contract) · [`docs/architecture.md`](architecture.md) ·
 > `crates/tawadu-core/src/prayer.rs` · `adhan` 0.2 `calculation.rs`.
 >
-> Status: **ACCEPTED by Atlas 2026-11-20 01:2x AST** (112 keys verified; F1 one-word
-> Arabic fix applied by Atlas — variance `[one]` دقيقة واحدة; §12 native flags carried).
+> Status: **ACCEPTED 2026-11-20** (112 keys verified; F1 one-word
+> Arabic fix — variance `[one]` دقيقة واحدة; §12 native flags carried).
 >
-> **N7 adjudication: 2026-11-20 (user decision, subagent panel 2-1 → escalated).**
-> Ramadan mode now **suggests then confirms** (Prism §6.2): the banner and the
+> **N7 adjudication: 2026-11-20 (user decision).**
+> Ramadan mode now **suggests then confirms**: the banner and the
 > APPEARANCE toggle only raise a confirm card, and the three effects apply
 > together on confirm. `phase5-ramadan-mode-desc` is rendered for the first time
 > (confirm card + APPEARANCE row while active). The APPEARANCE row shows only
@@ -30,10 +30,31 @@
 > **N6 catalog pass: 2026-11-20** — 14 keys added (deviation-4 / F1 / F2 per-event
 > strip sentences, notification prefixes, timezone-picker placeholder, status and
 > bound lines) and the two polar explain bodies re-pointed at the composed
-> per-event sentences. Total 112 → **126**. Source: Sentinel N6 (PR #5 verdict
-> comment 7034283246) + `crates/tawadu-core/src/prayer.rs::explain_strip` and
+> per-event sentences. Total 112 → **126**. Source: N6 review (PR #5) +
+> `crates/tawadu-core/src/prayer.rs::explain_strip` and
 > `crates/tawadu-app/src/main.rs` **as shipped**. AR coverage gap (18/111 values
 > rendered) recorded in §10; new AR wording flagged for native review in §12.
+>
+> **App-shell pass:** tray tooltip/menu strings and compact weekday/month names
+> (§4.10), `phase5-quiet-invalid` (§4.9) and `phase5-mosque-not-found` (§4.2)
+> added — 343 → **370** keys per locale (§10). The manual-coordinates errors now
+> reuse the catalog rows that already existed; `phase5-city-manual-error-both`
+> gained four distinct bound placeholders.
+>
+> **Explain-strip pass:** the honesty strip no longer composes English prose in
+> `tawadu-core`. `prayer::explain_facts` returns language-free `ExplainFacts`
+> (per-event buckets) and the app composes the strip through the catalog; the
+> English `explain_strip` remains a test oracle only. 1 key added
+> (`phase5-highlat-events-pair`, §4.3) — 370 → **371** keys per locale (§10).
+>
+> **Review fixes:** `phase5-quiet-from` / `phase5-quiet-to` (§4.9) label the two
+> quiet-hours fields distinctly — 371 → **373** keys per locale (§10).
+>
+> **Qibla pass:** the Home header gains a quiet Qibla fact — bearing to the Kaaba
+> in whole degrees (`244°`) plus a localized 8-point cardinal word. 10 keys added
+> (§4.7): the label, one value template and eight direction words — 373 → **383**
+> keys per locale (§10). `tawadu-core::qibla` exposes a language-free `Cardinal`
+> enum (`cardinal_of`) and the app composes the line through the catalog.
 
 ---
 
@@ -52,8 +73,8 @@
 
 **Out of scope**
 
-- the city database itself and its schema (Scout's ledger);
-- the GPS platform layer and the polar-window engine (Forge's side);
+- the city database itself and its schema (see the city-source ledger);
+- the GPS platform layer and the polar-window engine;
 - prayer-time calculation internals (`tawadu-core` stays UI-free);
 - Fluent catalog files (Phase 6).
 
@@ -141,6 +162,7 @@ tokens arrive as `{ $… }` placeholders.
 | `phase5-city-manual-error-lon` | Longitude must be between { $min } and { $max }. | يجب أن يكون خط الطول بين { $min } و { $max }. | |
 | `phase5-city-manual-error-timezone` | Choose a timezone. | اختر المنطقة الزمنية. | |
 | `phase5-city-selected-message` | Location set to { $name }. | تم تعيين الموقع: { $name }. | current-location confirmation |
+| `phase5-city-coords-filled` | Coordinates filled in — choose a timezone, then apply. | تم إدخال الإحداثيات — اختر المنطقة الزمنية ثم طبّق. | after GPS confirm, manual-form prefill |
 | `phase5-city-attribution-label` | City data: | بيانات المدن: | label only |
 | `phase5-city-attribution-credit` | { $credit } | { $credit } | pass-through from `assets/licenses/geonames-cities1000-cc-by-4.0.txt` |
 | `phase5-city-tz-search-placeholder` | Search IANA timezones | ابحث عن منطقة زمنية | timezone-picker search box; the AR cell avoids the Latin acronym (rule 1) |
@@ -150,16 +172,23 @@ tokens arrive as `{ $… }` placeholders.
 | Key | English | Arabic | Notes |
 |---|---|---|---|
 | `phase5-mosque-heading` | Mosques | المساجد | band title |
-| `phase5-mosque-add` | Add mosque | إضافة مسجد | ghost row |
+| `phase5-mosque-intro` | Iqamah is when prayer begins. Set it for the place you pray at. | الإقامة هي بدء الصلاة. اضبطها للمكان الذي تصلي فيه. | Mosques section helper (Phase 6.5 §5.1) |
+| `phase5-mosque-add` | Add mosque | إضافة مسجد | ghost row; always visible with zero or more profiles |
+| `phase5-mosque-default` | Use as default mosque | استخدم كافتراضي | legacy-iqamah migration action; also the explicit per-row activation action |
+| `phase5-mosque-migrate-title` | Iqamah times without a mosque | أوقات إقامة بدون مسجد | migration card title |
+| `phase5-mosque-migrate-body` | You have iqamah times saved, but no mosque yet. Use them as your default mosque, or add the place you pray at. | لديك أوقات إقامة محفوظة، لكن لا يوجد مسجد بعد. استخدمها كمسجدك الافتراضي، أو أضف المكان الذي تصلي فيه. | migration card body |
+| `phase5-mosque-legacy-label` | Default iqamah (saved before mosques) | إقامة افتراضية (محفوظة قبل المساجد) | reminders helper when the legacy offsets are what's in use |
 | `phase5-mosque-name` | Mosque name | اسم المسجد | required |
 | `phase5-mosque-name-ar` | Arabic name (optional) | الاسم بالعربية (اختياري) | separate field, separate run |
 | `phase5-mosque-name-required` | Enter a name to save. | أدخل اسماً للحفظ. | inline hint, never "Mosque 2" |
 | `phase5-mosque-offsets-heading` | Iqamah offsets (minutes after the athan) | فروق الإقامة (بالدقائق بعد الأذان) | |
+| `phase5-mosque-offset-zero` | 0 = no separate iqamah | 0 = بدون إقامة منفصلة | caption under the heading |
 | `phase5-mosque-offset-fajr` | Fajr | الفجر | |
 | `phase5-mosque-offset-dhuhr` | Dhuhr | الظهر | |
 | `phase5-mosque-offset-asr` | Asr | العصر | |
 | `phase5-mosque-offset-maghrib` | Maghrib | المغرب | |
 | `phase5-mosque-offset-isha` | Isha | العشاء | |
+| `phase5-mosque-offset-summary` | { $prayer }: { $amount } after adhan | { $prayer }: { $amount } بعد الأذان | readable mosque summary; `{ $amount }` is the rendered `phase5-mosque-minutes-unit` plural |
 | `phase5-mosque-minutes-unit` | see plural below | see plural below | "{ $n } min" |
 | `phase5-mosque-no-offsets` | No offsets set | لم تُضبط فروق الإقامة | all-zero summary |
 | `phase5-mosque-active-badge` | Active | مُفعّل | badge on the active row |
@@ -169,10 +198,11 @@ tokens arrive as `{ $… }` placeholders.
 | `phase5-mosque-remove-title` | Remove this mosque? | إزالة هذا المسجد؟ | |
 | `phase5-mosque-remove-body` | “{ $name }” will be removed. The app will use no active mosque. | سيُزال «{ $name }». لن يستخدم التطبيق مسجداً مفعّلاً. | never a silent reassignment |
 | `phase5-mosque-remove-active-note` | This is the active mosque. | هذا هو المسجد المفعّل. | |
-| `phase5-mosque-done` | Done | إتمام | collapses the editor |
+| `phase5-mosque-done` | Done | تم | collapses the editor; native review 2026-11-29: "إتمام" risked reading as completion of worship in this religious context — "تم" is the standard UI Done |
 | `phase5-mosque-home-caption` | { $name } · { $offsets } | { $name } · { $offsets } | home NEXT IQAMAH caption; both values are precomposed runs |
 | `phase5-mosque-home-empty` | Set your mosque's iqamah offsets | اضبط فروق إقامة مسجدك | evolves the current honest empty state |
 | `phase5-mosque-removed-status` | Mosque removed — no active mosque. | أُزيل المسجد — لا يوجد مسجد مفعّل. | status line after removing the active profile; never a silent reassignment |
+| `phase5-mosque-not-found` | Mosque not found. Close the dialog and try again. | لم يُعثر على ملف المسجد. أغلق النافذة وحاول مرة أخرى. | mosque editor open failure (the id is no longer in the profile list) |
 
 ### 4.3 High-latitude honesty
 
@@ -186,9 +216,9 @@ only when the sun never reaches the twilight angle.
 | `phase5-highlat-rule-middle` | Middle of the night | منتصف الليل | `MiddleOfTheNight` |
 | `phase5-highlat-rule-seventh` | Seventh of the night | سُبع الليل | `SeventhOfTheNight` |
 | `phase5-highlat-rule-angle` | Twilight angle | زاوية الشفق | `TwilightAngle` |
-| `phase5-highlat-rule-middle-desc` | Sets Fajr half the night before sunrise and Isha half the night after sunset, when the sun never reaches the twilight angle. | يقدّر الفجر قبل الشروق بنصف الليل، والعشاء بعد الغروب بنصف الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/2 |
-| `phase5-highlat-rule-seventh-desc` | Sets Fajr one seventh of the night before sunrise and Isha one seventh of the night after sunset, when the sun never reaches the twilight angle. | يقدّر الفجر قبل الشروق بسُبع الليل، والعشاء بعد الغروب بسُبع الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/7 |
-| `phase5-highlat-rule-angle-desc` | Places Fajr and Isha at a fraction of the night set by the method's twilight angles, when the sun never reaches those angles. | يضع الفجر والعشاء عند جزء من الليل تحدده زوايا الشفق للطريقة المختارة، عندما لا تصل الشمس إلى تلك الزوايا. | portion = angle ÷ 60 |
+| `phase5-highlat-rule-middle-desc` | Sets Fajr half the night before sunrise and Isha half the night after sunset, when the sun never reaches the twilight angle. | تقدّر الفجر قبل الشروق بنصف الليل، والعشاء بعد الغروب بنصف الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/2 |
+| `phase5-highlat-rule-seventh-desc` | Sets Fajr one seventh of the night before sunrise and Isha one seventh of the night after sunset, when the sun never reaches the twilight angle. | تقدّر الفجر قبل الشروق بسُبع الليل، والعشاء بعد الغروب بسُبع الليل، عندما لا تصل الشمس إلى زاوية الشفق. | portion = 1/7 |
+| `phase5-highlat-rule-angle-desc` | Places Fajr and Isha at a fraction of the night set by the method's twilight angles, when the sun never reaches those angles. | تضع الفجر والعشاء عند جزء من الليل تحدده زوايا الشفق للطريقة المختارة، عندما لا تصل الشمس إلى تلك الزوايا. | portion = angle ÷ 60 |
 | `phase5-highlat-selector-caption` | These rules change Fajr and Isha only, and only near the polar circles. They never create a sunrise or sunset. | تغيّر هذه القواعد الفجر والعشاء فقط، وقرب الدوائر القطبية فقط. وهي لا تخلق شروقاً ولا غروباً. | the honesty line |
 | `phase5-highlat-none` | — | — | one em dash, never `00:00` |
 | `phase5-highlat-none-caption` | No defined time | لا وقت محدد | |
@@ -209,10 +239,13 @@ only when the sun never reaches the twilight angle.
 | `phase5-highlat-strip-rule-estimated` | { $events } {is\|are} estimated using { $rule }. | يُقدَّر { $events } باستخدام { $rule }. | `{ $events }` precomposed run (§8); `{is\|are}` resolved in Rust |
 | `phase5-highlat-strip-plain-estimated` | { $events } {is\|are} estimated. | يُقدَّر { $events }. | rule-INDEPENDENT estimated — never names a rule |
 | `phase5-highlat-strip-undefined` | { $events } {has\|have} no defined time. | { $events }: لا وقت محدد. | per-event honest Undefined |
-| `phase5-highlat-moonsighting-substitution` | At this latitude the Moonsighting Committee method substitutes seasonal estimates for { $events }. | عند هذا خط العرض، تُقدَّر { $events } تقديراً موسمياً بطريقة لجنة رؤية الهلال. | never claims angle-failure |
+| `phase5-highlat-events-pair` | { $a } and { $b } | { $a } و{ $b } | joins two event names inside the strip sentences; only Fajr+Isha can pair — the AR cell attaches the conjunction so the pair reads as one phrase |
+| `phase5-highlat-moonsighting-substitution` | At this latitude the Moonsighting Committee method substitutes seasonal estimates for { $events }. | عند خط العرض هذا، تُقدَّر { $events } تقديراً موسمياً بطريقة لجنة رؤية الهلال. | never claims angle-failure |
 | `phase5-highlat-sun-never-reaches` | The sun never reaches the twilight angle here today, so { $estimated } | الشمس لا تصل إلى زاوية الشفق هنا اليوم، لذا { $estimated } | `{ $estimated }` = composed event sentences |
 | `phase5-highlat-sun-computed` | Sunrise and sunset are sun-computed. | الشروق والغروب محسوبان من الشمس. | appended only when both are Sun |
 | `phase5-highlat-variance-unknown` | Different sources can give different times. Fine-tune any prayer below. | قد تختلف المصادر في الأوقات. يمكنك ضبط أي صلاة أدناه. | F2/n-a None fallback (no numeric spread) |
+| `phase5-highlat-hide-finetune` | Hide fine-tune | إخفاء الضبط الدقيق | collapses per-prayer ± steppers |
+| `phase5-highlat-hide-computed` | Hide computation details | إخفاء تفاصيل الحساب | collapses calculation summary |
 
 ### 4.4 Calendar views & Ramadan mode
 
@@ -221,6 +254,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-cal-title` | Calendar | التقويم | |
 | `phase5-cal-primary-hijri` | Hijri | الهجري | toggle: which calendar is primary |
 | `phase5-cal-primary-gregorian` | Gregorian | الميلادي | |
+| `phase5-cal-primary-label` | Primary | الأساسية | label before the Hijri/Gregorian toggle |
 | `phase5-cal-today` | Today | اليوم | re-anchors after navigation |
 | `phase5-cal-nav-prev` | Previous month | الشهر السابق | |
 | `phase5-cal-nav-next` | Next month | الشهر التالي | |
@@ -247,10 +281,10 @@ only when the sun never reaches the twilight angle.
 | `phase5-ramadan-turn-on` | Turn on Ramadan mode | تفعيل وضع رمضان | **N7:** the confirm card's action (request → confirm → apply); opt-in, never auto-applied |
 | `phase5-ramadan-turn-off` | Turn off Ramadan mode | إيقاف وضع رمضان | **N7:** the turn-off confirm card's action |
 | `phase5-ramadan-ended` | Ramadan has ended — turn off mode? | انتهى شهر رمضان — أتريد إيقاف الوضع؟ | a question, never a silent switch |
-| `phase5-ramadan-restore-theme` | Restore the previous theme? | أأستعيد السمة السابقة؟ | **superseded by `phase5-ramadan-confirm-off-body` (N7)** |
-| `phase5-ramadan-confirm-on-title` | Turn on Ramadan mode? | أتريد تفعيل وضع رمضان؟ | **N7 new:** confirm-card title; the change is suggested here and applied only on confirm (Prism §6.2) |
+| `phase5-ramadan-restore-theme` | Restore the previous theme? | هل تريد استعادة السمة السابقة؟ | **superseded by `phase5-ramadan-confirm-off-body` (N7)** |
+| `phase5-ramadan-confirm-on-title` | Turn on Ramadan mode? | أتريد تفعيل وضع رمضان؟ | **N7 new:** confirm-card title; the change is suggested here and applied only on confirm |
 | `phase5-ramadan-confirm-off-title` | Turn off Ramadan mode? | أتريد إيقاف وضع رمضان؟ | **N7 new:** turn-off confirm-card title |
-| `phase5-ramadan-confirm-off-body` | Restore the previous theme? The suhur and iftar reminder names and the calendar marks stop. | أأستعيد السمة السابقة؟ تتوقف أسماء تنبيهي السحور والإفطار وعلامات التقويم. | **N7 new:** turn-off confirm body |
+| `phase5-ramadan-confirm-off-body` | Restore the previous theme? The suhur and iftar reminder names and the calendar marks stop. | هل تريد استعادة السمة السابقة؟ تتوقف أسماء تنبيه السحور والإفطار وعلامات التقويم. | **N7 new:** turn-off confirm body |
 
 ### 4.5 Shared actions & error states
 
@@ -261,7 +295,7 @@ only when the sun never reaches the twilight angle.
 | `phase5-error-db-missing-body` | The app could not read its bundled city database. Reinstall the app to restore it. | تعذّرت قراءة قاعدة بيانات المدن المدمجة. أعد تثبيت التطبيق لاستعادتها. | bundled — no network implied |
 | `phase5-error-generic-title` | Something went wrong | حدث خطأ غير متوقع | |
 | `phase5-error-generic-body` | Try again; if it keeps happening, reinstall the app. | أعد المحاولة؛ فإن تكرر الخطأ فأعد تثبيت التطبيق. | |
-| `phase5-city-manual-error-both` | Latitude must be between { $min } and { $max }. Longitude must be between { $min } and { $max }. | يجب أن يكون خط العرض بين { $min } و { $max }. ويجب أن يكون خط الطول بين { $min } و { $max }. | combined parse error (both fields invalid) |
+| `phase5-city-manual-error-both` | Latitude must be between { $latMin } and { $latMax }. Longitude must be between { $lonMin } and { $lonMax }. | يجب أن يكون خط العرض بين { $latMin } و { $latMax }. ويجب أن يكون خط الطول بين { $lonMin } و { $lonMax }. | combined parse error (both fields unparseable); distinct placeholders so each bound renders its own range |
 
 ### 4.6 Notification titles
 
@@ -269,6 +303,160 @@ only when the sun never reaches the twilight angle.
 |---|---|---|---|
 | `phase5-notify-suhur` | Suhur reminder · { $title } | تذكير بالسحور · { $title } | Ramadan-mode Fajr pre-alert prefix |
 | `phase5-notify-iftar` | Iftar reminder · { $title } | تذكير بالإفطار · { $title } | Ramadan-mode Maghrib pre-alert prefix |
+| `phase5-notify-mosque-started` | The prayer has started at the mosque | بدأت الصلاة في المسجد | Iqamah banner body (a mosque iqamah fired) |
+| `phase5-notify-pre-now` | { $prayer } now | { $prayer } الآن | pre-alert title when under 1 min |
+| `phase5-notify-pre-in` | { $prayer } in { $minutes } min | { $prayer } بعد { $minutes } د | pre-alert title |
+| `phase5-notify-pre-body` | { $prayer } at { $time } · { $city } | { $prayer } عند { $time } · { $city } | pre-alert body |
+| `phase5-notify-athan-title` | Athan · { $prayer } | الأذان · { $prayer } | athan banner title |
+| `phase5-notify-athan-body` | It is time for { $prayer } prayer · { $time } | حان وقت صلاة { $prayer } · { $time } | athan banner body |
+| `phase5-notify-iqamah-title` | Iqamah · { $prayer } | الإقامة · { $prayer } | iqamah banner title |
+| `phase5-notify-athkar-body` | Your athkar window is open | نافذة الأذكار مفتوحة الآن | athkar banner body |
+
+### 4.7 Home screen
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-home-title` | Tawadu | تواضع | window title; the locale picks the script — one script per run |
+| `phase5-home-settings` | Settings | الإعدادات | home header button → settings |
+| `phase5-home-next-prayer` | Next prayer | الصلاة القادمة | home countdown card header |
+| `phase5-home-next-iqamah` | Next iqamah | الإقامة القادمة | home countdown card header |
+| `phase5-home-qibla` | Qibla | القبلة | home header Qibla fact label |
+| `phase5-home-qibla-value` | { $bearing }° { $direction } | { $direction } { $bearing }° | composed in Rust: `{ $bearing }` is the rounded degree number (Western digits) and `{ $direction }` is the localized cardinal key below; the Arabic template puts the word first so the composed value reads correctly right-to-left |
+| `phase5-home-qibla-n` | N | شمال | compass point, 8 sectors clockwise from north |
+| `phase5-home-qibla-ne` | NE | شمال شرق | compass point |
+| `phase5-home-qibla-e` | E | شرق | compass point |
+| `phase5-home-qibla-se` | SE | جنوب شرق | compass point |
+| `phase5-home-qibla-s` | S | جنوب | compass point |
+| `phase5-home-qibla-sw` | SW | جنوب غرب | compass point |
+| `phase5-home-qibla-w` | W | غرب | compass point |
+| `phase5-home-qibla-nw` | NW | شمال غرب | compass point |
+| `phase5-home-saved` | Saved | تم الحفظ | save status/toast |
+
+### 4.8 Settings chrome
+
+The settings page band headers, row labels, and shared footer actions. The 6B
+gate sweep found the band titles and row labels still hardcoded in one script
+across both mirror branches (stale after a locale toggle, L6) — now catalogue
+keys. The `MOSQUES` band reuses `phase5-mosque-heading` (§4.2); each `Section`
+`title:` and row `label:` binds to these.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-settings-location-heading` | Location | الموقع | settings band header |
+| `phase5-settings-alerts-heading` | Reminders | التنبيهات | settings band header |
+| `phase5-settings-calculation-heading` | Calculation | الحساب | settings band header |
+| `phase5-settings-appearance-heading` | Appearance | المظهر | settings band header |
+| `phase5-settings-notifications-heading` | Notifications | الإشعارات | settings band header |
+| `phase5-settings-audio-heading` | Audio | الصوت | settings band header |
+| `phase5-settings-pre-alert` | Remind me before adhan | ذكّرني قبل الأذان | reminders toggle; anchor stated explicitly |
+| `phase5-settings-pre-alert-minutes` | Before adhan | قبل الأذان | stepper unit label and preview label |
+| `phase5-settings-pre-alert-helper` | In minutes, before the call to prayer. 0 turns it off. | بالدقائق، قبل الأذان. الصفر يوقف التنبيه. | pre-alert helper |
+| `phase5-reminder-preview` | Next reminders | التنبيهات القادمة | derived preview header |
+| `phase5-reminder-none` | No upcoming reminders | لا توجد تنبيهات قادمة | empty preview |
+| `phase5-reminder-iqamah-helper` | At the start of prayer, after the adhan. | عند بداية الصلاة، بعد الأذان. | iqamah helper |
+| `phase5-reminder-iqamah-uses` | Uses the active mosque | يستخدم المسجد النشط | iqamah helper |
+| `phase5-settings-madhab` | Madhab | المذهب | madhab selection |
+| `phase5-settings-rounding` | Rounding | التقريب | nearest-5-minutes rounding |
+| `phase5-settings-theme` | Theme | السمة | Light / Dark / System |
+| `phase5-settings-language` | Language | اللغة | AR / EN selection |
+| `phase5-time-format` | Time format | صيغة الساعة | 12/24-hour display preference |
+| `phase5-time-24h` | 24-hour | 24 ساعة | time-format option |
+| `phase5-time-12h` | 12-hour | 12 ساعة | time-format option |
+| `phase5-settings-start-at-login` | Start at login | بدء عند تسجيل الدخول | autostart toggle |
+| `phase5-settings-athan` | Athan | الأذان | athan playback toggle |
+| `phase5-settings-system` | System | النظام | system alert toggle |
+| `phase5-settings-quiet-hours` | Quiet hours | الساعات الهادئة | do-not-disturb window |
+| `phase5-settings-close` | Close | إغلاق | settings / athkar / credits close; the settings footer's Done button reuses it |
+| `phase5-cal-back` | Back | رجوع | calendar back action |
+| `phase5-mosque-edit` | Edit | تعديل | mosque row edit action |
+| `phase5-settings-sunrise` | Sunrise | الشروق | sunrise row label |
+| `phase5-settings-madhab-shafi` | Shafi | الشافعي | madhab option |
+| `phase5-settings-madhab-hanafi` | Hanafi | الحنفي | madhab option |
+| `phase5-settings-rounding-nearest` | Nearest minute | أقرب دقيقة | rounding option |
+| `phase5-settings-rounding-up` | Up | للأعلى | rounding option |
+| `phase5-settings-rounding-none` | Seconds | بالثواني | rounding option |
+| `phase5-settings-theme-plaster` | Plaster | جص | theme option |
+| `phase5-settings-theme-ink` | Ink | حبر | theme option |
+| `phase5-settings-theme-ramadan` | Ramadan | رمضان | theme option |
+| `phase5-settings-computed-method` | Method | الطريقة | computation summary field |
+| `phase5-settings-computed-madhab` | Madhab | المذهب | computation summary field |
+| `phase5-settings-computed-rule` | High-latitude rule | قاعدة خطوط العرض العليا | computation summary field |
+| `phase5-settings-computed-rounding` | Rounding | التقريب | computation summary field |
+| `phase5-settings-computed-adjustments` | Adjustments | التعديلات | computation summary field |
+| `phase5-settings-computed-isha-interval` | { $minutes } min after Maghrib | { $minutes } د بعد المغرب | Umm al-Qura Isha interval |
+| `phase5-settings-computed-custom` | Custom angles | زوايا مخصصة | custom method label |
+| `phase5-settings-computed-rounding-nearest` | nearest minute | لأقرب دقيقة | summary rounding value |
+| `phase5-settings-computed-rounding-up` | up to the minute | لأقرب دقيقة للأعلى | summary rounding value |
+| `phase5-settings-computed-rounding-exact` | exact | بالضبط | summary rounding value |
+
+---
+
+
+### 4.9 Status messages and startup warnings
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-home-save-failed` | Could not save: { $error } | تعذّر الحفظ: { $error } | save status, on write failure |
+| `phase5-home-save-unavailable` | Saving is unavailable | الحفظ غير متاح | save status, no storage |
+| `phase5-home-removed-status` | Removed { $name }. | أُزيل { $name }. | release-pack status |
+| `phase5-home-removed-status-affected` | Removed { $name }. Assigned events fall back to the default voice. | أُزيل { $name }. تعود الأحداث المُسندة إلى الصوت الافتراضي. | release-pack status, with fallback |
+| `phase5-home-added-pack` | Added pack: { $name } | تمت إضافة الحزمة: { $name } | import success status |
+| `phase5-home-removed-failed` | Could not remove: { $error } | تعذّرت الإزالة: { $error } | import failure status |
+| `phase5-home-location-set` | Location set to { $label }. | تم ضبط الموقع على { $label }. | location-apply status |
+| `phase5-settings-warn-corrupt` | Your saved settings could not be read — using defaults. | تعذّرت قراءة إعداداتك المحفوظة — جارٍ استخدام القيم الافتراضية. | startup warning, unreadable blob (auto-save model: no Save button) |
+| `phase5-settings-warn-failed` | Could not read your saved settings ({ $message }). Using defaults. | تعذّرت قراءة إعداداتك المحفوظة ({ $message }). جارٍ استخدام القيم الافتراضية. | startup warning, read failure (auto-save model: no Save button) |
+| `phase5-settings-saving` | Saving… | جارٍ الحفظ… | settings footer status while a debounced write is pending |
+| `phase5-quiet-invalid` | Use a time like 22:00 or 10:00 PM. | استخدم وقتاً مثل 22:00 أو 10:00 م. | quiet-hours rejection: the field keeps its old time and the settings footer says why (never a silent drop) |
+| `phase5-quiet-from` | Quiet hours from | بداية ساعات الهدوء | label for the quiet-hours start field (the toggle above is just "Quiet hours") |
+| `phase5-quiet-to` | Quiet hours to | نهاية ساعات الهدوء | label for the quiet-hours end field |
+
+---
+
+### 4.10 Tray and compact dates
+
+The tray lives outside the window, so its strings are catalog keys too — the
+tooltip and the menu must follow the language switch like every other surface.
+Both placeholder values in `tray-tooltip-next` are pre-localised runs: the
+prayer name in the active script and the already-formatted local time, so the
+tooltip is never an English name beside an Arabic time.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `tray-tooltip-next` | Next: { $prayer } · { $time } | الصلاة القادمة: { $prayer } · { $time } | tray tooltip; both values pre-localised runs |
+| `tray-tooltip-none` | Tawadu · — | تواضع · — | tray tooltip when no next prayer is defined (polar day) — never an invented time |
+| `tray-show` | Show Tawadu | إظهار تواضع | tray menu item |
+| `tray-stop` | Stop | إيقاف | tray menu item, enabled while audio plays |
+| `tray-quit` | Quit | إنهاء | tray menu item |
+| `tray-quit-app` | Quit Tawadu | إنهاء تواضع | macOS app-menu Quit item (same `quit` id as the tray) |
+
+**Compact Gregorian dates.** `chrono`'s `%a`/`%b` are English-only, so the
+selected-day header and the reminders preview compose from these short weekday
+and month names in the active script (never `Sun 29 Dec 2026` in the Arabic
+UI). Arabic has no unambiguous shorter weekday form, so the standard weekday
+names are used; the month names are the short Gregorian forms and match the
+engine's full names in §7.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `phase5-date-weekday-mon` | Mon | الاثنين | compact date weekday; Monday-first, matching the calendar grid |
+| `phase5-date-weekday-tue` | Tue | الثلاثاء | compact date weekday |
+| `phase5-date-weekday-wed` | Wed | الأربعاء | compact date weekday |
+| `phase5-date-weekday-thu` | Thu | الخميس | compact date weekday |
+| `phase5-date-weekday-fri` | Fri | الجمعة | compact date weekday |
+| `phase5-date-weekday-sat` | Sat | السبت | compact date weekday |
+| `phase5-date-weekday-sun` | Sun | الأحد | compact date weekday |
+| `phase5-date-month-01` | Jan | يناير | compact Gregorian month |
+| `phase5-date-month-02` | Feb | فبراير | compact Gregorian month |
+| `phase5-date-month-03` | Mar | مارس | compact Gregorian month |
+| `phase5-date-month-04` | Apr | أبريل | compact Gregorian month |
+| `phase5-date-month-05` | May | مايو | compact Gregorian month |
+| `phase5-date-month-06` | Jun | يونيو | compact Gregorian month |
+| `phase5-date-month-07` | Jul | يوليو | compact Gregorian month |
+| `phase5-date-month-08` | Aug | أغسطس | compact Gregorian month |
+| `phase5-date-month-09` | Sep | سبتمبر | compact Gregorian month |
+| `phase5-date-month-10` | Oct | أكتوبر | compact Gregorian month |
+| `phase5-date-month-11` | Nov | نوفمبر | compact Gregorian month |
+| `phase5-date-month-12` | Dec | ديسمبر | compact Gregorian month |
 
 ---
 
@@ -282,7 +470,11 @@ only when the sun never reaches the twilight angle.
 | `{ $timezone }` | string | GeoNames IANA id | own Latin run |
 | `{ $country }` | string | country name | own Latin run |
 | `{ $lat }`, `{ $lon }` | string | the resolved coordinates | own Latin run |
-| `{ $min }`, `{ $max }` | number | coordinate bounds | own Latin run |
+| `{ $min }`, `{ $max }` | number | coordinate bounds (one axis) | own Latin run |
+| `{ $latMin }`, `{ $latMax }` | number | latitude bounds (±90) | own Latin run |
+| `{ $lonMin }`, `{ $lonMax }` | number | longitude bounds (±180) | own Latin run |
+| `{ $prayer }` | string | the prayer name in the active script (الفجر / Fajr) | own run |
+| `{ $time }` | string | the already-formatted local time | own run |
 | `{ $name }` | string | city or mosque name | own run |
 | `{ $offsets }` | string | precomposed offsets summary | own run |
 | `{ $credit }` | string | the licence entry | own Latin run |
@@ -357,14 +549,19 @@ numeral is dropped, which is correct Arabic.
 
 ---
 
-## 7. Gregorian month names — deliberately **not** catalogue keys
+## 7. Gregorian month names — the full names are **not** catalogue keys
 
-Atlas's brief asked for both calendars. The twelve Hijri names above are keys
+The phase brief asked for both calendars. The twelve Hijri names above are keys
 because they are already hardcoded in `crates/tawadu-core/src/hijri.rs`
-(`month_name_ar`) and must be pinned. The **Gregorian** names are not keys: the
-engine already provides them in both languages from one table
+(`month_name_ar`) and must be pinned. The **full Gregorian** names are not keys:
+the engine already provides them in both languages from one table
 (`hijridate::Gregorian::month_name()` and `month_name_in(Language::Arabic)`), and
 a second copy in a catalogue would be a second source of truth that can drift.
+
+The **compact** dates (`phase5-date-month-01…12`, §4.10) are the one amendment:
+`chrono`'s `%b`/`%a` are English-only and the engine publishes no short forms or
+weekday names at all, so the short month names and the weekday names are
+catalogue keys. They must stay the short forms of the table below.
 
 Reference values (must match the engine, and the engine wins):
 
@@ -405,11 +602,11 @@ Reference values (must match the engine, and the engine wins):
 
 1. **Picker footer** — `phase5-city-attribution-label` + `phase5-city-attribution-credit`,
    the latter read verbatim from `assets/licenses/geonames-cities1000-cc-by-4.0.txt`.
-2. **Settings LOCATION band** — the same caption (Prism §3).
+2. **Settings LOCATION band** — the same caption.
 3. **Phase 6 About/licences page** — the full entry, including the "changes were
-   made" sentence Scout requires.
+   made" sentence the licence requires.
 
-If Scout's ledger changes the licence, only `phase5-city-attribution-credit`
+If the city-source ledger changes the licence, only `phase5-city-attribution-credit`
 changes — the label stays.
 
 ---
@@ -418,27 +615,49 @@ changes — the label stays.
 
 | Group | Keys |
 |---|---|
-| 4.1 City search & selection | 33 |
-| 4.2 Mosque profiles | 24 |
-| 4.3 High-latitude honesty | 31 |
-| 4.4 Calendar & Ramadan mode | 32 |
+| 4.1 City search & selection | 34 |
+| 4.2 Mosque profiles | 32 |
+| 4.3 High-latitude honesty | 34 |
+| 4.4 Calendar & Ramadan mode | 33 |
 | 4.5 Shared actions & errors | 6 |
-| 4.6 Notification titles | 2 |
-| **Total** | **129** |
+| 4.6 Notification titles | 10 |
+| 4.7 Home screen | 15 |
+| 4.8 Settings chrome | 46 |
+| 4.9 Status messages and startup warnings | 13 |
+| 4.10 Tray and compact dates | 25 |
+| **Total** | **248** |
 
-129 catalogue keys = 129 English strings + 129 Arabic strings (three of which are
-Fluent plural blocks). The N6 pass added 14 keys on 2026-11-20 (112 → 126); the
-N7 adjudication added 3 (126 → 129).
+248 active Phase 5 catalogue keys (the retired `phase5-ramadan-restore-theme`
+row is excluded) plus the audio, athkar and credits tables. **The current total
+is generated, not stated here:** 383 keys per locale / 766 in
+`locales/manifest.json` at v0.2.0 (the manifest's `counts` block is the only
+place the number should come from — see `scripts/gen_locales.py`). Phase 6.5
+added the new mosque/reminder/settings strings (mosque intro, migration card,
+legacy label, saving status, readable offset summary) and redefined the
+pre-alert keys without renaming them. The app-shell pass added the tray strings
+(§4.10), the compact weekday/month names (§4.10), `phase5-quiet-invalid` (§4.9)
+and `phase5-mosque-not-found` (§4.2), and gave
+`phase5-city-manual-error-both` distinct latitude/longitude placeholders so
+each bound renders its own range. `tray-*` and `phase5-quiet-*` generate into
+`common.ftl`, `phase5-date-*` into `calendar.ftl`.
+
+The explain-strip pass moved the honesty strip off hardcoded English:
+`tawadu-core::prayer::explain_facts` now yields language-free `ExplainFacts`
+(per-event buckets), and `crates/tawadu-app/src/home.rs` composes the strip
+through the catalog. One key added — `phase5-highlat-events-pair` (§4.3),
+which joins the only possible pair (Fajr + Isha) with the AR conjunction
+attached — so 370 → **371** keys per locale. The English
+`explain_strip` stays as a test oracle only.
 
 **AR-run coverage (N6).** 18 of the 111 pre-N6 catalog values are rendered in
-Arabic in the shipped app — the EN-primary-until-Phase-6 convention. Prism §5.2
-explicitly requires the AR `estimated` caption (مُقدَّر) and §7.4 the
+Arabic in the shipped app — the EN-primary-until-Phase-6 convention. The design
+notes explicitly require the AR `estimated` caption (مُقدَّر) and §7.4 the
 caption/privacy AR runs; those values are catalogued now. Closing the AR gap is
 Phase 6 catalog work, not a Phase 5 code change.
 
 ---
 
-## 11. Connectivity audit (Atlas's constraint)
+## 11. Connectivity audit
 
 No string in §4 implies a network. Checked:
 
@@ -468,8 +687,14 @@ feature — never a dependency of the bundled path.
 | `phase5-city-use-location-privacy` | Proposal said "No network"; this says "nothing leaves this device", which is true even if assisted GPS is used. Confirm the wording. |
 | `phase5-highlat-strip-rule-estimated` / `-plain-estimated` | New N6 keys. The `{is\|are}` / `{has\|have}` copula is composed in Rust; confirm the Arabic verbal forms (يُقدَّر …) read naturally for one and for two events. |
 | `phase5-highlat-strip-undefined` | `{ $events }: لا وقت محدد.` — a colon construction, chosen to avoid dual/plural copula agreement; confirm it reads as a complete sentence. |
+| `phase5-highlat-events-pair` | New: the AR cell attaches its conjunction (`{$a} و{$b}`) so the Fajr+Isha pair reads as one phrase — confirm «الفجر والعشاء» inside the strip sentences. |
 | `phase5-highlat-moonsighting-substitution` | New N6 key; the Arabic re-orders the sentence (تقدير موسمي بطريقة لجنة رؤية الهلال). Confirm the meaning survives. |
 | `phase5-highlat-sun-never-reaches` / `-sun-computed` | New N6 keys; the trailing `{ $estimated }` is a composed run, so the Arabic connector "لذا" must agree with whatever follows. Confirm. |
 | `phase5-notify-suhur` / `-iftar` | New N6 keys; "تذكير بالسحور · …" / "تذكير بالإفطار · …" — confirm the · separator and the base-title hand-off. |
 | `phase5-city-tz-search-placeholder` | AR deliberately drops the "IANA" acronym (rule 1); confirm "ابحث عن منطقة زمنية" is clear without it. |
-| `phase5-city-manual-error-both` | Two sentences in one string; confirm the repeated `{ $min }`/`{ $max }` values read cleanly in Arabic. |
+| `phase5-city-manual-error-both` | Two sentences in one string; the bounds are now four distinct placeholders, so each latitude/longitude range renders its own values. Confirm the pair reads cleanly in Arabic. |
+| `tray-tooltip-next` / `tray-quit-app` / `tray-show` | New app-shell keys; confirm "الصلاة القادمة: …" in the tray tooltip and the infinitive menu verbs (إظهار / إنهاء / إيقاف) read naturally. |
+| `phase5-quiet-invalid` | New key with a literal example time; confirm "استخدم وقتاً مثل 22:00 أو 10:00 م." reads as a calm hint and that the Arabic `م` example matches what the field accepts. |
+| `phase5-date-weekday-*` / `phase5-date-month-*` | New compact-date keys; the Arabic weekday names are the standard (non-abbreviated) forms because Arabic has no unambiguous short form — confirm they read well inside "السبت 29 ديسمبر 2026". |
+| `phase5-home-qibla-*` (8 direction words) | New Qibla keys; confirm the Arabic compass words (شمال، شمال شرق، شرق، جنوب شرق، جنوب، جنوب غرب، غرب، شمال غرب) are the wanted short forms, and that "جنوب غرب 244°" reads naturally with the number after the word. |
+

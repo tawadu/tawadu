@@ -13,8 +13,10 @@ use std::sync::{Arc, Mutex};
 use tawadu_core::settings::AudioSettings;
 
 use crate::edit::resolve_stop_after_ms;
-use crate::manifest::Edit;
-use crate::routing::{resolve_voice, InstalledPack, ResolvedVoice, EVENT_ATHAN, EVENT_ATHKAR};
+use crate::manifest::{Edit, Manifest};
+use crate::routing::{
+    resolve_voice_with_floor, sequence_for_event, InstalledPack, ResolvedVoice, EVENT_ATHAN,
+};
 use crate::sequence::ordered_clips;
 
 /// One clip as it will actually play: where its bytes live, its checksum
@@ -38,7 +40,13 @@ pub enum PlaybackPlan {
 }
 
 /// Build the playback plan for an event from the routing table + settings.
-/// `None` is the honest empty state: no pack can voice this event.
+/// `None` is the honest empty state: no pack can voice this event, and the
+/// event has no built-in floor (athkar). The chime, iqamah AND athan have
+/// the built-in chime floor: the athan resolves through
+/// [`resolve_voice_with_floor`] with the explicit fallback flag on, so a
+/// prayer never fires silently — the settings UI keeps calling
+/// [`crate::routing::resolve_voice`] (flag off) and still reports the
+/// honest "no voice installed" state.
 /// The user's athan stop-cap wins over the manifest edit (same precedence
 /// as mode overrides); other events use the manifest's own stop.
 pub fn plan_for_event(
@@ -46,22 +54,16 @@ pub fn plan_for_event(
     audio: &AudioSettings,
     packs: &[InstalledPack],
 ) -> Option<PlaybackPlan> {
-    match resolve_voice(event, audio, packs)? {
+    match resolve_voice_with_floor(event, audio, packs, true)? {
         ResolvedVoice::BuiltinChime => Some(PlaybackPlan::Chime),
         ResolvedVoice::Pack { pack, mode } => {
-            // Athkar has its own sequence when the pack defines one; the
-            // voiced prayer events use the named prayer sequence if present,
-            // else the primary athan sequence.
-            let sequence = if event == EVENT_ATHKAR {
-                pack.manifest
-                    .sequences
-                    .get(EVENT_ATHKAR)
-                    .or_else(|| pack.manifest.primary_sequence())?
-            } else {
-                pack.manifest.primary_sequence()?
-            };
+            // ONE content gate, shared with routing and manifest_mode:
+            // athkar voices only its named `athkar` sequence, the prayer
+            // events only a prayer sequence. No `or_else(primary)` here —
+            // that fallback let athkar sound with the athan clips.
+            let sequence = sequence_for_event(event, &pack.manifest)?;
             let ordered = ordered_clips(&sequence.clips, mode, audio.shuffle_seed);
-            let clips = ordered
+            let clips: Option<Vec<PlannedClip>> = ordered
                 .into_iter()
                 .map(|rel| {
                     let edit = pack.manifest.edits.get(&rel).copied().unwrap_or_default();
@@ -73,21 +75,30 @@ pub fn plan_for_event(
                         0
                     };
                     let stop_after_ms = resolve_stop_after_ms(user_stop_s, &edit);
+                    // The checksum IS the render-cache key input: a clip
+                    // without one cannot be keyed honestly, so the plan
+                    // fails instead of defaulting to "" (which would let two
+                    // different sources share one cache entry).
                     let source_sha256 = pack
                         .manifest
                         .files
                         .get(&rel)
-                        .map(|entry| entry.sha256.clone())
-                        .unwrap_or_default();
-                    PlannedClip {
+                        .map(|entry| entry.sha256.trim().to_string())
+                        .filter(|sha| !sha.is_empty())?;
+                    Some(PlannedClip {
                         pack_id: pack.id.clone(),
                         rel,
                         source_sha256,
                         edit,
                         stop_after_ms,
-                    }
+                    })
                 })
                 .collect();
+            let clips = clips?;
+            // An empty plan plays nothing; report the honest empty state.
+            if clips.is_empty() {
+                return None;
+            }
             Some(PlaybackPlan::Clips(clips))
         }
     }
@@ -254,12 +265,23 @@ fn play_request(player: &rodio::Player, request: PlayRequest) {
 /// failure skips the clip (fail-soft) — the unedited source is NOT played
 /// instead, because that would silently ignore the user's trim.
 fn rendered_clip_path(request: &PlayRequest, clip: &PlannedClip) -> Option<PathBuf> {
+    // Self-defence: reload validation rejects `../` clip paths, but this is
+    // the one place that turns a manifest path into a file read — never
+    // join a path that could escape the pack folder.
+    if !Manifest::is_safe_rel_path(&clip.rel) {
+        log::warn!("refusing clip path outside the pack: {}", clip.rel);
+        return None;
+    }
     let key = crate::render::cache_key(&clip.source_sha256, &clip.edit, clip.stop_after_ms);
     let cache_file = request
         .cache_dir
         .join(&clip.pack_id)
         .join(format!("{key}.wav"));
-    if cache_file.exists() {
+    // Reuse only a COMPLETE render: a killed render (or a legacy write to
+    // the final path) leaves a truncated WAV behind, and a truncated WAV
+    // decodes to a short clip that would be reused forever. A file at or
+    // below the plain WAV header is re-rendered, never trusted.
+    if crate::render::cached_clip_is_usable(&cache_file) {
         return Some(cache_file);
     }
     let source = request.library_dir.join(&clip.pack_id).join(&clip.rel);
@@ -270,7 +292,17 @@ fn rendered_clip_path(request: &PlayRequest, clip: &PlannedClip) -> Option<PathB
         }
     }
     match crate::render::render_clip(&source, &clip.edit, clip.stop_after_ms, &cache_file) {
-        Ok(()) => Some(cache_file),
+        Ok(()) => {
+            // The cache is bounded: f32 WAVs keyed by the stop cap add up
+            // to gigabytes. Evict oldest-first AFTER the render; the clip
+            // about to play is never evicted.
+            crate::render::enforce_quota(
+                &request.cache_dir,
+                crate::render::cache_quota_bytes(),
+                Some(&cache_file),
+            );
+            Some(cache_file)
+        }
         Err(error) => {
             log::warn!("render failed for {}: {error}", source.display());
             None
@@ -282,7 +314,7 @@ fn rendered_clip_path(request: &PlayRequest, clip: &PlannedClip) -> Option<PathB
 mod tests {
     use super::*;
     use crate::manifest::Manifest;
-    use crate::routing::{EVENT_ATHAN, EVENT_CHIME, EVENT_IQAMAH};
+    use crate::routing::{EVENT_ATHAN, EVENT_ATHKAR, EVENT_CHIME, EVENT_IQAMAH};
     use std::collections::BTreeMap;
     use tawadu_core::settings::{EventVoice, PlaybackMode};
 
@@ -329,11 +361,60 @@ mod tests {
     }
 
     #[test]
-    fn no_packs_means_no_plan_for_pack_events() {
+    fn no_packs_means_no_plan_for_athkar_but_athan_iqamah_and_chime_floor_to_the_chime() {
+        // AUD-05: the athan has the built-in chime floor — a prayer is
+        // never silent. Athkar has no floor: it needs athkar clips.
         let audio = AudioSettings::default();
-        assert!(plan_for_event(EVENT_ATHAN, &audio, &[]).is_none());
-        assert!(plan_for_event(EVENT_IQAMAH, &audio, &[]).is_none());
+        assert_eq!(
+            plan_for_event(EVENT_ATHAN, &audio, &[]),
+            Some(PlaybackPlan::Chime)
+        );
+        assert_eq!(
+            plan_for_event(EVENT_IQAMAH, &audio, &[]),
+            Some(PlaybackPlan::Chime)
+        );
         assert!(plan_for_event(EVENT_ATHKAR, &audio, &[]).is_none());
+    }
+
+    #[test]
+    fn athkar_is_never_voiced_with_the_athan_clips() {
+        // AUD-01: athkar files but no `athkar` sequence — the old plan fell
+        // back to the primary (athan) sequence and played the athan.
+        let mut p = pack("p");
+        p.manifest.sequences.remove(EVENT_ATHKAR);
+        let audio = AudioSettings::default();
+        assert!(
+            plan_for_event(EVENT_ATHKAR, &audio, std::slice::from_ref(&p)).is_none(),
+            "athkar must not borrow the athan sequence"
+        );
+    }
+
+    #[test]
+    fn an_athkar_only_pack_does_not_voice_the_athan_with_athkar_clips() {
+        // AUD-01: an athkar-only pack had `primary_sequence()` fall back to
+        // the alphabetically first key (`athkar`).
+        let mut p = pack("p");
+        p.manifest.sequences.retain(|key, _| key == EVENT_ATHKAR);
+        let audio = AudioSettings::default();
+        let plan = plan_for_event(EVENT_ATHAN, &audio, std::slice::from_ref(&p));
+        assert!(
+            !matches!(plan, Some(PlaybackPlan::Clips(_))),
+            "the athan must not play athkar clips, got {plan:?}"
+        );
+        // The athan floors to the built-in chime instead.
+        assert_eq!(plan, Some(PlaybackPlan::Chime));
+    }
+
+    #[test]
+    fn a_clip_without_a_recorded_checksum_plans_nothing() {
+        // AUD-07: the plan defaulted a missing sha256 to "", which would
+        // key the render cache on an empty checksum. It refuses instead.
+        let mut p = pack("p");
+        for entry in p.manifest.files.values_mut() {
+            entry.sha256.clear();
+        }
+        let audio = AudioSettings::default();
+        assert!(plan_for_event(EVENT_ATHAN, &audio, std::slice::from_ref(&p)).is_none());
     }
 
     #[test]
@@ -379,7 +460,17 @@ mod tests {
             ..AudioSettings::default()
         };
         // Iqamah voices the same primary sequence but keeps the manifest
-        // stop — the user's ask was "stop the ATHAN after N seconds".
+        // stop — the user's ask was "stop the ATHAN after N seconds". The
+        // explicit choice is needed because an unchosen iqamah now uses the
+        // built-in chime floor, not a pack.
+        let mut audio = audio;
+        audio.event_voices.insert(
+            EVENT_IQAMAH.to_string(),
+            EventVoice {
+                pack: Some("p".into()),
+                mode_override: None,
+            },
+        );
         let planned = clips(plan_for_event(EVENT_IQAMAH, &audio, &packs));
         let a = planned.iter().find(|c| c.rel == "athan/a.ogg").unwrap();
         assert_eq!(a.stop_after_ms, 10_000);
@@ -489,5 +580,126 @@ mod tests {
         // Commands after shutdown are dropped, never panics.
         engine.stop();
         engine.set_volume(0.2);
+    }
+
+    // ---- AUD-02 / AUD-03: the render cache on the engine side ----
+
+    /// A pack whose one athan clip is a real 0.25 s WAV in `library_dir`.
+    fn wav_pack(root: &std::path::Path, id: &str) -> InstalledPack {
+        let pack_dir = root.join("library").join(id);
+        std::fs::create_dir_all(pack_dir.join("athan")).unwrap();
+        crate::testutil::write_wav(&pack_dir.join("athan/a.wav"), 0.25, 8_000);
+        let json = r#"{
+            "format": "tawadu-pack/1",
+            "name": "Wav Pack",
+            "reciter": "A Reciter",
+            "license": "CC0-1.0",
+            "files": { "athan/a.wav": { "sha256": "aa", "license": "CC0-1.0" } },
+            "sequences": { "fajr": { "mode": "sequential", "clips": ["athan/a.wav"] } }
+        }"#;
+        let manifest = Manifest::parse(json).expect("valid manifest");
+        let mut durations_ms = BTreeMap::new();
+        durations_ms.insert("athan/a.wav".to_string(), Some(250));
+        InstalledPack {
+            id: id.into(),
+            manifest,
+            durations_ms,
+            bundled: false,
+        }
+    }
+
+    fn files_under(dir: &std::path::Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return out;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                out.extend(files_under(&path));
+            } else {
+                out.push(path);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_truncated_cache_file_is_re_rendered_not_reused_forever() {
+        let dir = crate::testutil::temp_dir("engine-cache");
+        let packs = [wav_pack(&dir, "wavpack")];
+        let audio = AudioSettings::default();
+        let plan = plan_for_event(EVENT_ATHAN, &audio, &packs).expect("a plan");
+        let PlaybackPlan::Clips(clips) = &plan else {
+            panic!("expected clips");
+        };
+        let request = PlayRequest {
+            plan: plan.clone(),
+            volume: 1.0,
+            library_dir: dir.join("library"),
+            cache_dir: dir.join("cache"),
+        };
+
+        let path = rendered_clip_path(&request, &clips[0]).expect("first render");
+        let complete_len = std::fs::metadata(&path).unwrap().len();
+        assert!(complete_len >= crate::render::MIN_CACHED_WAV_BYTES);
+
+        // Simulate a render killed mid-write at the final key (the old
+        // non-atomic writer could leave exactly this).
+        std::fs::write(&path, b"RIFF").unwrap();
+        let again = rendered_clip_path(&request, &clips[0]).expect("re-render");
+        assert_eq!(again, path);
+        assert_eq!(
+            std::fs::metadata(&again).unwrap().len(),
+            complete_len,
+            "a truncated cache file must be re-rendered, not reused"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_failed_render_leaves_no_cache_file_at_all() {
+        let dir = crate::testutil::temp_dir("engine-cache-fail");
+        let packs = [wav_pack(&dir, "wavpack")];
+        let audio = AudioSettings::default();
+        let plan = plan_for_event(EVENT_ATHAN, &audio, &packs).expect("a plan");
+        let PlaybackPlan::Clips(clips) = &plan else {
+            panic!("expected clips");
+        };
+        // Remove the source so the render cannot decode.
+        std::fs::remove_file(dir.join("library/wavpack/athan/a.wav")).unwrap();
+        let request = PlayRequest {
+            plan: plan.clone(),
+            volume: 1.0,
+            library_dir: dir.join("library"),
+            cache_dir: dir.join("cache"),
+        };
+        assert!(rendered_clip_path(&request, &clips[0]).is_none());
+        assert!(
+            files_under(&dir.join("cache")).is_empty(),
+            "no .wav or .part may remain after a failed render"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn an_escaping_clip_path_is_refused_before_any_read() {
+        let dir = crate::testutil::temp_dir("engine-escape");
+        let clip = PlannedClip {
+            pack_id: "p".into(),
+            rel: "../../outside.wav".into(),
+            source_sha256: "aa".into(),
+            edit: Edit::default(),
+            stop_after_ms: 0,
+        };
+        let request = PlayRequest {
+            plan: PlaybackPlan::Clips(vec![clip.clone()]),
+            volume: 1.0,
+            library_dir: dir.join("library"),
+            cache_dir: dir.join("cache"),
+        };
+        assert!(rendered_clip_path(&request, &clip).is_none());
+        assert!(files_under(&dir.join("cache")).is_empty());
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

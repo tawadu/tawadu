@@ -26,8 +26,15 @@ import os
 import re
 import sqlite3
 import sys
+import tempfile
 import urllib.request
 import zipfile
+from pathlib import Path
+
+# The repo root is derived from this file's location, so every input
+# (crates/tawadu-core/src/locations.rs, assets/cities.db) resolves the same way
+# regardless of the cwd the script is invoked from.
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 URL = "https://download.geonames.org/export/dump/cities1000.zip"
 # Ledger docs/phase5-city-sources.md §1 / audit §2 — ROTATED 2026-11-20
@@ -59,8 +66,8 @@ def sha256(data):
 def parse_curated(repo_root):
     """The 28 curated display names, parsed from locations.rs (single source
     of truth — no transcription drift). Binding §8.5 / Atlas §10.5."""
-    src = open(os.path.join(repo_root, "crates/tawadu-core/src/locations.rs"),
-               encoding="utf-8").read()
+    src = (Path(repo_root) / "crates" / "tawadu-core" / "src" / "locations.rs").read_text(
+        encoding="utf-8")
     start = src.index("pub const CITIES")
     src = src[start:src.index("];", start)]
     pat = re.compile(
@@ -77,12 +84,16 @@ def parse_curated(repo_root):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workdir", default=os.environ.get("TMPDIR", "."))
-    ap.add_argument("--out", default=None)
+    ap.add_argument("--workdir", default=tempfile.gettempdir(),
+                    help="download/scratch dir (default: system temp dir; "
+                         "the raw zip never enters the repo)")
+    ap.add_argument("--out", default=None,
+                    help="derived SQLite path (default: <repo>/assets/cities.db)")
     ap.add_argument("--accept-rotation", action="store_true")
     args = ap.parse_args()
-    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = args.out or os.path.join(repo_root, "assets", "cities.db")
+    repo_root = REPO_ROOT
+    out = Path(args.out) if args.out else repo_root / "assets" / "cities.db"
+    out.parent.mkdir(parents=True, exist_ok=True)
     os.makedirs(args.workdir, exist_ok=True)
     zip_path = os.path.join(args.workdir, "cities1000.zip")
 
@@ -142,9 +153,9 @@ def main():
         overrides[best[0]] = c
     print(f"curated overrides matched: {len(overrides)}/28")
 
-    if os.path.exists(out):
-        os.remove(out)
-    conn = sqlite3.connect(out)
+    if out.exists():
+        out.unlink()
+    conn = sqlite3.connect(str(out))
     conn.executescript("""
         CREATE TABLE cities (
             geonameid INTEGER PRIMARY KEY,
@@ -204,7 +215,7 @@ def main():
     conn.execute("VACUUM")
     conn.close()
 
-    derived = open(out, "rb").read()
+    derived = out.read_bytes()
     print(f"derived: {out}")
     print(f"derived: {len(derived)} bytes sha256={sha256(derived)}")
     print(f"aliases: {alias_count} keys; rows with Arabic-script alternate: {arabic_rows}")

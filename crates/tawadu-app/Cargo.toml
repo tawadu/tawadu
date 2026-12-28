@@ -5,6 +5,11 @@ edition.workspace = true
 license.workspace = true
 build = "build.rs"
 
+[package.metadata.winres]
+ProductName = "Tawadu"
+FileDescription = "Prayer times & athkar"
+OriginalFilename = "tawadu-app.exe"
+
 [dependencies]
 tawadu-core = { path = "../tawadu-core" }
 tawadu-audio = { path = "../tawadu-audio" }
@@ -18,6 +23,8 @@ env_logger.workspace = true
 clap.workspace = true
 notify-rust.workspace = true
 single-instance.workspace = true
+fluent.workspace = true
+unic-langid.workspace = true
 rfd.workspace = true
 tray-icon.workspace = true
 muda.workspace = true
@@ -25,6 +32,15 @@ auto-launch = "0.6.0"
 
 [build-dependencies]
 slint-build = "=1.19.0"
+
+# Windows-only: embeds crates/tawadu-app/icon.ico into the .exe (build.rs).
+# Kept target-gated so macOS/Linux builds never compile the Windows resource tool.
+[target.'cfg(windows)'.build-dependencies]
+winres = "0.1"
+
+# Parity tests parse the shipped .ftl catalogs directly.
+[dev-dependencies]
+fluent-syntax.workspace = true
 
 # Windows: AUMID registration for toasts (ADR 0002 condition 3) and the
 # second-launch restore event. winapi stays internal to single-instance.

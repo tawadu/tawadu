@@ -10,7 +10,7 @@
 > [`docs/attribution.md`](attribution.md) (licences and credits),
 > [`docs/ROADMAP.md`](ROADMAP.md) Phases 3 and 6.
 >
-> Status: draft for Sentinel / Atlas review.
+> Status: reviewed
 
 ---
 
@@ -36,7 +36,7 @@
 
 1. **One script per string.** Arabic and Latin never share one string, and never
    share one rendered run. This is the Slint bidi rule already recorded in
-   `HANDOFF.md` §6 and `ui/main.slint`; it carries into Fluent unchanged.
+   `docs/architecture.md` (Slint UI notes) and `ui/main.slint`; it carries into Fluent unchanged.
 2. **Placeholders carry the Latin.** Every Latin token — a file name, an SPDX id,
    a number, a reciter name, a source URL — arrives as `{ $placeholder }` and is
    rendered in **its own run**. An Arabic catalogue value therefore never
@@ -129,8 +129,9 @@ column is pure English. `{ $… }` marks a placeholder (§5).
 | `audio-mode` | Playback mode | أسلوب التشغيل | segmented control |
 | `audio-mode-sequential` | Sequential | متسلسل | |
 | `audio-mode-shuffle` | Shuffle | عشوائي | |
-| `audio-trim` | Stop after | إيقاف بعد | the user's original ask: cut the athan at a chosen length |
+| `audio-trim` | Auto-stop after | إيقاف تلقائي بعد | the user's original ask: cut the athan at a chosen length; a maximum, not the only stop |
 | `audio-trim-none` | No trim | بلا قص | `stop_after_ms = 0` |
+| `audio-trim-hint` | Maximum length. Use Stop to silence now. | أقصى مدة. استخدم الإيقاف لكتم الصوت الآن. | caption under the trim stepper |
 | `audio-trim-seconds` | see plural below | see plural below | unit for the trim value |
 | `audio-preview` | Preview | معاينة | plays the selection with the current settings |
 | `audio-play` | Play | تشغيل | |
@@ -222,6 +223,24 @@ one or two sentences.
 
 ---
 
+### 4.8 Sound page (Phase 6.5 phase 4: master-detail)
+
+The dedicated Sound page — event list, voice detail, playback, pack manager.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `sound-title` | Sound | الصوت | page header |
+| `sound-back` | Back | رجوع | returns to Settings / from the pack manager |
+| `sound-event-heading` | Event | الحدث | label above the event list |
+| `sound-voice` | Voice | الصوت | label above the voice list |
+| `sound-voice-default` | Default — pack default | الافتراضي — افتراضي الحزمة | the Default row for Adhan/Athkar/Chime |
+| `sound-built-in-chime` | Built-in chime | النغمة المدمجة | the Iqamah Default row (the actual floor) and resolved chime name |
+| `sound-no-athkar-clips` | This pack has no athkar clips. Choose a pack that does. | هذه الحزمة لا تحتوي على أذكار. اختر حزمة تحتوي عليها. | warning under the voice list |
+| `sound-help` | Default uses the pack's default for this event. The built-in chime is always available for Iqamah. | يستخدم الافتراضي افتراضي الحزمة لهذا الحدث. النغمة المدمجة متاحة دائمًا للإقامة. | detail footer |
+| `sound-what-plays` | What plays | ما يُشغَّل | label before the resolved voice name |
+| `sound-silent` | No pack set — this event will be silent | لم تُحدَّد حزمة — لن يُسمع شيء لهذا الحدث | resolved voice is None |
+| `sound-reset-mode` | Reset to pack default | إعادة وضع الحزمة الافتراضي | clears the per-event mode override |
+
 ## 5. Placeholder reference
 
 | Placeholder | Type | Value comes from | Rendered |
@@ -285,8 +304,9 @@ entry → the pack is rejected at import.* The message says so plainly.
    the pack's `licenses/` file, unedited.
 4. **Fonts** — `credits-fonts-heading`; one row per font (IBM Plex Sans,
    IBM Plex Sans Arabic, Amiri) with its SIL OFL 1.1 entry.
-5. **Software libraries** — `credits-libraries-heading`; one row per crate from
-   `docs/attribution.md` §Rust dependencies.
+5. **Software libraries** — `credits-libraries-heading`; a curated set of key crates (hardcoded in `crates/tawadu-app/src/settings_ui.rs`, not generated from `Cargo.toml`)
+   links (licence metadata from each crate's own `Cargo.toml`; there is no
+   hand-maintained crate table in `docs/attribution.md`).
 6. **Footer** — `credits-empty` when there is nothing to show; otherwise a line
    pointing to `docs/attribution.md` as the fuller record.
 

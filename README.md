@@ -1,72 +1,97 @@
-# Tawadu · تواضع
+<p align="center">
+  <img src="design/readme-hero.png" alt="Tawadu — تواضع — a calm, offline-first prayer companion" width="100%">
+</p>
 
-![Tawadu — niche mark](assets/icons/tawadu-logo.png)
+<p align="center">
+  <a href="https://github.com/tawadu/tawadu/actions/workflows/ci.yml"><img src="https://github.com/tawadu/tawadu/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2E5C4E?style=flat-square" alt="MIT licence"></a>
+  <a href="https://github.com/tawadu/tawadu/releases/latest"><img src="https://img.shields.io/github/v/release/tawadu/tawadu?style=flat-square&color=2E5C4E" alt="Latest release"></a>
+</p>
 
-[![CI](https://github.com/tawadu/tawadu/actions/workflows/ci.yml/badge.svg)](https://github.com/tawadu/tawadu/actions/workflows/ci.yml)
+Tawadu is a desktop prayer companion for Windows, macOS and Linux. Prayer times are
+worked out on your machine, the adhan comes with the app, and your athkar, mosque
+iqamah times and settings stay on your disk. No account, no telemetry, no network
+in normal use.
 
-**A calm, offline-first prayer companion.** Accurate prayer times, real adhan audio, your mosque's iqamah, and your athkar — no ads, no account, no tracking.
+## Install
 
-> **Phase 2 done; Phase 3 (audio) next.** The calculation core, CLI, and Slint shell (home, settings, notifications, tray) are built and tested; the plan of record is [docs/ROADMAP.md](docs/ROADMAP.md) and the living state in [PIPELINE.md](PIPELINE.md).
+**Windows** — the installer (Start menu entry and a proper uninstaller) or the
+portable zip, from the [latest release](https://github.com/tawadu/tawadu/releases/latest).
 
----
+**Linux** — build from source below, or use the `tawadu-<version>-linux-x64.tar.gz`
+that the next tag will ship (binary, `cities.db`, `tawadu.desktop`, icon). Layout
+and app-menu steps are in [`packaging/README.md`](packaging/README.md).
 
-## What it is
+**macOS** — build from source below, or the `.app` zip from the next tag (ad-hoc
+signed, not notarised).
 
-Tawadu is a cross-platform desktop app (Windows 10/11, macOS, Linux) built in **Rust** with a **Slint** interface. It is offline-first: prayer times are computed on your machine, the athan and athkar audio live on your disk, and nothing is sent anywhere.
+The current release (v0.2.0) has Windows downloads only, unsigned. The code builds
+and passes CI on all three platforms, and the release workflow processes are ready
+for Linux and macOS.
 
-The design identity lives in [`design/`](design/) — see [`design/brand.md`](design/brand.md) and the interactive [`design/style-guide.html`](design/style-guide.html).
+## What it does
 
-## Planned features
+- **Prayer times** — the usual calculation methods including Umm al-Qura, Hanafi
+  or Shafi Asr, high-latitude rules, per-prayer minute adjustments. Where the sun
+  genuinely does not rise or set (polar night, midnight sun) Tawadu shows `—`
+  instead of inventing a time.
+- **Countdown** to the next obligatory prayer, in the window and in the tray
+  tooltip.
+- **Adhan and reminders** — a Sound page for choosing a voice per event (Adhan,
+  Iqamah, Athkar, alert chime) from the bundled packs or your own imported packs,
+  with preview, volume, and a trim length. Reminders can fire before the adhan or
+  at iqamah, with a preview of what's next.
+- **Mosque iqamah profiles** — your mosque's offsets for each prayer in a small
+  editor; the active profile drives the countdown and the reminders.
+- **Athkar** — morning, evening, after-prayer and sleep sets from a bundled corpus
+  of 132 categories: one dhikr at a time with a tap counter, honest per-set
+  progress, and the full list to read through.
+- **Hijri calendar**, Ramadan mode, and two calm themes (Plaster and Ink).
+- **Qibla** — the bearing to the Kaaba to the degree, with a direction word.
+- **Arabic and English**, fully translated, right-to-left where Arabic.
+- A small CLI: `tawadu times --city Riyadh --method umm-al-qura`, `tawadu cities`.
 
-- **Prayer times** — all major methods (incl. Umm al-Qura), Hanafi/Shafi Asr, high-latitude rules, per-prayer manual adjustments, DST-safe timezones.
-- **Countdown** — live `HH:MM:SS` to the next prayer, tray tooltip, mini-mode.
-- **Iqamah** — per-prayer offsets and a separate iqamah alert; mosque profiles.
-- **Athan** — per-prayer voices, volume, fade, output device, full/short/Fajr variants, plus a **voice-pack editor** (trim, fade, sequence, shuffle).
-- **Athkar** — morning/evening/sleep/after-prayer sets, random or sequential, word-by-word audio, tasbih counter, memorisation, share-as-card.
-- **More** — Hijri calendar, Ramadan mode, monthly timetable, dua & 99 names, Qibla, themes, backup.
+## Screenshots
 
-## Status
-
-| | |
+| Home | Home — Arabic (Ink) |
 |---|---|
-| Phase 0 — core | **done** — prayer, qibla, hijri, locations, scheduler, storage, CLI |
-| Phase 1 — usable | **done** — home + settings surfaces; settings write path verified end to end |
-| Phase 2 — notifications + tray | **done** — merged PR #1 (`3f0b578`): close-to-tray, scheduler, quiet hours, banner; CI ×3 green |
-| Steps 2–3 — autostart + defects | **in flight** — fired-event ledger, quiet-hours-at-event-time, auto-launch opt-in |
-| Phase 3 — audio | **prep done** — voice-pack format, UI proposal + 68 AR/EN strings, Sentinel-audited source ledger; implementation next |
-| Tests | 82 on main (CI green), plus `fmt` and `clippy -D warnings` |
-| CI | build + test on Linux, Windows, macOS |
-| Licence | MIT (code) · assets under their own licences |
+| ![Home](screenshots/v0.2.0/home-en.png) | ![Home in Arabic](screenshots/v0.2.0/home-ar-ink.png) |
 
-The plan of record — phases, pitfalls, known debt and open decisions — is
-[docs/ROADMAP.md](docs/ROADMAP.md).
+| Athkar — choose a set | Athkar — one dhikr at a time |
+|---|---|
+| ![Athkar start](screenshots/v0.2.0/athkar-start-en.png) | ![Athkar session](screenshots/v0.2.0/athkar-session-en.png) |
 
-## Layout
+| Sound — voice per event | Mosque iqamah editor |
+|---|---|
+| ![Sound](screenshots/v0.2.0/sound-en.png) | ![Mosque editor](screenshots/v0.2.0/mosque-editor-en.png) |
 
-```
-crates/
-  tawadu-core/    pure logic: prayer, scheduler, locations, hijri, athkar, storage
-  tawadu-audio/   playback mixer, fades, voice-pack editor
-  tawadu-app/     Slint shell, tray, notifications, scheduler wiring
-ui/               .slint components and themes
-assets/           voices, athkar corpus, sounds, fonts, licences
-design/           brand & visual style
-docs/             architecture, ADRs, voice-pack format, attribution
-```
+Earlier QA captures (high-latitude cases, city picker, Ramadan, RTL gate) are kept
+in [`docs/archive/screenshots/`](docs/archive/screenshots/).
 
-## Build
+## Build from source
 
 ```bash
 cargo check --workspace
 cargo test --workspace
-cargo run -p tawadu-app          # GUI
-cargo run -p tawadu-app -- times --city "Riyadh" --method umm-al-qura
-cargo run -p tawadu-app -- cities
+cargo run -p tawadu-app                 # desktop app
+cargo build --release --bin tawadu-app  # release binary in target/release
 ```
 
-On Linux, Slint needs `libfontconfig1-dev libfreetype6-dev libxkbcommon-dev
-libwayland-dev libx11-dev libxdo-dev` (the CI workflow lists the same set).
+On Debian/Ubuntu you also need `libasound2-dev libfontconfig1-dev libfreetype6-dev
+libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxdo-dev`.
+Packaging scripts for all three platforms are described in
+[`packaging/README.md`](packaging/README.md).
+
+## Documentation
+
+- [`docs/architecture.md`](docs/architecture.md) — how the crates, calculation and audio engine fit together
+- [`docs/development.md`](docs/development.md) — repo map, the gate command, conventions, troubleshooting
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — current state and what's next
+- [`CHANGELOG.md`](CHANGELOG.md) — release history
+- [`docs/README.md`](docs/README.md) — the full document index
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). Bundled audio, fonts and datasets remain under their own licences; see [docs/attribution.md](docs/attribution.md).
+MIT — see [LICENSE](LICENSE). Bundled audio, fonts and datasets keep their own
+licences; [`docs/attribution.md`](docs/attribution.md) lists each one with its
+source. The brand mark and palette live in [`design/`](design/).

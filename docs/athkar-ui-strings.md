@@ -3,7 +3,7 @@
 > **Phase 4 prep (athkar engine).** This file is the copy contract for the athkar
 > UI surface — the home athkar card, the context switcher, the counter, the item
 > view and the corpus attribution. It contains **no code and no UI changes**;
-> Forge builds the view from it and Phase 6 turns it into Fluent catalogs.
+> The view is built from it and Phase 6 turns it into Fluent catalogs.
 >
 > Conventions are inherited verbatim from
 > [`docs/audio-ui-strings.md`](audio-ui-strings.md) §2: bilingual table with
@@ -35,7 +35,7 @@
 
 - the dhikr text itself (it lives in the corpus, not in a catalogue);
 - recitation audio (deferred: performance-rights check, see PIPELINE Phase 4);
-- the athkar scheduling engine (Forge's side);
+- the athkar scheduling engine;
 - Fluent catalog files (Phase 6).
 
 ---
@@ -121,6 +121,7 @@ a separate dynamic value shown beside the label.
 | Key | English | Arabic | Notes |
 |---|---|---|---|
 | `athkar-context-heading` | Context | السياق | label above the switcher |
+| `athkar-auto-label` | Auto | تلقائي | the follow-the-prayer-window toggle label |
 
 ### 4.4 Progress
 
@@ -211,6 +212,24 @@ Every message is **what happened** + **what to do**.
 | `athkar-heading` | Athkar | الأذكار | replaces the static “MORNING ATHKAR” card label |
 
 ---
+
+### 4.7 Athkar session (Phase 6.5 phase 3)
+
+The calm one-item session: start screen, auto-advance, completion, review.
+
+| Key | English | Arabic | Notes |
+|---|---|---|---|
+| `athkar-start-title` | Choose a set | اختر مجموعة الأذكار | start screen heading |
+| `athkar-start-body` | Progress is saved for today. | يُحفظ التقدّم لليوم. | start screen helper |
+| `athkar-start-action` | Start | ابدأ | context card primary action |
+| `athkar-continue-action` | Continue | أكمل | context card when progress exists today |
+| `athkar-review-action` | Review | مراجعة | open the full list |
+| `athkar-review-all` | Browse all | تصفّح الكل | start screen secondary action |
+| `athkar-back` | Back | رجوع | session/review header |
+| `athkar-done-action` | Done | تم | completion screen → home |
+| `athkar-item-position` | Item { $done } of { $total } | المجموعة { $done } من { $total } | session header position |
+| `athkar-complete-heading` | { $context } complete | اكتملت { $context } | completion heading; $context is the localized context label |
+| `athkar-summary-title` | { $done } of { $total } sets complete | {$done} من {$total} مجموعات مكتملة | home card header; composed after the localized "Athkar" heading |
 
 ## 5. Placeholder reference
 

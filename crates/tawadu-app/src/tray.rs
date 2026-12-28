@@ -4,6 +4,15 @@
 //! of UI and platform types. The pure helpers (icon geometry, tooltip text,
 //! close policy) are unit-tested headlessly; the live tray path is exercised
 //! by the process-level lifecycle test and the desktop exit test.
+//!
+//! Every user-visible tray string is a catalog key (`tray-*`): the tooltip is
+//! `tray-tooltip-next` with a pre-localised prayer name and time, and the
+//! menu labels come from `tray-show` / `tray-stop` / `tray-quit` (plus
+//! `tray-quit-app` for the macOS app menu). The tray is repainted on a
+//! language switch — see `Tray::set_labels` and the 1 s tick in `main.rs`.
+
+use crate::i18n;
+use tawadu_core::prayer::Prayer;
 
 /// Brand accent (`design/brand.md`) — the tray mark's fill.
 const ACCENT: (u8, u8, u8) = (0x2E, 0x5C, 0x4E);
@@ -77,12 +86,56 @@ pub fn icon_rgba(size: u32) -> Vec<u8> {
     rgba
 }
 
-/// Tray tooltip: the next obligatory prayer and its local time. `None` (a
-/// polar day with no answer) renders an em dash — never an invented time.
-pub fn tooltip_text(next: Option<(&str, &str)>) -> String {
-    match next {
-        Some((name, time)) => format!("Next: {name} · {time}"),
-        None => "Tawadu · —".to_string(),
+/// Tray tooltip for the next obligatory prayer: the prayer NAME is resolved
+/// from the active catalog locale (الفجر / Fajr) and `time` is the already
+/// formatted local time, so the tooltip never mixes an English name with an
+/// Arabic time. `catalog.tr` yields the locale's own sentence; the English one
+/// is the honest fallback when the key cannot be resolved.
+pub fn next_tooltip(catalog: &i18n::I18n, prayer: Prayer, time: &str) -> String {
+    let name = crate::athkar_ui::prayer_name_for_label(catalog, prayer.name_en());
+    let mut args = fluent::FluentArgs::new();
+    args.set("prayer", name.as_str());
+    args.set("time", time);
+    catalog
+        .tr("tray-tooltip-next", Some(&args))
+        .unwrap_or_else(|| format!("Next: {name} · {time}"))
+}
+
+/// Tooltip when the engine defines no next prayer (a polar day with no
+/// answer): the em dash — never an invented time.
+pub fn idle_tooltip(catalog: &i18n::I18n) -> String {
+    catalog
+        .tr("tray-tooltip-none", None)
+        .unwrap_or_else(|| "Tawadu · —".to_string())
+}
+
+/// The tray menu labels in the active script. `quit_app` is the macOS app
+/// menu's Quit item (same `quit` id as the tray's).
+pub struct TrayLabels {
+    pub show: String,
+    pub stop: String,
+    pub quit: String,
+    /// macOS app-menu Quit item; unused on other platforms.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub quit_app: String,
+}
+
+/// Reads the tray labels from the catalog; a missing key leaves the English
+/// default in place — never a raw key id, never an empty menu item.
+pub fn labels(catalog: &i18n::I18n) -> TrayLabels {
+    TrayLabels {
+        show: catalog
+            .tr("tray-show", None)
+            .unwrap_or_else(|| "Show Tawadu".to_string()),
+        stop: catalog
+            .tr("tray-stop", None)
+            .unwrap_or_else(|| "Stop".to_string()),
+        quit: catalog
+            .tr("tray-quit", None)
+            .unwrap_or_else(|| "Quit".to_string()),
+        quit_app: catalog
+            .tr("tray-quit-app", None)
+            .unwrap_or_else(|| "Quit Tawadu".to_string()),
     }
 }
 
@@ -159,22 +212,60 @@ fn sni_watcher_present() -> bool {
 /// Build the tray icon: generated rounded-square mark, Show/Quit menu,
 /// next-prayer tooltip. Menu clicks arrive through `muda::MenuEvent::receiver()`
 /// on every platform (ksni routes them via the muda snapshot's activate).
-pub fn build_tray(tooltip: &str) -> Result<tray_icon::TrayIcon, Box<dyn std::error::Error>> {
+/// The tray plus the playback item the UI can enable/disable. The item is
+/// kept as a handle so the 1 s tick can stop it when the audio ends, and
+/// the scheduler/preview Start path can enable it immediately.
+pub struct Tray {
+    icon: tray_icon::TrayIcon,
+    show: muda::MenuItem,
+    stop: muda::MenuItem,
+    quit: muda::MenuItem,
+}
+
+impl Tray {
+    pub fn set_playing(&mut self, playing: bool) {
+        self.stop.set_enabled(playing);
+    }
+
+    pub fn set_tooltip(&mut self, tooltip: Option<String>) {
+        let _ = self.icon.set_tooltip(tooltip);
+    }
+
+    /// Repaints the menu item labels in place (language switch). The item ids
+    /// (`show` / `stop` / `quit`) never change — only their text does.
+    pub fn set_labels(&mut self, labels: &TrayLabels) {
+        self.show.set_text(labels.show.as_str());
+        self.stop.set_text(labels.stop.as_str());
+        self.quit.set_text(labels.quit.as_str());
+    }
+}
+
+pub fn build_tray(tooltip: &str, labels: &TrayLabels) -> Result<Tray, Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     if !sni_watcher_present() {
         return Err("no StatusNotifier watcher on the session bus".into());
     }
     let menu = muda::Menu::new();
-    menu.append(&muda::MenuItem::with_id("show", "Show Tawadu", true, None))?;
-    menu.append(&muda::MenuItem::with_id("quit", "Quit", true, None))?;
+    let show = muda::MenuItem::with_id("show", labels.show.as_str(), true, None);
+    menu.append(&show)?;
+    let stop = muda::MenuItem::with_id("stop", labels.stop.as_str(), true, None);
+    stop.set_enabled(false);
+    menu.append(&stop)?;
+    let quit = muda::MenuItem::with_id("quit", labels.quit.as_str(), true, None);
+    menu.append(&quit)?;
     let icon = tray_icon::Icon::from_rgba(icon_rgba(32), 32, 32)?;
-    Ok(tray_icon::TrayIcon::builder()
-        .with_id("tawadu-tray")
-        .with_icon(icon)
-        .with_tooltip(tooltip)
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(true)
-        .build()?)
+    Ok(Tray {
+        icon: tray_icon::TrayIcon::builder()
+            .with_id("tawadu-tray")
+            .with_icon(icon)
+            .with_tooltip(tooltip)
+            .with_menu(Box::new(menu))
+            .with_menu_on_left_click(true)
+            .build()?,
+        show,
+        stop,
+        quit,
+    })
 }
 
 /// macOS app menu with a Cmd+Q Quit item. Slint 1.19's winit backend creates
@@ -182,12 +273,12 @@ pub fn build_tray(tooltip: &str) -> Result<tray_icon::TrayIcon, Box<dyn std::err
 /// muda menubar path exists), so without this Cmd+Q is inert. The Quit item
 /// uses the same "quit" id as the tray menu, so one poll handles both.
 #[cfg(target_os = "macos")]
-pub fn macos_app_menu() -> muda::Menu {
+pub fn macos_app_menu(labels: &TrayLabels) -> muda::Menu {
     use muda::accelerator::{Accelerator, Code, Modifiers};
     let menu = muda::Menu::new();
     let quit = muda::MenuItem::with_id(
         "quit",
-        "Quit Tawadu",
+        labels.quit_app.as_str(),
         true,
         Some(Accelerator::new(Modifiers::META, Code::KeyQ)),
     );
@@ -261,14 +352,56 @@ mod tests {
         }
     }
 
+    fn catalog(locale: i18n::Locale) -> i18n::I18n {
+        let mut catalog = i18n::I18n::load().expect("catalogs load (build invariant)");
+        catalog.set_locale(locale);
+        catalog
+    }
+
     #[test]
     fn tooltip_names_the_next_prayer_and_time() {
-        assert_eq!(tooltip_text(Some(("Fajr", "04:49"))), "Next: Fajr · 04:49");
+        assert_eq!(
+            next_tooltip(&catalog(i18n::Locale::English), Prayer::Fajr, "04:49"),
+            "Next: Fajr · 04:49"
+        );
+    }
+
+    #[test]
+    fn arabic_tooltip_uses_the_arabic_name_and_template() {
+        // One script per run: the prayer name is Arabic (not "Fajr") beside
+        // the Arabic template — the old code glued the English name on.
+        assert_eq!(
+            next_tooltip(&catalog(i18n::Locale::Arabic), Prayer::Fajr, "04:49"),
+            "الصلاة القادمة: الفجر · 04:49"
+        );
     }
 
     #[test]
     fn tooltip_never_invents_a_time() {
-        assert_eq!(tooltip_text(None), "Tawadu · —");
+        assert_eq!(idle_tooltip(&catalog(i18n::Locale::English)), "Tawadu · —");
+        assert_eq!(idle_tooltip(&catalog(i18n::Locale::Arabic)), "تواضع · —");
+    }
+
+    #[test]
+    fn menu_labels_are_localized_in_both_locales() {
+        let en = labels(&catalog(i18n::Locale::English));
+        assert_eq!(
+            (en.show.as_str(), en.stop.as_str(), en.quit.as_str()),
+            ("Show Tawadu", "Stop", "Quit")
+        );
+        assert_eq!(en.quit_app, "Quit Tawadu");
+        let ar = labels(&catalog(i18n::Locale::Arabic));
+        assert_eq!(
+            (ar.show.as_str(), ar.stop.as_str(), ar.quit.as_str()),
+            ("إظهار تواضع", "إيقاف", "إنهاء")
+        );
+        assert_eq!(ar.quit_app, "إنهاء تواضع");
+        for value in [&ar.show, &ar.stop, &ar.quit, &ar.quit_app] {
+            assert!(
+                !value.chars().any(|c| c.is_ascii_alphabetic()),
+                "Arabic tray label carries Latin letters: {value:?}"
+            );
+        }
     }
 
     #[test]

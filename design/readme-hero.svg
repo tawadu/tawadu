@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 420" width="1400" height="420" role="img" aria-label="Tawadu — calm, offline-first prayer companion">
+  <rect width="1400" height="420" fill="#F6F1E8"/>
+  <g stroke="#E2D9C9" stroke-width="1" opacity="0.7">
+    <path d="M0 72 H1400 M0 348 H1400 M96 0 V420 M1304 0 V420"/>
+  </g>
+  <g transform="translate(140,118)">
+    <path d="M26 92 V52 a26 26 0 0 1 52 0 V92" stroke="#2E5C4E" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <circle cx="52" cy="80" r="7.5" fill="#2E5C4E"/>
+  </g>
+  <text x="252" y="196" font-family="IBM Plex Sans, sans-serif" font-size="112" font-weight="600" letter-spacing="-3.5" fill="#211C15">Tawadu</text>
+  <text x="256" y="272" font-family="IBM Plex Sans Arabic, serif" font-size="62" font-weight="500" fill="#2E5C4E">تواضع</text>
+  <text x="140" y="348" font-family="IBM Plex Sans, sans-serif" font-size="27" fill="#6E665A">A calm, offline-first prayer companion.</text>
+  <text x="140" y="384" font-family="IBM Plex Sans, sans-serif" font-size="19" fill="#8A8275">Prayer times · Iqamah · Adhan · Athkar</text>
+</svg>

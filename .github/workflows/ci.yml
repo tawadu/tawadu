@@ -9,6 +9,10 @@ on:
   # 2026-11-19: 18+ min without a run) and lets Atlas re-run CI on any ref.
   workflow_dispatch:
 
+# Least privilege: CI only reads the repo (no releases, no writes).
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -17,12 +21,22 @@ jobs:
   build:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
+
+      # Offline provenance + generated-file drift checks. No network and no
+      # Rust build: fails in seconds if docs/ drifted from locales/ or the
+      # pinned athkar bytes were touched.
+      - name: Offline checks (athkar provenance + locale drift)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          python3 scripts/verify_athkar_corpus.py
+          python3 scripts/gen_locales.py --check
 
       - name: Linux system dependencies
         if: matrix.os == 'ubuntu-latest'
@@ -32,15 +46,23 @@ jobs:
             libasound2-dev libfontconfig1-dev libfreetype6-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxdo-dev xvfb
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The toolchain is pinned by rust-toolchain.toml at the repo root
+      # (stable + rustfmt + clippy). `rustup show` installs it up-front and
+      # logs which version actually ran, instead of drifting on `stable`.
+      - name: Rust toolchain (pinned by rust-toolchain.toml)
+        run: rustup show
 
       - uses: Swatinem/rust-cache@v2
 
       - name: Format
         run: cargo fmt --all -- --check
 
-      - name: Check
-        run: cargo check --workspace --all-targets
+      # clippy --all-targets also type-checks every target, so the separate
+      # `cargo check` step is redundant; clippy runs first so type errors fail
+      # fast, before the (slower) test build. --locked: Cargo.lock is committed
+      # and must not be silently updated by CI.
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       # The tray lifecycle regression test launches the real GUI binary, so
       # Linux needs a display; the stub SNI watcher below gives it the SAME
@@ -62,12 +84,9 @@ jobs:
             WPID=$!
             sleep 2
             kill -0 "$WPID" 2>/dev/null || { echo "sni_watcher died at startup"; exit 1; }
-            cargo test --workspace -- --nocapture
+            cargo test --workspace --locked -- --nocapture
           '
 
       - name: Test
         if: matrix.os != 'ubuntu-latest'
-        run: cargo test --workspace
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo test --workspace --locked

@@ -15,7 +15,7 @@ use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 /// A geographic point. Positive latitude is north, positive longitude is east.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 pub struct Coordinates {
     pub latitude: f64,
     pub longitude: f64,
@@ -27,12 +27,6 @@ impl Coordinates {
             latitude,
             longitude,
         }
-    }
-}
-
-impl Default for Coordinates {
-    fn default() -> Self {
-        Self::new(0.0, 0.0)
     }
 }
 
@@ -93,12 +87,13 @@ impl Prayer {
 }
 
 /// Calculation authority preset.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Method {
     MuslimWorldLeague,
     Egyptian,
     Karachi,
+    #[default]
     UmmAlQura,
     Dubai,
     MoonsightingCommittee,
@@ -115,31 +110,42 @@ pub enum Method {
     },
 }
 
-impl Default for Method {
-    fn default() -> Self {
-        Method::UmmAlQura
-    }
+impl Method {
+    /// The twelve named calculation methods (every variant except `Custom`).
+    /// The variance figure iterates THIS list; the settings picker
+    /// (`settings_ui::method_rows`) and the CLI keep their own labelled tables,
+    /// so a 13th variant must still be added there too.
+    pub const NAMED: [Method; 12] = [
+        Method::MuslimWorldLeague,
+        Method::Egyptian,
+        Method::Karachi,
+        Method::UmmAlQura,
+        Method::Dubai,
+        Method::MoonsightingCommittee,
+        Method::NorthAmerica,
+        Method::Kuwait,
+        Method::Qatar,
+        Method::Singapore,
+        Method::Tehran,
+        Method::Turkey,
+    ];
 }
 
 /// Asr shadow factor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Madhab {
+    #[default]
     Shafi,
     Hanafi,
 }
 
-impl Default for Madhab {
-    fn default() -> Self {
-        Madhab::Shafi
-    }
-}
-
 /// How Fajr and Isha are bounded where twilight never ends (above ~48°).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum HighLatitudeRule {
     /// Split the night in half.
+    #[default]
     MiddleOfTheNight,
     /// Use the last seventh of the night.
     SeventhOfTheNight,
@@ -147,17 +153,12 @@ pub enum HighLatitudeRule {
     TwilightAngle,
 }
 
-impl Default for HighLatitudeRule {
-    fn default() -> Self {
-        HighLatitudeRule::MiddleOfTheNight
-    }
-}
-
 /// How seconds are handled when a time is reported.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Rounding {
     /// To the nearest minute.
+    #[default]
     Nearest,
     /// Up to the next minute.
     Up,
@@ -165,14 +166,9 @@ pub enum Rounding {
     None,
 }
 
-impl Default for Rounding {
-    fn default() -> Self {
-        Rounding::Nearest
-    }
-}
-
 /// Per-prayer manual adjustment in minutes (positive or negative).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct Adjustments {
     pub fajr: i64,
     pub sunrise: i64,
@@ -182,21 +178,11 @@ pub struct Adjustments {
     pub isha: i64,
 }
 
-impl Default for Adjustments {
-    fn default() -> Self {
-        Self {
-            fajr: 0,
-            sunrise: 0,
-            dhuhr: 0,
-            asr: 0,
-            maghrib: 0,
-            isha: 0,
-        }
-    }
-}
-
 /// Everything needed to compute one day of prayer times.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+// Container-level default so a new field never turns an existing settings
+// blob into LoadOutcome::Corrupt (hard rule 10: additive migrations).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct PrayerConfig {
     pub method: Method,
     pub madhab: Madhab,
@@ -208,19 +194,6 @@ pub struct PrayerConfig {
     pub high_latitude_rule: HighLatitudeRule,
     /// How seconds are rounded when reporting a time.
     pub rounding: Rounding,
-}
-
-impl Default for PrayerConfig {
-    fn default() -> Self {
-        Self {
-            method: Method::default(),
-            madhab: Madhab::default(),
-            adjustments: Adjustments::default(),
-            isha_interval: None,
-            high_latitude_rule: HighLatitudeRule::default(),
-            rounding: Rounding::default(),
-        }
-    }
 }
 
 impl PrayerConfig {
@@ -420,6 +393,130 @@ pub fn compute(date: NaiveDate, coordinates: Coordinates, config: &PrayerConfig)
     }
 }
 
+/// Compute the prayer times of a CIVIL date at a location: the instants that
+/// fall on `date` in the location's own timezone.
+///
+/// [`compute`] anchors the day to the solar day of the date it is handed, which
+/// agrees with the civil date everywhere EXCEPT where the official timezone is
+/// ~24 h away from solar time (e.g. Kiritimati, UTC+14 at longitude -157°).
+/// There the crate's readings land one civil day late. This wrapper gives the
+/// crate the UTC date of local noon, places the transit on the requested civil
+/// date, and orders every other reading around that transit — so the returned
+/// instants are the ones a clock on the wall in `date` actually shows, at the
+/// date line AND on long summer days at high latitude.
+pub fn compute_local(
+    date: NaiveDate,
+    location: &crate::locations::Location,
+    config: &PrayerConfig,
+) -> PrayerTimes {
+    use chrono::TimeZone;
+
+    let coordinates = location.coordinates;
+    let Some(noon_local) = date.and_hms_opt(12, 0, 0) else {
+        return compute(date, coordinates, config);
+    };
+    // Local noon as an absolute instant. `.earliest()` is well-defined because
+    // no modern zone skips noon; if a historical zone does, fall back to the
+    // plain solar-day computation.
+    let Some(noon_utc) = location
+        .timezone
+        .from_local_datetime(&noon_local)
+        .earliest()
+        .map(|local| local.with_timezone(&Utc))
+    else {
+        return compute(date, coordinates, config);
+    };
+
+    // The UTC date whose solar day contains that local noon.
+    let solar_date = noon_utc.date_naive();
+    let params = config.to_parameters();
+    let raw = adhan::prayer_times(
+        solar_date.year(),
+        solar_date.month(),
+        solar_date.day(),
+        coordinates.latitude,
+        coordinates.longitude,
+        &params,
+    );
+
+    // Place the TRANSIT first: the candidate (solar_date or ±1 day) whose
+    // local date is the requested civil date. Then place every other reading
+    // relative to that transit with the same before/after rules `compute`
+    // uses. (Placing each reading "nearest local noon" instead broke summer
+    // high-latitude days, where Isha/Maghrib legitimately sit 12-14 h after
+    // noon — Oslo/Reykjavik Isha landed a day early.)
+    let dhuhr = raw
+        .dhuhr
+        .map(|reading| place_transit(reading, solar_date, location, date, noon_utc));
+    let anchor = dhuhr.unwrap_or(noon_utc);
+    let fajr = raw.fajr.map(|reading| before(solar_date, reading, anchor));
+    let sunrise = raw
+        .sunrise
+        .map(|reading| before(solar_date, reading, anchor));
+    let asr = raw.asr.map(|reading| after(solar_date, reading, anchor));
+    let maghrib = raw
+        .maghrib
+        .map(|reading| after(solar_date, reading, anchor));
+    let isha = raw.isha.map(|reading| after(solar_date, reading, anchor));
+
+    let qiyam = adhan::sunnah_times(
+        solar_date.year(),
+        solar_date.month(),
+        solar_date.day(),
+        coordinates.latitude,
+        coordinates.longitude,
+        &params,
+    )
+    .last_third_of_the_night
+    .and_then(|reading| maghrib.map(|sunset| after(solar_date, reading, sunset)));
+
+    PrayerTimes {
+        fajr,
+        sunrise,
+        dhuhr,
+        asr,
+        maghrib,
+        isha,
+        qiyam,
+    }
+}
+
+/// The transit (Dhuhr) instant among `solar_date` and its neighbours whose
+/// LOCAL date equals the requested civil date. Falls back to the candidate
+/// nearest local noon when no candidate lands on the date (a zone that skips
+/// or repeats a civil day).
+fn place_transit(
+    reading: (i64, u32, u32),
+    solar_date: NaiveDate,
+    location: &crate::locations::Location,
+    date: NaiveDate,
+    noon_utc: DateTime<Utc>,
+) -> DateTime<Utc> {
+    let base = at(solar_date, reading);
+    for days in [0_i64, -1, 1] {
+        let candidate = base + Duration::days(days);
+        if location.local(candidate).date_naive() == date {
+            return candidate;
+        }
+    }
+    nearest(noon_utc, solar_date, reading)
+}
+
+/// The instant carrying this clock reading on `date` or `date ± 1` that falls
+/// nearest to `target`. Used only as the `place_transit` fallback: readings
+/// can legitimately sit more than half a day from noon at high latitude.
+fn nearest(target: DateTime<Utc>, date: NaiveDate, reading: (i64, u32, u32)) -> DateTime<Utc> {
+    let base = at(date, reading);
+    let mut best = base;
+    for days in [-1_i64, 1] {
+        let candidate = base + Duration::days(days);
+        if (candidate - target).num_seconds().abs() < (best - target).num_seconds().abs() {
+            best = candidate;
+        }
+    }
+    best
+}
+
 /// Where a displayed time came from (Phase 5, Prism §5): the sun itself,
 /// the high-latitude rule's estimate, or genuinely undefined. The UI shows
 /// `estimated` / `—` accordingly — never a bare number for a rule product.
@@ -474,15 +571,64 @@ pub struct Provenance {
 /// approximation, robust at the solstices where the strip appears).
 pub fn provenance(date: NaiveDate, coordinates: Coordinates, config: &PrayerConfig) -> Provenance {
     let times = compute(date, coordinates, config);
+    provenance_from(&times, date, coordinates, config)
+}
+
+/// Same classification as [`provenance`], but takes the already-computed base
+/// times so callers that hold them (home render, calendar) do not pay for a
+/// fourth identical astronomical computation. `times` must be
+/// `compute(date, coordinates, config)`.
+pub fn provenance_from(
+    times: &PrayerTimes,
+    date: NaiveDate,
+    coordinates: Coordinates,
+    config: &PrayerConfig,
+) -> Provenance {
+    let (mid, sev, twi) = rule_variants(config);
+    let tm = compute(date, coordinates, &mid);
+    let ts = compute(date, coordinates, &sev);
+    let tt = compute(date, coordinates, &twi);
+    classify(times, date, coordinates, config, &tm, &ts, &tt)
+}
+
+/// Same classification as [`provenance_from`], but the rule-variant times are
+/// computed with [`compute_local`] so base and variants share ONE placement.
+/// Use this whenever `times` came from `compute_local` (the app's normal path):
+/// mixing a civil-day base with solar-day variants made date-line Fajr look
+/// rule-estimated on a plain sun-computed day.
+pub fn provenance_local_from(
+    times: &PrayerTimes,
+    date: NaiveDate,
+    location: &crate::locations::Location,
+    config: &PrayerConfig,
+) -> Provenance {
+    let (mid, sev, twi) = rule_variants(config);
+    let tm = compute_local(date, location, &mid);
+    let ts = compute_local(date, location, &sev);
+    let tt = compute_local(date, location, &twi);
+    classify(times, date, location.coordinates, config, &tm, &ts, &tt)
+}
+
+/// The three high-latitude rule variants used to detect whether a rule binds.
+fn rule_variants(config: &PrayerConfig) -> (PrayerConfig, PrayerConfig, PrayerConfig) {
     let mut mid = config.clone();
     mid.high_latitude_rule = HighLatitudeRule::MiddleOfTheNight;
     let mut sev = config.clone();
     sev.high_latitude_rule = HighLatitudeRule::SeventhOfTheNight;
     let mut twi = config.clone();
     twi.high_latitude_rule = HighLatitudeRule::TwilightAngle;
-    let tm = compute(date, coordinates, &mid);
-    let ts = compute(date, coordinates, &sev);
-    let tt = compute(date, coordinates, &twi);
+    (mid, sev, twi)
+}
+
+fn classify(
+    times: &PrayerTimes,
+    date: NaiveDate,
+    coordinates: Coordinates,
+    config: &PrayerConfig,
+    tm: &PrayerTimes,
+    ts: &PrayerTimes,
+    tt: &PrayerTimes,
+) -> Provenance {
     let polar = if times.sunrise.is_none() && times.maghrib.is_none() {
         let n = date.ordinal() as f64;
         let declination = 23.44_f64 * (std::f64::consts::TAU * (284.0 + n) / 365.0).sin();
@@ -548,23 +694,9 @@ pub fn method_spread_minutes(
     coordinates: Coordinates,
     base: &PrayerConfig,
 ) -> Option<u32> {
-    const METHODS: [Method; 12] = [
-        Method::MuslimWorldLeague,
-        Method::Egyptian,
-        Method::Karachi,
-        Method::UmmAlQura,
-        Method::Dubai,
-        Method::MoonsightingCommittee,
-        Method::NorthAmerica,
-        Method::Kuwait,
-        Method::Qatar,
-        Method::Singapore,
-        Method::Tehran,
-        Method::Turkey,
-    ];
     let mut fajrs: Vec<DateTime<Utc>> = Vec::new();
     let mut ishas: Vec<DateTime<Utc>> = Vec::new();
-    for method in METHODS {
+    for method in Method::NAMED {
         let cfg = PrayerConfig {
             method,
             ..base.clone()
@@ -608,61 +740,150 @@ fn round_spread_minutes(secs: i64) -> Option<u32> {
     Some(minutes as u32)
 }
 
-/// Compose the explanation strip PER EVENT from the provenance (Sentinel
-/// F1): name only the events actually produced by the rule; attribute the
-/// rule only when the value is rule-SENSITIVE; state Undefined events
-/// honestly; never claim angle-failure for Moonsighting's seasonal
-/// substitution. Returns None when there is nothing to explain. Pure —
-/// the strip text is engine-bound, not template-bound (unit-tested).
+/// Which event an explanation sentence refers to. Language-free — the app
+/// looks the name up in its own locale (`Prayer::name_en` / `name_ar`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExplainEvent {
+    Fajr,
+    Isha,
+}
+
+impl ExplainEvent {
+    /// The prayer this event is about.
+    pub const fn prayer(self) -> Prayer {
+        match self {
+            ExplainEvent::Fajr => Prayer::Fajr,
+            ExplainEvent::Isha => Prayer::Isha,
+        }
+    }
+}
+
+/// Platform-free, copy-free facts for the "how these times are computed"
+/// strip. No city, no rule label, no prose: the app renders every fact
+/// through its Fluent catalog, so the honesty screen reads in the active
+/// language instead of English-only prose in the Arabic UI.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ExplainFacts {
+    /// `Some` when sunrise AND sunset are undefined here today.
+    pub polar: Option<PolarState>,
+    /// Rule products the configured rule actually moves — name the rule.
+    pub named_rule_events: Vec<ExplainEvent>,
+    /// Rule products the rule never changes (polar-night Fajr fallback,
+    /// Moonsighting seasonal substitution) — never attributed to a rule.
+    pub plain_rule_events: Vec<ExplainEvent>,
+    /// Events the engine could not define today (honest `—` upstream).
+    pub undefined_events: Vec<ExplainEvent>,
+    /// Sunrise is sun-computed.
+    pub sunrise_sun: bool,
+    /// Sunset (Maghrib) is sun-computed.
+    pub maghrib_sun: bool,
+    /// The Moonsighting Committee method substitutes seasonal estimates
+    /// here — never framed as a twilight-angle failure.
+    pub moonsighting_substituted: bool,
+    /// Any event is a rule product (named or plain).
+    pub any_estimated: bool,
+}
+
+/// Derive the explanation strip's facts from the provenance (Sentinel F1).
+/// Pure and honest by construction: each event lands in the one bucket the
+/// engine's provenance puts it in — rule-sensitive rule product, rule-
+/// independent rule product, or undefined. No city, no rule label, no copy.
+pub fn explain_facts(prov: &Provenance, moonsighting_substituted: bool) -> ExplainFacts {
+    let events: [(ExplainEvent, TimeSource, bool); 2] = [
+        (ExplainEvent::Fajr, prov.fajr, prov.fajr_rule_sensitive),
+        (ExplainEvent::Isha, prov.isha, prov.isha_rule_sensitive),
+    ];
+    let rule_bucket = |sensitive: bool| -> Vec<ExplainEvent> {
+        events
+            .iter()
+            .filter(|(_, src, sens)| *src == TimeSource::Rule && *sens == sensitive)
+            .map(|(event, _, _)| *event)
+            .collect()
+    };
+    let named_rule_events = rule_bucket(true);
+    let plain_rule_events = rule_bucket(false);
+    let undefined_events = events
+        .iter()
+        .filter(|(_, src, _)| *src == TimeSource::Undefined)
+        .map(|(event, _, _)| *event)
+        .collect();
+    ExplainFacts {
+        polar: prov.polar,
+        any_estimated: !named_rule_events.is_empty() || !plain_rule_events.is_empty(),
+        named_rule_events,
+        plain_rule_events,
+        undefined_events,
+        sunrise_sun: prov.sunrise == TimeSource::Sun,
+        maghrib_sun: prov.maghrib == TimeSource::Sun,
+        moonsighting_substituted,
+    }
+}
+
+/// English reference renderer over [`explain_facts`].
+///
+/// NOT used by the shipped UI any more: the app composes the strip from
+/// [`ExplainFacts`] through the Fluent catalog (en + ar) so the honesty
+/// screen follows the active language. Kept as the English wording's test
+/// oracle and a back-compat helper; never wire it into user-facing copy
+/// again (that would put English prose in the Arabic UI).
+///
+/// Composes PER EVENT (Sentinel F1): names only the events the rule
+/// actually produced; attributes the rule only when the value is
+/// rule-SENSITIVE; states Undefined events honestly; never claims
+/// angle-failure for Moonsighting's seasonal substitution. Returns None
+/// when there is nothing to explain.
+#[doc(hidden)]
 pub fn explain_strip(
     city: &str,
     rule_label: &str,
     prov: &Provenance,
     moonsighting_substituted: bool,
 ) -> Option<(String, String)> {
-    let events: [(&str, TimeSource, bool); 2] = [
-        ("Fajr", prov.fajr, prov.fajr_rule_sensitive),
-        ("Isha", prov.isha, prov.isha_rule_sensitive),
-    ];
-    let named: Vec<&str> = events
-        .iter()
-        .filter(|(_, s, sens)| *s == TimeSource::Rule && *sens)
-        .map(|(n, _, _)| *n)
-        .collect();
-    let plain: Vec<&str> = events
-        .iter()
-        .filter(|(_, s, sens)| *s == TimeSource::Rule && !*sens)
-        .map(|(n, _, _)| *n)
-        .collect();
-    let undefined: Vec<&str> = events
-        .iter()
-        .filter(|(_, s, _)| *s == TimeSource::Undefined)
-        .map(|(n, _, _)| *n)
-        .collect();
-    let join = |names: &[&str]| names.join(" and ");
-    let mut sentences: Vec<String> = Vec::new();
-    if !named.is_empty() {
-        sentences.push(format!(
+    let facts = explain_facts(prov, moonsighting_substituted);
+    let join = |events: &[ExplainEvent]| {
+        events
+            .iter()
+            .map(|event| event.prayer().name_en())
+            .collect::<Vec<_>>()
+            .join(" and ")
+    };
+    let named_sentence = |events: &[ExplainEvent]| {
+        format!(
             "{} {} estimated using {rule_label}.",
-            join(&named),
-            if named.len() == 1 { "is" } else { "are" }
-        ));
-    }
-    if !plain.is_empty() {
-        sentences.push(format!(
+            join(events),
+            if events.len() == 1 { "is" } else { "are" }
+        )
+    };
+    let plain_sentence = |events: &[ExplainEvent]| {
+        format!(
             "{} {} estimated.",
-            join(&plain),
-            if plain.len() == 1 { "is" } else { "are" }
-        ));
-    }
-    if !undefined.is_empty() {
-        sentences.push(format!(
+            join(events),
+            if events.len() == 1 { "is" } else { "are" }
+        )
+    };
+    let undefined_sentence = |events: &[ExplainEvent]| {
+        format!(
             "{} {} no defined time.",
-            join(&undefined),
-            if undefined.len() == 1 { "has" } else { "have" }
-        ));
+            join(events),
+            if events.len() == 1 { "has" } else { "have" }
+        )
+    };
+    let mut sentences: Vec<String> = Vec::new();
+    let mut estimated: Vec<String> = Vec::new();
+    if !facts.named_rule_events.is_empty() {
+        let sentence = named_sentence(&facts.named_rule_events);
+        estimated.push(sentence.clone());
+        sentences.push(sentence);
     }
-    match prov.polar {
+    if !facts.plain_rule_events.is_empty() {
+        let sentence = plain_sentence(&facts.plain_rule_events);
+        estimated.push(sentence.clone());
+        sentences.push(sentence);
+    }
+    if !facts.undefined_events.is_empty() {
+        sentences.push(undefined_sentence(&facts.undefined_events));
+    }
+    match facts.polar {
         Some(PolarState::Day) => Some((
             format!("Midnight sun in {city}"),
             format!(
@@ -677,28 +898,25 @@ pub fn explain_strip(
                 sentences.join(" ")
             ),
         )),
-        None if !named.is_empty() || !plain.is_empty() => {
-            let body = if moonsighting_substituted {
+        None if facts.any_estimated => {
+            let body = if facts.moonsighting_substituted {
+                let mut events = facts.named_rule_events.clone();
+                events.extend(facts.plain_rule_events.iter().copied());
                 format!(
                     "At this latitude the Moonsighting Committee method substitutes seasonal estimates for {}.",
-                    join(&named.iter().chain(plain.iter()).copied().collect::<Vec<_>>())
+                    join(&events)
                 )
             } else {
                 // Event sentences keep their case — Fajr/Isha are proper
                 // nouns; only the fixed leading clause is sentence-case.
-                let mut b = format!(
+                let mut body = format!(
                     "The sun never reaches the twilight angle here today, so {}",
-                    sentences
-                        .iter()
-                        .filter(|s| s.contains("estimated"))
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(" ")
+                    estimated.join(" ")
                 );
-                if prov.sunrise == TimeSource::Sun && prov.maghrib == TimeSource::Sun {
-                    b.push_str(" Sunrise and sunset are sun-computed.");
+                if facts.sunrise_sun && facts.maghrib_sun {
+                    body.push_str(" Sunrise and sunset are sun-computed.");
                 }
-                b
+                body
             };
             Some(("Some times are estimated".to_string(), body))
         }
@@ -1168,6 +1386,71 @@ mod tests {
         assert!(explain_strip("Riyadh", "Middle of the night", &prov, false).is_none());
     }
 
+    // ---- ExplainFacts: the language-free facts the app composes from ----
+
+    #[test]
+    fn explain_facts_buckets_match_the_provenance() {
+        // Tromsø polar night: rule-INDEPENDENT Fajr fallback + Undefined Isha.
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 12, 21).unwrap(),
+            tromsco(),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, false);
+        assert_eq!(facts.polar, Some(PolarState::Night));
+        assert!(
+            facts.named_rule_events.is_empty(),
+            "the polar-night Fajr fallback is rule-independent"
+        );
+        assert_eq!(facts.plain_rule_events, vec![ExplainEvent::Fajr]);
+        assert_eq!(facts.undefined_events, vec![ExplainEvent::Isha]);
+        assert!(facts.any_estimated);
+        assert!(
+            !facts.sunrise_sun && !facts.maghrib_sun,
+            "polar night has no sun times"
+        );
+        assert!(!facts.moonsighting_substituted);
+
+        // Oslo midsummer: rule-SENSITIVE Fajr, sun-computed Isha (UmmAlQura interval).
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 6, 21).unwrap(),
+            Coordinates::new(59.9139, 10.7522),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, false);
+        assert_eq!(facts.polar, None);
+        assert_eq!(facts.named_rule_events, vec![ExplainEvent::Fajr]);
+        assert!(facts.plain_rule_events.is_empty());
+        assert!(facts.undefined_events.is_empty());
+        assert!(facts.sunrise_sun && facts.maghrib_sun);
+    }
+
+    #[test]
+    fn explain_facts_are_data_only_and_empty_for_a_normal_day() {
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 6, 21).unwrap(),
+            Coordinates::new(59.9139, 10.7522),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, true);
+        assert!(facts.moonsighting_substituted);
+        assert_eq!(ExplainEvent::Fajr.prayer(), Prayer::Fajr);
+        assert_eq!(ExplainEvent::Isha.prayer(), Prayer::Isha);
+
+        // Riyadh: nothing to explain in any locale.
+        let prov = provenance(
+            NaiveDate::from_ymd_opt(2027, 6, 21).unwrap(),
+            Coordinates::new(24.7136, 46.6753),
+            &PrayerConfig::default(),
+        );
+        let facts = explain_facts(&prov, false);
+        assert!(facts.polar.is_none());
+        assert!(!facts.any_estimated);
+        assert!(facts.named_rule_events.is_empty());
+        assert!(facts.plain_rule_events.is_empty());
+        assert!(facts.undefined_events.is_empty());
+    }
+
     #[test]
     fn moonsighting_strip_does_not_claim_angle_failure() {
         // Moonsighting >=55 deg substitutes SEASONAL estimates — the strip
@@ -1233,5 +1516,165 @@ mod tests {
         assert_eq!(Prayer::Isha.name_ar(), "العشاء");
         assert!(!Prayer::Sunrise.is_prayer());
         assert!(Prayer::Dhuhr.is_prayer());
+    }
+
+    #[test]
+    fn date_line_timezones_keep_the_civil_day() {
+        // Kiritimati (UTC+14 at longitude -157°) and UTC-12 are the two
+        // extremes where the official zone is ~24 h from solar time. The
+        // solar-day computation put every time one civil day late there; the
+        // local computation must land each instant inside the requested date.
+        let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
+        let config = PrayerConfig::default();
+        for (tz_name, lat, lon) in [
+            ("Pacific/Kiritimati", 1.87_f64, -157.4_f64),
+            ("Etc/GMT+12", 0.19, -176.5),
+        ] {
+            let tz: chrono_tz::Tz = tz_name.parse().unwrap();
+            let location = crate::locations::Location::new("X", "", Coordinates::new(lat, lon), tz);
+            let times = compute_local(date, &location, &config);
+            for (name, instant) in [
+                ("fajr", times.fajr),
+                ("sunrise", times.sunrise),
+                ("dhuhr", times.dhuhr),
+                ("asr", times.asr),
+                ("maghrib", times.maghrib),
+                ("isha", times.isha),
+            ] {
+                let local = instant
+                    .unwrap_or_else(|| panic!("{tz_name} {name} must be defined"))
+                    .with_timezone(&tz);
+                assert_eq!(
+                    local.date_naive(),
+                    date,
+                    "{tz_name} {name} must fall on the requested local date"
+                );
+            }
+            let order = [
+                times.fajr,
+                times.sunrise,
+                times.dhuhr,
+                times.asr,
+                times.maghrib,
+                times.isha,
+                times.qiyam,
+            ];
+            for pair in order.windows(2) {
+                assert!(pair[0] < pair[1], "{tz_name}: the day must run in order");
+            }
+            let dhuhr_local = times.dhuhr.unwrap().with_timezone(&tz);
+            assert!(
+                (11..=13).contains(&dhuhr_local.hour()),
+                "{tz_name}: Dhuhr should sit near local noon, got {:?}",
+                dhuhr_local.time()
+            );
+        }
+    }
+
+    #[test]
+    fn compute_local_matches_solar_compute_away_from_the_date_line() {
+        let date = NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
+        let config = PrayerConfig::default();
+        let coords = Coordinates::new(24.7136, 46.6753);
+        let location = crate::locations::Location::new(
+            "Riyadh",
+            "الرياض",
+            coords,
+            "Asia/Riyadh".parse().unwrap(),
+        );
+        let solar = compute(date, coords, &config);
+        let local = compute_local(date, &location, &config);
+        assert_eq!(solar, local, "Riyadh's civil day is its solar day");
+    }
+
+    #[test]
+    fn high_latitude_summer_days_keep_maghrib_and_isha_on_the_civil_day() {
+        // Regression (P0): placing every reading "nearest local noon" put
+        // Isha/Maghrib a full day EARLY at Oslo/Reykjavik midsummer (they sit
+        // 12-14 h after noon). The transit must anchor the day instead.
+        let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
+        let config = PrayerConfig::default();
+        for (tz_name, lat, lon) in [
+            ("Europe/Oslo", 59.9139_f64, 10.7522_f64),
+            ("Atlantic/Reykjavik", 64.1466, -21.9426),
+        ] {
+            let tz: chrono_tz::Tz = tz_name.parse().unwrap();
+            let location = crate::locations::Location::new("X", "", Coordinates::new(lat, lon), tz);
+            let local = compute_local(date, &location, &config);
+            let solar = compute(date, location.coordinates, &config);
+            assert_eq!(solar, local, "{tz_name}: civil day equals solar day here");
+            let chain = [
+                local.fajr,
+                local.sunrise,
+                local.dhuhr,
+                local.asr,
+                local.maghrib,
+                local.isha,
+            ];
+            for pair in chain.windows(2) {
+                assert!(pair[0] < pair[1], "{tz_name}: the day must run in order");
+            }
+            for (name, instant) in [("maghrib", local.maghrib), ("isha", local.isha)] {
+                let local_date = instant.unwrap().with_timezone(&tz).date_naive();
+                assert!(
+                    local_date == date || local_date == date + Duration::days(1),
+                    "{tz_name} {name} landed on {local_date}, never a day early"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn provenance_local_from_agrees_on_the_date_line() {
+        // Base and rule variants must use the same placement, or a plain
+        // sun-computed Fajr at Kiritimati reads as "estimated".
+        let date = NaiveDate::from_ymd_opt(2026, 6, 21).unwrap();
+        let config = PrayerConfig::default();
+        let location = crate::locations::Location::new(
+            "Kiritimati",
+            "",
+            Coordinates::new(1.87, -157.4),
+            "Pacific/Kiritimati".parse().unwrap(),
+        );
+        let civil = compute_local(date, &location, &config);
+        let p_civil = provenance_local_from(&civil, date, &location, &config);
+        let solar = compute(date, location.coordinates, &config);
+        let p_solar = provenance_from(&solar, date, location.coordinates, &config);
+        assert_eq!(p_civil, p_solar, "placement must not change provenance");
+        assert_eq!(p_civil.fajr, TimeSource::Sun);
+    }
+
+    #[test]
+    fn named_method_list_is_complete_and_unique() {
+        // Every non-Custom variant must be listed exactly once: a 13th method
+        // that compiles everywhere but silently drops out of the variance
+        // figure is the failure this guards.
+        let mut seen = Method::NAMED.to_vec();
+        seen.sort_by_key(|m| format!("{m:?}"));
+        seen.dedup_by_key(|m| format!("{m:?}"));
+        assert_eq!(seen.len(), Method::NAMED.len(), "no duplicates");
+        assert!(!Method::NAMED.contains(&Method::Custom {
+            fajr_angle: 18.0,
+            isha_angle: 17.0,
+        }));
+        assert_eq!(
+            Method::NAMED.len(),
+            // MuslimWorldLeague, Egyptian, Karachi, UmmAlQura, Dubai,
+            // MoonsightingCommittee, NorthAmerica, Kuwait, Qatar, Singapore,
+            // Tehran, Turkey
+            12
+        );
+    }
+
+    #[test]
+    fn provenance_from_agrees_with_provenance() {
+        let date = NaiveDate::from_ymd_opt(2026, 11, 19).unwrap();
+        let config = PrayerConfig::default();
+        let coords = Coordinates::new(24.7136, 46.6753);
+        let times = compute(date, coords, &config);
+        assert_eq!(
+            provenance(date, coords, &config),
+            provenance_from(&times, date, coords, &config)
+        );
     }
 }

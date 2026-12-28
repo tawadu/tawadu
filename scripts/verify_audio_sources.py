@@ -14,6 +14,13 @@ import json
 import sys
 import urllib.parse
 import urllib.request
+from pathlib import Path
+
+# Every input here is a network URL (Commons imageinfo API + the file bytes),
+# so nothing is read from the worktree; ROOT anchors the ledger doc reference
+# so the script behaves the same from any cwd.
+ROOT = Path(__file__).resolve().parents[1]
+LEDGER_DOC = ROOT / "docs" / "audio-sources.md"
 
 UA = {
     "User-Agent": "TawaduLicenceAudit/1.0 (https://github.com/tawadu/tawadu; "
@@ -31,6 +38,8 @@ ASSETS = [
 
 def main() -> int:
     failed = False
+    if not LEDGER_DOC.is_file():
+        print(f"WARNING: ledger doc missing ({LEDGER_DOC}) — it documents these pins")
     for title, want_sha, want_size in ASSETS:
         api = ("https://commons.wikimedia.org/w/api.php?action=query&titles="
                + urllib.parse.quote(title)

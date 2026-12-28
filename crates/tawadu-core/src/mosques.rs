@@ -71,6 +71,12 @@ pub fn effective_iqamah(settings: &Settings, mosques: &[MosqueProfile]) -> Iqama
     settings.iqamah
 }
 
+/// True when the effective iqamah (active profile or legacy fallback) has at
+/// least one non-zero offset. Single predicate for UI copy and tests.
+pub fn has_any_iqamah(settings: &Settings, mosques: &[MosqueProfile]) -> bool {
+    effective_iqamah(settings, mosques).has_any()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,7 +124,7 @@ mod tests {
     }
 
     #[test]
-    fn v3_databases_migrate_to_v4_preserving_athkar_and_fired() {
+    fn v3_databases_migrate_to_v5_preserving_athkar_and_fired() {
         let dir = std::env::temp_dir().join(format!("tawadu-mosque-mig-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("settings.db");
@@ -135,7 +141,10 @@ mod tests {
             ).unwrap();
         }
         let storage = crate::storage::Storage::open(&path).unwrap();
-        assert_eq!(storage.schema_version().unwrap(), 4);
+        assert_eq!(
+            storage.schema_version().unwrap(),
+            crate::storage::SCHEMA_VERSION
+        );
         assert!(storage
             .has_fired(
                 "prayer",
@@ -172,5 +181,32 @@ mod tests {
         // silent reassignment to another profile.
         settings.active_mosque = Some("gone".into());
         assert_eq!(effective_iqamah(&settings, &mosques).fajr, 5);
+    }
+
+    #[test]
+    fn has_any_iqamah_follows_the_effective_source() {
+        let mut settings = Settings::default();
+        let mosques = vec![profile("m1", 15, 10)];
+        // Nothing set anywhere: no iqamah.
+        assert!(!has_any_iqamah(&settings, &mosques));
+        // Legacy offsets count even without an active mosque.
+        settings.iqamah.fajr = 5;
+        assert!(has_any_iqamah(&settings, &mosques));
+        // Active profile with zero offsets wins over the legacy fallback.
+        let mut empty = MosquesFixture::zero("m2");
+        empty.name = "Empty".into();
+        settings.active_mosque = Some(empty.id.clone());
+        let with_empty = vec![empty];
+        assert!(!has_any_iqamah(&settings, &with_empty));
+        // Active profile with offsets counts.
+        settings.active_mosque = Some(mosques[0].id.clone());
+        assert!(has_any_iqamah(&settings, &mosques));
+    }
+
+    struct MosquesFixture;
+    impl MosquesFixture {
+        fn zero(id: &str) -> MosqueProfile {
+            MosqueProfile::new(id.into())
+        }
     }
 }

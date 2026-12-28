@@ -18,6 +18,12 @@ pub const FORMAT_ID: &str = "tawadu-pack/1";
 /// The five prayer sequence keys, in prayer order.
 pub const PRAYERS: [&str; 5] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
+/// Upper bound for any manifest edit value: 24 hours in milliseconds. A
+/// voice clip is seconds-to-minutes; a value past a day is a typo or a
+/// hostile manifest, and an unbounded u64 would overflow the renderer's
+/// millisecond→frame math (a debug panic would kill the audio thread).
+pub const MAX_EDIT_MS: u64 = 24 * 60 * 60 * 1000;
+
 /// One recorded file: its checksum and its licence. Both are mandatory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileEntry {
@@ -105,14 +111,8 @@ impl Manifest {
             });
         }
         // Path safety: nothing may point outside the pack folder.
-        let safe = |path: &str| {
-            !path.contains("..")
-                && !path.starts_with('/')
-                && !path.starts_with('\\')
-                && !path.contains(':')
-        };
         for path in self.files.keys() {
-            if !safe(path) {
+            if !Self::is_safe_rel_path(path) {
                 return Err(invalid());
             }
         }
@@ -129,21 +129,48 @@ impl Manifest {
             }
         }
         for sequence in self.sequences.values() {
+            // An empty clip list is an explicit rejection, never a silent
+            // "plays nothing": the pack cannot voice that sequence at all.
             if sequence.clips.is_empty() {
                 return Err(invalid());
             }
             for clip in &sequence.clips {
-                if !safe(clip) || !Self::is_v1_audio_path(clip) || !self.files.contains_key(clip) {
+                if !Self::is_safe_rel_path(clip)
+                    || !Self::is_v1_audio_path(clip)
+                    || !self.files.contains_key(clip)
+                {
                     return Err(invalid());
                 }
             }
         }
-        for path in self.edits.keys() {
-            if !safe(path) || !self.files.contains_key(path) {
+        for (path, edit) in &self.edits {
+            if !Self::is_safe_rel_path(path) || !self.files.contains_key(path) {
+                return Err(invalid());
+            }
+            // Bounded edits: the renderer converts milliseconds to sample
+            // frames, so a value past MAX_EDIT_MS is rejected here.
+            let values = [
+                edit.trim_start_ms,
+                edit.trim_end_ms,
+                edit.fade_in_ms,
+                edit.fade_out_ms,
+                edit.stop_after_ms,
+            ];
+            if values.iter().any(|value| *value > MAX_EDIT_MS) {
                 return Err(invalid());
             }
         }
         Ok(())
+    }
+
+    /// Is this pack-relative path safe to join onto the pack folder? No
+    /// `..`, no absolute root, no drive/colon prefix — the same rule the
+    /// importer and the engine's clip read both rely on.
+    pub fn is_safe_rel_path(path: &str) -> bool {
+        !path.contains("..")
+            && !path.starts_with('/')
+            && !path.starts_with('\\')
+            && !path.contains(':')
     }
 
     /// Is this path one the v1 importer handles (`athan/…` or `athkar/…`)?
@@ -163,19 +190,15 @@ impl Manifest {
             .collect()
     }
 
-    /// The sequence for a prayer key, if the pack defines one.
-    pub fn sequence_for(&self, prayer: &str) -> Option<&Sequence> {
-        self.sequences.get(prayer)
-    }
-
-    /// The pack's primary athan sequence: the first prayer (in prayer order)
-    /// that has one, else the first defined sequence. `None` for a pack with
-    /// no sequences at all.
+    /// The pack's primary athan sequence: the first PRAYER sequence (in
+    /// prayer order) the pack defines. Prayer-only by construction: a named
+    /// non-prayer sequence (`athkar`, …) is never the primary, so an athan
+    /// can never be voiced with athkar clips. `None` for a pack with no
+    /// prayer sequence.
     pub fn primary_sequence(&self) -> Option<&Sequence> {
         PRAYERS
             .iter()
             .find_map(|prayer| self.sequences.get(*prayer))
-            .or_else(|| self.sequences.values().next())
     }
 
     /// Does the pack carry any athkar clips?
@@ -363,6 +386,71 @@ mod tests {
         let m = manifest_from(&json);
         let seq = m.primary_sequence().expect("a primary sequence");
         assert_eq!(seq.mode, PlaybackMode::Sequential); // asr before isha
+    }
+
+    #[test]
+    fn a_named_non_prayer_sequence_is_never_the_primary() {
+        // AUD-01: a pack whose only sequence is `athkar` (alphabetically
+        // first) has NO primary athan sequence — it must not lend its
+        // athkar clips to the athan.
+        let json = valid_json().replace(
+            "\"fajr\": { \"mode\": \"sequential\", \"clips\": [\"athan/fajr.mp3\"] }",
+            "\"athkar\": { \"mode\": \"shuffle\", \"clips\": [\"athan/fajr.mp3\"] }",
+        );
+        let m = manifest_from(&json);
+        assert!(m.primary_sequence().is_none());
+    }
+
+    #[test]
+    fn an_empty_clip_list_is_rejected_explicitly() {
+        let json = valid_json().replace("\"clips\": [\"athan/fajr.mp3\"]", "\"clips\": []");
+        let m = manifest_from(&json);
+        assert!(matches!(
+            m.validate(),
+            Err(ImportError::ManifestInvalid { .. })
+        ));
+    }
+
+    #[test]
+    fn edits_past_the_bound_are_rejected() {
+        for field in [
+            "trim_start_ms",
+            "trim_end_ms",
+            "fade_in_ms",
+            "fade_out_ms",
+            "stop_after_ms",
+        ] {
+            let json = valid_json().replace(
+                "\"sequences\": {",
+                &format!(
+                    "\"edits\": {{ \"athan/fajr.mp3\": {{ \"{field}\": {} }} }}, \"sequences\": {{",
+                    MAX_EDIT_MS + 1
+                ),
+            );
+            let m = manifest_from(&json);
+            assert!(
+                matches!(m.validate(), Err(ImportError::ManifestInvalid { .. })),
+                "{field} past MAX_EDIT_MS must be rejected"
+            );
+        }
+        // At the bound is still a valid (if silly) edit.
+        let json = valid_json().replace(
+            "\"sequences\": {",
+            &format!(
+                "\"edits\": {{ \"athan/fajr.mp3\": {{ \"stop_after_ms\": {MAX_EDIT_MS} }} }}, \"sequences\": {{"
+            ),
+        );
+        assert!(manifest_from(&json).validate().is_ok());
+    }
+
+    #[test]
+    fn backslash_and_absolute_paths_are_not_safe_relative_paths() {
+        assert!(Manifest::is_safe_rel_path("athan/fajr.mp3"));
+        assert!(!Manifest::is_safe_rel_path("../escape.mp3"));
+        assert!(!Manifest::is_safe_rel_path("athan/../../escape.mp3"));
+        assert!(!Manifest::is_safe_rel_path("/abs.mp3"));
+        assert!(!Manifest::is_safe_rel_path("C:/win.mp3"));
+        assert!(!Manifest::is_safe_rel_path("\\root.mp3"));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Audio sources — licence-auditable candidate ledger
 
-> Phase 3 prep (Scout). **No audio is committed.** This document is the candidate
-> list Sentinel audits before any asset lands in `assets/`. Every row carries an
+> Phase 3 prep. **No audio is committed.** This document is the candidate
+> list that is audited before any asset lands in `assets/`. Every row carries an
 > explicit rights statement, its page URL, the exact credit text, and a hash of
 > the exact bytes inspected. Rule from `attribution.md`: **no licence entry →
 > do not bundle.** Quality over quantity.
@@ -52,7 +52,7 @@ A1 (2:34) is the best full-length, no-strings starter candidate. [1][2]
 
 ## 2. Tier B — conditional: explicit rights statement, but weaker than a licence
 
-**Do not bundle until Sentinel signs off.** Both items declare **Public Domain
+**Do not bundle until licence sign-off.** Both items declare **Public Domain
 Mark 1.0**, whose exact deed text is: "This work has been identified as being
 free of known restrictions under copyright law, including all related and
 neighboring rights." [11] PDM is a *mark/assertion*, not a licence grant: it
@@ -70,9 +70,9 @@ assertion has no stated rationale or named individual rights holder; the
 `adhan.notifications` item names no creator at all, and a named reciter
 (Mishary Rashid al-Afasy) implies a separate performance right that the PDM tag
 does not address. "The adhkar/athan as a practice is ancient" does not make a
-modern recording public domain. Sentinel's call: accept PDM as sufficient for a
-bundled starter pack, or reject. **Unanimous panel rule applies to this
-decision** (`PIPELINE.md` conventions). [14][15]
+modern recording public domain. The decision: accept PDM as sufficient for a
+bundled starter pack, or reject. **The decision requires unanimous agreement**
+(standing team rule). [14][15]
 
 ---
 
@@ -96,7 +96,7 @@ decision** (`PIPELINE.md` conventions). [14][15]
   reading plus the README's project-wide claim, not by an explicit data clause.
 - Pinned for the audit: commit `d793023e3b69c91674023f692425950c8ebbb64d`
   (2026-05-10, "feat: complete azkar data - 132 categories ar/en/tr").
-- **Caveat for Sentinel:** the 267 recitation MP3s are credited in the README
+- **Caveat for the audit:** the 267 recitation MP3s are credited in the README
   to a third party (Hamad Al-Durayhim). Treat MIT as verified for the **text
   data**; do not assume the repo's MIT claim disposes of performance rights in
   the audio. Text first, audio only after a separate check.
@@ -157,7 +157,7 @@ Exact licence text (verbatim, root `LICENSE`):
 | `Kiwifu/adhan-mp3` | No LICENSE file | Excluded — no change |
 | `assabile.com` | Free downloads, no redistribution grant | Excluded — no change |
 | `mohammed-2-5/islamic-library-data` | No LICENSE | Excluded — no change |
-| MoIA (Ministry of Islamic Affairs) | Verbal clearance already recorded in `HANDOFF.md` §4 | **Not re-litigated, not contacted** — per user instruction |
+| MoIA (Ministry of Islamic Affairs) | Verbal clearance on record (see `docs/attribution.md`) | **Not re-litigated, not contacted** — per user instruction |
 | `Call to prayer by Sabah Fakhry.mp3` (Wikimedia) | Tagged "Public domain", but the stated permission is "Adhan has been in effect since c.622 A.D." — that conflates the *practice* with a **1985 sound recording**. No valid rights grant for the recording. [5] | Reject — do not bundle |
 | `Islamic call to worship.oga`, `Maliki doctrine.oga` (Wikimedia, CC BY-SA 4.0) | Valid licence but content is a *lecture about* adhan, not an adhan recitation | Wrong content — exclude |
 | `Eid al-Fitr Fajr azan at Malmö Mosque …webm` (Wikimedia, CC BY 3.0) [6] | Licence is valid and it is a genuine Fajr azan, but the source is a 78 MB **video** needing demux/transcode; not hashed, not a drop-in pack asset | Deferred, not a starter-pack candidate |
@@ -183,11 +183,11 @@ Exact licence text (verbatim, root `LICENSE`):
    from Internet Archive Wayback snapshots whose byte counts match the live
    Commons `imageinfo.size` values **exactly** (1,229,032 / 1,473,809 /
    1,448,294 B). B1/B2 were hashed from direct archive.org downloads whose
-   sizes match their metadata API. Sentinel can re-verify against fresh bytes.
+   sizes match their metadata API. The audit can re-verify against fresh bytes.
    No audio was written into the repository. [1][3][4][14][15]
-6. **Atlas live re-verification (2026-11-19):** A1 and A2 were re-downloaded
+6. **Live re-verification (2026-11-19):** A1 and A2 were re-downloaded
    from live Commons-API-derived (`imageinfo`) URLs and SHA-256 **matched the
-   ledger exactly** (sizes matched too). Sentinel's live-bytes condition is
+   ledger exactly** (sizes matched too). The live-bytes condition is
    satisfied for the v1 starter assets. A3/A4 remain Wayback-derived pending
    the same check (not in v1). Reproducible script: `scripts/verify_audio_sources.py`
    — run it in the asset PR and paste the output as provenance.

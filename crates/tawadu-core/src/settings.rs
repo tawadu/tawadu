@@ -10,17 +10,12 @@ use serde::{Deserialize, Serialize};
 
 /// Playback sequence mode. Pure data: lives in core so the settings blob
 /// stays one serialisable shape; the audio engine consumes it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum PlaybackMode {
+    #[default]
     Sequential,
     Shuffle,
-}
-
-impl Default for PlaybackMode {
-    fn default() -> Self {
-        PlaybackMode::Sequential
-    }
 }
 
 /// The user's per-event voice choice. `pack: None` means "Default" (the
@@ -73,35 +68,38 @@ impl Default for AudioSettings {
 }
 
 /// Interface theme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
+    #[default]
     Plaster,
     Ink,
     Ramadan,
 }
 
-impl Default for Theme {
-    fn default() -> Self {
-        Theme::Plaster
-    }
-}
-
 /// Interface language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Language {
+    #[default]
     Arabic,
     English,
 }
 
-impl Default for Language {
-    fn default() -> Self {
-        Language::Arabic
-    }
+/// Clock display convention. A pure presentation preference: prayer times are
+/// still computed in UTC/local civil time and only rendered through this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeFormat {
+    #[default]
+    Hour24,
+    Hour12,
 }
 
 /// A location in a form that can be serialised.
+// NOT container-defaulted on purpose: every field has existed since v1, and a
+// partial location object silently defaulting to (0, 0) UTC (Null Island)
+// would announce wrong times instead of surfacing LoadOutcome::Corrupt.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct StoredLocation {
     pub name: String,
@@ -142,6 +140,10 @@ pub struct Settings {
     pub pre_alert_minutes: u32,
     pub theme: Theme,
     pub language: Language,
+    /// `serde(default)` so a settings blob written before this preference
+    /// existed loads as 24-hour instead of failing.
+    #[serde(default)]
+    pub time_format: TimeFormat,
     /// `serde(default)` so a settings blob written before autostart existed
     /// upgrades to OFF instead of falling back to defaults wholesale.
     #[serde(default)]
@@ -195,6 +197,7 @@ impl Default for Settings {
             pre_alert_minutes: 10,
             theme: Theme::default(),
             language: Language::default(),
+            time_format: TimeFormat::default(),
             start_at_login: false,
             athan_volume: 0.8,
             notifications: NotificationSettings::default(),
@@ -249,6 +252,14 @@ mod tests {
     }
 
     #[test]
+    fn time_format_defaults_to_hour24_for_older_blobs() {
+        let mut value = serde_json::to_value(Settings::default()).unwrap();
+        value.as_object_mut().unwrap().remove("time_format");
+        let upgraded: Settings = serde_json::from_value(value).expect("old blob must load");
+        assert_eq!(upgraded.time_format, TimeFormat::Hour24);
+    }
+
+    #[test]
     fn defaults_to_riyadh_umm_al_qura() {
         let s = Settings::default();
         assert_eq!(s.location.name, "Riyadh");
@@ -271,6 +282,32 @@ mod tests {
         let loc = s.location.resolve();
         assert_eq!(loc.name, "Riyadh");
         assert_eq!(loc.timezone_name(), "Asia/Riyadh");
+    }
+
+    #[test]
+    fn nested_missing_fields_default_instead_of_corrupting() {
+        // Hard rule 10: adding a field to a NESTED struct must not turn every
+        // existing settings blob into LoadOutcome::Corrupt.
+        let mut value = serde_json::to_value(Settings::default()).unwrap();
+        value["notifications"]
+            .as_object_mut()
+            .unwrap()
+            .remove("quiet_to");
+        value["config"].as_object_mut().unwrap().remove("rounding");
+        value["config"]["adjustments"]
+            .as_object_mut()
+            .unwrap()
+            .remove("asr");
+        value["iqamah"].as_object_mut().unwrap().remove("isha");
+        let back: Settings =
+            serde_json::from_value(value).expect("nested missing keys must default");
+        assert_eq!(back.location.name, "Riyadh");
+        assert_eq!(
+            back.notifications.quiet_to,
+            NotificationSettings::default().quiet_to
+        );
+        assert_eq!(back.config.adjustments.asr, 0);
+        assert_eq!(back.iqamah.isha, 0);
     }
 
     #[test]
