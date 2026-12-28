@@ -16,6 +16,11 @@ Stdlib only. Exit 0 = every file matches its recorded SHA-256 and byte count.
 import hashlib
 import sys
 import urllib.request
+from pathlib import Path
+
+# Inputs are resolved against the repo root (from this file's location), so the
+# script works from any cwd — CI, a subdirectory, or an absolute invocation.
+ROOT = Path(__file__).resolve().parents[1]
 
 PIN = "d793023e3b69c91674023f692425950c8ebbb64d"
 BASE = f"https://raw.githubusercontent.com/YousefAsalya/Islamic-Pro-azkar-API/{PIN}"
@@ -43,8 +48,13 @@ def main():
     live = "--live" in sys.argv
     failed = False
     for local, upstream, want_sha, want_size in LEDGER:
-        with open(local, "rb") as f:
-            bundled = f.read()
+        path = ROOT / local
+        try:
+            bundled = path.read_bytes()
+        except OSError as e:
+            print(f"FAIL {local}: unreadable ({e})")
+            failed = True
+            continue
         failed |= not check(f"bundled {local}", bundled, want_sha, want_size)
         if live:
             req = urllib.request.Request(f"{BASE}/{upstream}", headers=UA)
